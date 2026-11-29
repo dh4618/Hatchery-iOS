@@ -1,10 +1,10 @@
-# The rules (HatcheryCore), on every push and pull request: the package builds and its
-# tests pass with Apple's own toolchain, which is what the app is built with.
+# On every push and pull request, with Apple's own toolchain, which is what the app is
+# built with: the rules' tests, the storage's tests, and the app itself building.
 #
-# Self-contained on purpose. The parity fixtures were generated from the web prototype
-# once and are committed, so nothing here depends on the web repository.
+# The app is built for the simulator without signing — signing needs your developer team,
+# which lives in Xcode on your Mac, not here.
 
-name: Core
+name: Build and test
 
 on:
   push:
@@ -12,11 +12,23 @@ on:
   workflow_dispatch:
 
 jobs:
-  swift:
-    name: Swift tests on macOS
+  macos:
+    name: Packages and app on macOS
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
-      - run: swift --version
-      - run: swift test
+      - run: xcodebuild -version && swift --version
+      - name: The rules (HatcheryCore)
+        run: swift test
         working-directory: HatcheryCore
+      - name: The storage (HatcheryStore)
+        run: swift test
+        working-directory: HatcheryStore
+      - name: The app builds
+        run: >
+          xcodebuild -quiet
+          -project Hatchery.xcodeproj -scheme Hatchery
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
+          build

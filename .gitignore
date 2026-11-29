@@ -5,3 +5,4 @@ xcuserdata/
 DerivedData/
 # The web app, checked out beside this one by CI to regenerate the fixtures
 web/
+build/
