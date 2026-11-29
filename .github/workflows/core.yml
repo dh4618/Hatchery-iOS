@@ -12,6 +12,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      commit_screenshots:
+        description: Also commit the screenshots, made smaller, to docs/screenshots on this branch
+        type: boolean
+        default: false
 
 jobs:
   packages:
@@ -30,6 +35,8 @@ jobs:
   app:
     name: App
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - name: The app builds
@@ -63,3 +70,16 @@ jobs:
           name: screenshots
           path: screenshots
           if-no-files-found: ignore
+      # Only when asked for, from the Actions tab: the pictures the README shows.
+      - name: Commit the screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.commit_screenshots
+        run: |
+          mkdir -p docs/screenshots
+          for f in screenshots/*.png; do
+            sips -Z 1000 "$f" --out "docs/screenshots/$(basename "$f")" >/dev/null
+          done
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git commit -m "Screenshots of the demo week" || exit 0
+          git push origin "HEAD:${GITHUB_REF_NAME}"

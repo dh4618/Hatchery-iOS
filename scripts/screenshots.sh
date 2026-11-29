@@ -76,7 +76,9 @@ shot() {
     return
   fi
   sleep 5
-  if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE"; then
+  # Not grep -q: it stops reading at the first match, launchctl dies of the closed
+  # pipe, and pipefail reports a running app as stopped.
+  if ! xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep "$BUNDLE" >/dev/null; then
     echo "::error::$name: the app stopped after starting"
     why "$name"
     failed=1
