@@ -8,33 +8,81 @@
 #   scripts/screenshots.sh <simulator udid> [out dir]
 #
 # The demo is in memory and debug-only (see Hatchery/Model/Demo.swift), so nothing it
-# shows is saved anywhere.
+# shows is saved anywhere. If the app will not start, what it and the system said about
+# it is written next to the pictures, in why.txt.
 
-set -euo pipefail
+set -uo pipefail
 
 UDID="$1"
 OUT="${2:-screenshots}"
 APP="build/Build/Products/Debug-iphonesimulator/Hatchery.app"
 BUNDLE="io.github.dh4618.hatchery"
 mkdir -p "$OUT"
+failed=0
 
-xcrun simctl install "$UDID" "$APP"
+xcrun simctl install "$UDID" "$APP" || { echo "::error::could not install the app"; exit 1; }
+# A system app first: the simulator can take a while after booting before it will open
+# anything, and this says whether it can at all.
+if xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; then
+  sleep 5
+  xcrun simctl terminate "$UDID" com.apple.Preferences >/dev/null 2>&1 || true
+else
+  echo "::warning::the simulator would not open Settings either"
+fi
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
-  --cellularBars 4 --wifiBars 3 || true
+  --cellularBars 4 --wifiBars 3 >/dev/null 2>&1 || true
+
+why() {
+  {
+    echo "== $1"
+    echo "-- the app bundle"
+    ls -la "$APP" "$APP/Frameworks" 2>&1 | head -40
+    echo "-- what it links"
+    otool -L "$APP/Hatchery" 2>&1 | head -30
+    echo "-- the system log"
+    xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+      --predicate 'process == "Hatchery" OR eventMessage CONTAINS[c] "hatchery"' 2>&1 | tail -120
+    echo "-- crash reports"
+    for f in $(ls -t ~/Library/Logs/DiagnosticReports/Hatchery* 2>/dev/null | head -2); do
+      echo "## $f"; head -120 "$f"
+    done
+  } >> "$OUT/why.txt"
+}
+
+launch() {
+  local name="$1"; shift
+  for attempt in 1 2 3; do
+    xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+    if xcrun simctl launch --stdout="$OUT/$name.log" --stderr="$OUT/$name.log" "$UDID" "$BUNDLE" -demo 1 "$@"; then
+      return 0
+    fi
+    echo "::warning::$name: launch attempt $attempt failed"
+    sleep 10
+  done
+  return 1
+}
 
 shot() {
   local name="$1"; shift
-  xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-  xcrun simctl launch --stdout="$OUT/$name.log" --stderr="$OUT/$name.log" "$UDID" "$BUNDLE" -demo 1 "$@" >/dev/null
+  if ! launch "$name" "$@"; then
+    echo "::error::$name: the app would not start"
+    why "$name"
+    failed=1
+    return
+  fi
   sleep 5
   if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE"; then
-    echo "::warning::$name: the app is not running — it may have crashed"
+    echo "::error::$name: the app stopped after starting"
+    why "$name"
+    failed=1
   fi
-  xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null
+  xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null 2>&1
   echo "took $name"
 }
 
 shot day
+# Nothing else will start if the first did not, and each try takes a while.
+if [ "$failed" = 1 ]; then cat "$OUT/why.txt" "$OUT/day.log" 2>/dev/null; exit 1; fi
 shot day-zh -language zh-CN
 shot day-dracula -theme dracula
 shot day-wa-iro -theme wa-iro
@@ -48,3 +96,5 @@ shot goal -goal g-fitness
 shot form -form add
 
 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+if [ "$failed" = 1 ]; then cat "$OUT/why.txt"; fi
+exit "$failed"
