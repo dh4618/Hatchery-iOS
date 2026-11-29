@@ -165,6 +165,26 @@ struct LedgerTests {
         #expect(try fresh.snapshot().goals.map(\.name) == ["Kept"])
     }
 
+    @Test func everythingCanBeClearedAtOnce() throws {
+        let l = ledger()
+        try l.save(Goal(id: "g", name: "Home"))
+        try l.save(OneOffTask(id: "t", name: "Task"), on: "2026-11-01")
+        try l.setDone(true, task: "t", on: "2026-11-01")
+        try l.skip("r", on: "2026-11-01")
+        try l.save(Game(baseline: 0, spent: 1))
+        #expect(try !l.records().isEmpty)
+        try l.deleteEverything()
+        #expect(try l.records().isEmpty)
+    }
+
+    @Test func recordsKeepWhatTheSnapshotLeavesOut() throws {
+        let l = ledger()
+        try l.save(OneOffTask(id: "t", name: "Task"), on: "2026-11-01")
+        try l.setDone(true, task: "t", on: "2026-11-01")
+        let r = try l.records()
+        #expect(r.tasks.first?.date == "2026-11-01" && r.ticks.first?.at == clock.now, "the day and when the tick was said")
+    }
+
     @Test func aRestoreReplacesWhatTheBackupHoldsAndNothingElse() throws {
         let l = ledger()
         try l.save(Goal(id: "old", name: "Old goal"))

@@ -30,7 +30,8 @@ enum Demo {
     static func prepare(_ model: AppModel) {
         guard isOn else { return }
         let defaults = UserDefaults.standard
-        do { try seed(model.ledger, today: model.today) } catch { print("Demo: could not seed: \(error)") }
+        do { try seed(model.local.ledger, today: model.today) } catch { print("Demo: could not seed: \(error)") }
+        model.refresh()
         switch defaults.string(forKey: "tab") {
         case "pet": model.tab = .pet
         case "store": model.tab = .store

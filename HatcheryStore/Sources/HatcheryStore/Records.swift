@@ -148,18 +148,26 @@ import HatcheryCore
     public var value: Game? { payload.flatMap { try? JSONDecoder().decode(Game.self, from: $0) } }
 }
 
-extension Snapshot {
-    /// Everything, from the saved records.
+extension Records {
+    /// The core's records, from the saved ones.
     public init(goals: [GoalRecord], repeats: [RepeatRecord], presets: [PresetRecord], tasks: [TaskRecord],
                 ticks: [TickRecord], skips: [SkipRecord], games: [GameRecord]) {
         self.init(
             goals: goals.map { Positioned($0.value, at: $0.position) },
-            recurring: repeats.map { Positioned($0.value, at: $0.position) },
+            repeats: repeats.map { Positioned($0.value, at: $0.position) },
             presets: presets.map { Positioned($0.value, at: $0.position) },
             tasks: tasks.map { StoredTask($0.value, on: $0.date, at: $0.position) },
             ticks: ticks.map { Tick(date: $0.date, taskId: $0.taskId, done: $0.done, at: $0.at) },
             skips: skips.map { Skip(date: $0.date, repeatId: $0.repeatId) },
             games: games.compactMap { record in record.value.map { SavedGame($0, at: record.at) } }
         )
+    }
+}
+
+extension Snapshot {
+    /// Everything, from the saved records.
+    public init(goals: [GoalRecord], repeats: [RepeatRecord], presets: [PresetRecord], tasks: [TaskRecord],
+                ticks: [TickRecord], skips: [SkipRecord], games: [GameRecord]) {
+        self.init(Records(goals: goals, repeats: repeats, presets: presets, tasks: tasks, ticks: ticks, skips: skips, games: games))
     }
 }

@@ -5,3 +5,7 @@ xcuserdata/
 DerivedData/
 # xcodebuild output in CI
 /build/
+
+# Firebase's settings file for this app. It names your Firebase project; keep it out of the
+# repository and put your own copy in Hatchery/ (see the README).
+GoogleService-Info.plist

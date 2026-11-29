@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import Observation
 import SwiftUI
@@ -43,15 +44,43 @@ struct StarFlight: Identifiable {
     static let duration: TimeInterval = 0.58
 }
 
+/// Whether this phone is signed in to an account, as the screens show it.
+enum AccountState: Equatable {
+    /// This build has no Firebase settings, so it keeps everything on the phone.
+    case unavailable
+    case signedOut
+    case signedIn(AccountUser)
+}
+
 /// What is on screen, and every change a person can make.
 ///
-/// The screens read the world, which is rebuilt from the saved records whenever one
-/// changes; they never hold a copy. Every change goes through here to the ledger, and
-/// each one reads what is saved at that moment rather than what the screen last showed.
+/// The screens read the snapshot, which is rebuilt whenever the store says something
+/// changed — a change made here, or, when signed in, one from another device. They never
+/// hold a copy. Every change goes through here to the store, and each one reads what is
+/// saved at that moment rather than what the screen last showed.
+///
+/// The store is the phone's while nobody is signed in, and the account's once someone
+/// is. The first sign-in on a phone that has been used moves what it holds into the
+/// account, so nothing done before signing in is lost.
 @MainActor
 @Observable
 final class AppModel {
-    let ledger: Ledger
+    /// The phone's own store, which is the store while nobody is signed in.
+    let local: LocalStore
+    @ObservationIgnored private(set) var store: any RecordStore
+    @ObservationIgnored private var cloud: CloudStore?
+    @ObservationIgnored let accounts: Accounts?
+
+    /// Everything saved, as the screens read it.
+    private(set) var snapshot: Snapshot = .empty
+    private(set) var account: AccountState
+    /// Signing in, out or deleting is under way.
+    var accountBusy = false
+    /// Why the last sign-in, sign-out or deletion did not go through.
+    var accountError: String?
+    /// Signed in, and the phone's records are waiting for the account to load before they
+    /// join it.
+    private(set) var joining = false
 
     var today: DateKey
     var tab: AppTab = .day
@@ -103,21 +132,52 @@ final class AppModel {
     static let themeKey = "theme"
     static let languageKey = "language"
 
-    init(ledger: Ledger, now: Date = Date()) {
-        self.ledger = ledger
+    init(local: LocalStore, accounts: Accounts?, now: Date = Date()) {
+        self.local = local
+        store = local
+        self.accounts = accounts
+        account = accounts == nil ? .unavailable : .signedOut
         let today = Dates.key(for: now)
         self.today = today
         selectedDate = today
         let defaults = UserDefaults.standard
         themeChoice = defaults.string(forKey: Self.themeKey).flatMap(ThemeId.init(rawValue:)) ?? .fallback
         languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
+        local.onChange = { [weak self, weak local] in if let local { self?.storeChanged(from: local) } }
+        refresh()
+        accounts?.listen { [weak self] user in self?.signedIn(user) }
+    }
+
+    /// Which device this is: a name for its copy of the hatchery in the account. Made up
+    /// once, and kept for as long as the app is installed.
+    static var deviceId: String {
+        let key = "deviceId"
+        if let known = UserDefaults.standard.string(forKey: key) { return known }
+        let made = UUID().uuidString.lowercased()
+        UserDefaults.standard.set(made, forKey: key)
+        return made
+    }
+
+    func refresh() {
+        do {
+            snapshot = try store.snapshot()
+        } catch {
+            saveError = lang.t("error.saveFailedApp", ["detail": error.localizedDescription])
+        }
+    }
+
+    /// Only the store in use redraws the screens: the phone's store still changes while
+    /// a sign-in is joining it to the account, and the account's changes before then are
+    /// not yet what is shown.
+    private func storeChanged(from changed: AnyObject) {
+        if changed === store { refresh() }
     }
 
     var lang: Lang { Lang(language: language) }
     var palette: Palette { theme.palette }
 
     /// What is saved right now.
-    func world() throws -> World { World(snapshot: try ledger.snapshot(), today: today) }
+    func world() throws -> World { World(snapshot: try store.snapshot(), today: today) }
 
     /// Midnight, or coming back to the app on another day. If you were looking at today,
     /// you still are.
@@ -133,7 +193,7 @@ final class AppModel {
     func settle() {
         perform {
             let w = try world()
-            if w.game != w.snapshot.game { try ledger.save(w.game) }
+            if w.game != w.snapshot.game { try store.save(w.game) }
         }
     }
 
@@ -178,11 +238,11 @@ final class AppModel {
         var saved = false
         perform {
             switch outcome {
-            case .repeating(let r): try ledger.save(r)
-            case .preset(let p): try ledger.save(p)
+            case .repeating(let r): try store.save(r)
+            case .preset(let p): try store.save(p)
             case .task(let task, let date, let preset):
-                try ledger.save(task, on: date)
-                if let preset { try ledger.save(preset) }
+                try store.save(task, on: date)
+                if let preset { try store.save(preset) }
             }
             saved = true
         }
@@ -208,19 +268,19 @@ final class AppModel {
                 ask(lang.t("goal.reopenConfirm", ["goal": goal.name, "date": lang.shortDate(achieved)]),
                     label: lang.t("goal.reopen"), destructive: false) { [weak self] in
                     self?.perform {
-                        try self?.ledger.save(change)
-                        try self?.ledger.setDone(false, task: taskId, on: date)
+                        try self?.store.save(change)
+                        try self?.store.setDone(false, task: taskId, on: date)
                     }
                 }
                 return
             }
-            try ledger.setDone(!wasDone, task: taskId, on: date)
+            try store.setDone(!wasDone, task: taskId, on: date)
             if !wasDone, let origin { launchStar(from: origin) }
         }
     }
 
     func skip(_ repeatId: String, on date: DateKey) {
-        perform { try ledger.skip(repeatId, on: date) }
+        perform { try store.skip(repeatId, on: date) }
     }
 
     /// Ends the repeat the day before, so it is gone from the day you stopped it on and
@@ -229,31 +289,31 @@ final class AppModel {
         perform {
             guard var r = try world().recurring.first(where: { $0.id == repeatId }) else { return }
             r.endDate = Dates.addDays(date, -1)
-            try ledger.save(r)
+            try store.save(r)
         }
     }
 
     func deleteRepeat(_ repeatId: String) {
         ask(lang.t("task.deleteRepeatingConfirm")) { [weak self] in
-            self?.perform { try self?.ledger.deleteRepeat(repeatId) }
+            self?.perform { try self?.store.deleteRepeat(repeatId) }
         }
     }
 
     /// From the day it is stored on, which for a carried task is not the day it is shown.
     func deleteTask(_ taskId: String) {
-        perform { try ledger.deleteTask(taskId) }
+        perform { try store.deleteTask(taskId) }
     }
 
     func deletePreset(_ presetId: String) {
-        perform { try ledger.deletePreset(presetId) }
+        perform { try store.deletePreset(presetId) }
     }
 
     func togglePreset(for task: OneOffTask) {
         perform {
             if let match = try world().matchingPreset(task) {
-                try ledger.deletePreset(match.id)
+                try store.deletePreset(match.id)
             } else {
-                try ledger.save(Preset(id: newId(), name: task.name, time: task.time, goalId: task.goalId))
+                try store.save(Preset(id: newId(), name: task.name, time: task.time, goalId: task.goalId))
             }
         }
     }
@@ -261,7 +321,7 @@ final class AppModel {
     /// The whole workflow for a template with no schedule, so it gets one tap.
     func addToToday(_ preset: Preset) {
         perform {
-            try ledger.save(OneOffTask(id: newId(), name: preset.name, time: preset.time, goalId: preset.goalId,
+            try store.save(OneOffTask(id: newId(), name: preset.name, time: preset.time, goalId: preset.goalId,
                                        carryOver: preset.carryOver), on: today)
         }
     }
@@ -272,7 +332,7 @@ final class AppModel {
         perform {
             guard var goal = try world().goal(id) else { return }
             change(&goal)
-            try ledger.save(goal)
+            try store.save(goal)
         }
     }
 
@@ -281,7 +341,7 @@ final class AppModel {
     func addGoal(name: String, kind: String) -> Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
-        perform { try ledger.save(Goal(id: newId(), name: trimmed, kind: kind)) }
+        perform { try store.save(Goal(id: newId(), name: trimmed, kind: kind)) }
         return true
     }
 
@@ -296,7 +356,7 @@ final class AppModel {
             let w = try world()
             guard var goal = w.goal(goalId) else { return }
             goal.colorSlot = Goals.nextColorSlot(of: goal, in: w.goals)
-            try ledger.save(goal)
+            try store.save(goal)
         }
     }
 
@@ -319,7 +379,7 @@ final class AppModel {
     func deleteGoal(_ goalId: String) {
         ask(lang.t("manage.goalDeleteConfirm")) { [weak self] in
             guard let self else { return }
-            perform { try ledger.deleteGoal(goalId) }
+            perform { try store.deleteGoal(goalId) }
             // Otherwise the filter points at nothing, leaving an empty day with no pill
             // to switch it off.
             if goalFilter == .goal(goalId) { goalFilter = nil }
@@ -334,7 +394,7 @@ final class AppModel {
     private func play(_ move: (Game, Int) -> Game?) {
         perform {
             let w = try world()
-            if let next = move(w.game, w.total) { try ledger.save(next) }
+            if let next = move(w.game, w.total) { try store.save(next) }
         }
     }
 
@@ -365,11 +425,129 @@ final class AppModel {
     func restore(_ backup: Backup) -> Bool {
         var done = false
         perform {
-            try ledger.restore(backup)
+            try store.restore(backup)
             done = true
         }
         if done { goalFilter = nil }
         return done
+    }
+
+    // ---- the account ----
+
+    /// Who is signed in changed: a sign-in, a sign-out, or a relaunch restoring one.
+    private func signedIn(_ user: AccountUser?) {
+        guard let user else {
+            cloud?.stop()
+            cloud = nil
+            joining = false
+            store = local
+            account = accounts == nil ? .unavailable : .signedOut
+            refresh()
+            return
+        }
+        account = .signedIn(user)
+        if cloud?.uid != user.uid {
+            cloud?.stop()
+            let next = CloudStore(uid: user.uid, device: Self.deviceId)
+            next.onChange = { [weak self, weak next] in if let next { self?.storeChanged(from: next) } }
+            next.onError = { [weak self] message in
+                self?.saveError = self?.lang.t("error.saveFailedApp", ["detail": message])
+            }
+            cloud = next
+        }
+        guard let cloud else { return }
+        let hasLocal = (try? local.records().isEmpty == false) ?? false
+        if hasLocal {
+            // The account has to be read from the server first: joining against the
+            // phone's empty cache of it would add what it already has, and count the
+            // stars spent on one side only.
+            joining = true
+            cloud.afterSync { [weak self] in self?.join() }
+        } else {
+            store = cloud
+            refresh()
+        }
+    }
+
+    /// Moves what the phone holds into the account, then clears the phone. Both stores
+    /// keep their own copies until the account has them, so a failure loses nothing.
+    private func join() {
+        guard let cloud, joining else { return }
+        do {
+            let add = Records.joining(try local.records(), into: try cloud.records(), device: Self.deviceId, now: Date())
+            cloud.add(add)
+            try local.clear()
+        } catch {
+            accountError = error.localizedDescription
+        }
+        joining = false
+        store = cloud
+        refresh()
+    }
+
+    func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
+        accounts?.prepare(request)
+    }
+
+    /// What the Sign in with Apple button answered. Only plain values go on from here.
+    func finishApple(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .failure(let error):
+            if !Accounts.isCancellation(error) { accountError = lang.t("account.failed", ["detail": error.localizedDescription]) }
+        case .success(let authorization):
+            let apple = authorization.credential as? ASAuthorizationAppleIDCredential
+            let token = apple?.identityToken.flatMap { String(data: $0, encoding: .utf8) }
+            let name = apple?.fullName
+            signIn { accounts in try await accounts.signInWithApple(idToken: token, fullName: name) }
+        }
+    }
+
+    func signInWithGoogle() {
+        signIn { accounts in try await accounts.signInWithGoogle() }
+    }
+
+    private func signIn(_ work: @escaping @MainActor (Accounts) async throws -> Void) {
+        guard let accounts else { return }
+        accountError = nil
+        accountBusy = true
+        Task { @MainActor in
+            do {
+                try await work(accounts)
+            } catch let error where !Accounts.isCancellation(error) {
+                accountError = lang.t("account.failed", ["detail": error.localizedDescription])
+            } catch {}
+            accountBusy = false
+        }
+    }
+
+    /// The data stays in the account; the phone starts empty until someone signs in again.
+    func signOut() {
+        ask(lang.t("account.signOutConfirm"), label: lang.t("account.signOut"), destructive: false) { [weak self] in
+            guard let self, let accounts else { return }
+            do {
+                try accounts.signOut()
+            } catch {
+                accountError = error.localizedDescription
+            }
+        }
+    }
+
+    /// The account and everything in it, on every device. Asks first, then has the person
+    /// sign in once more, as deleting an account requires.
+    func deleteAccount() {
+        ask(lang.t("account.deleteConfirm"), label: lang.t("account.delete")) { [weak self] in
+            guard let self, let accounts, let cloud else { return }
+            accountError = nil
+            accountBusy = true
+            Task { @MainActor in
+                do {
+                    try await accounts.deleteAccount { try await cloud.deleteEverything() }
+                } catch let error where !Accounts.isCancellation(error) {
+                    self.accountError = self.lang.t("account.failed", ["detail": error.localizedDescription])
+                } catch {}
+                self.accountBusy = false
+            }
+        }
     }
 
     // ---- stars in flight ----

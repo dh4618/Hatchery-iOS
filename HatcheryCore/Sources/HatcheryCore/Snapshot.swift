@@ -52,11 +52,12 @@ public struct Skip: Sendable {
     public init(date: DateKey, repeatId: String) { self.date = date; self.repeatId = repeatId }
 }
 
-/// The hatchery as saved, and when.
+/// The hatchery as saved, and when — and, in the cloud, which device saved this copy.
 public struct SavedGame: Sendable {
     public var game: Game
     public var at: Date
-    public init(_ game: Game, at: Date) { self.game = game; self.at = at }
+    public var device: String?
+    public init(_ game: Game, at: Date, device: String? = nil) { self.game = game; self.at = at; self.device = device }
 }
 
 public struct Snapshot: Sendable {
