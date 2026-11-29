@@ -143,7 +143,48 @@ public final class Ledger {
         try context.save()
     }
 
+    // ---- a backup ----
+
+    /// Replaces what a backup holds and leaves alone what it does not: a backup with no
+    /// hatchery in it leaves the pets where they are. One save at the end, so a restore
+    /// lands whole or not at all.
+    public func restore(_ backup: Backup) throws {
+        if let goals = backup.goals {
+            try deleteAll(GoalRecord.self)
+            for (i, goal) in goals.enumerated() { context.insert(GoalRecord(goal, position: Double(i))) }
+        }
+        if let recurring = backup.recurring {
+            try deleteAll(RepeatRecord.self)
+            for (i, r) in recurring.enumerated() { context.insert(RepeatRecord(r, position: Double(i))) }
+        }
+        if let presets = backup.presets {
+            try deleteAll(PresetRecord.self)
+            for (i, p) in presets.enumerated() { context.insert(PresetRecord(p, position: Double(i))) }
+        }
+        if let days = backup.days {
+            try deleteAll(TaskRecord.self)
+            try deleteAll(TickRecord.self)
+            try deleteAll(SkipRecord.self)
+            let at = now()
+            for (date, day) in days {
+                for (i, task) in day.oneOff.enumerated() { context.insert(TaskRecord(task, on: date, position: Double(i))) }
+                for (taskId, done) in day.completed { context.insert(TickRecord(date: date, taskId: taskId, done: done, at: at)) }
+                for repeatId in day.removedRecurring { context.insert(SkipRecord(date: date, repeatId: repeatId)) }
+            }
+        }
+        if let game = backup.game {
+            try deleteAll(GameRecord.self)
+            context.insert(GameRecord(game, at: now()))
+        }
+        try context.save()
+    }
+
     // ---- fetching ----
+
+    private func deleteAll<T: PersistentModel>(_ type: T.Type) throws {
+        let records: [T] = try all()
+        for record in records { context.delete(record) }
+    }
 
     private func all<T: PersistentModel>() throws -> [T] {
         try context.fetch(FetchDescriptor<T>())

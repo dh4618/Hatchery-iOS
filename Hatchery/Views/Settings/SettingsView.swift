@@ -1,0 +1,356 @@
+import SwiftUI
+import HatcheryStore
+
+/// Settings, behind the header gear: the goals, then language, appearance and backup.
+/// Opening a goal pushes that goal's page.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationStack(path: $model.settingsPath) {
+            SettingsList()
+                .navigationDestination(for: String.self) { goalId in
+                    GoalDetailView(goalId: goalId)
+                }
+        }
+        .tint(palette.accent)
+        .presentationBackground(palette.surface)
+    }
+}
+
+private struct SettingsList: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @State private var adding = false
+    @State private var newName = ""
+    @State private var newKind = "ongoing"
+    @State private var renaming: String?
+    @State private var renameText = ""
+    @State private var iconPickerFor: String?
+    @State private var showAchieved = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if world.goals.isEmpty { EmptyNote(text: lang.t("manage.noGoals"), padding: 20) }
+                ForEach(world.goals.filter { !$0.isAchieved }, id: \.id) { goal in
+                    goalRow(goal)
+                    if iconPickerFor == goal.id { iconGrid(goal) }
+                }
+                othersRow.padding(.top, 8)
+                addGoal.padding(.top, 12)
+                achieved
+                section(lang.t("manage.language")) {
+                    Segmented(options: Language.allCases.map { (value: $0, label: lang.t("lang.\($0.rawValue)")) },
+                              selection: Binding(get: { model.language }, set: { model.language = $0 }))
+                }
+                section(lang.t("manage.appearance")) {
+                    Text(lang.t("manage.colourTheme"))
+                        .font(palette.ui(11, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .padding(.bottom, 8)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        ForEach(ThemeId.allCases) { theme in ThemeCard(theme: theme) }
+                    }
+                }
+                section(lang.t("manage.backup")) {
+                    HStack(spacing: 8) {
+                        Button { model.backup = .export } label: {
+                            Label(lang.t("backup.export"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        }
+                        Button { model.backup = .restore } label: {
+                            Label(lang.t("backup.restore"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                        }
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 40)
+        }
+        .background(palette.surface)
+        .navigationTitle(lang.t("manage.title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(palette.surface, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(lang.t("common.done")) { model.showSettings = false }.fontWeight(.semibold)
+            }
+        }
+    }
+
+    private func goalRow(_ goal: Goal) -> some View {
+        HStack(spacing: 10) {
+            GoalBadge(goal: goal) { model.cycleColor(goal.id) }
+            if renaming == goal.id {
+                TextField("", text: $renameText)
+                    .focused($focused)
+                    .font(palette.ui(15))
+                    .foregroundStyle(palette.ink)
+                    .submitLabel(.done)
+                    .onSubmit(commitRename)
+                    .onChange(of: focused) { _, now in if !now { commitRename() } }
+            } else {
+                NavigationLink(value: goal.id) {
+                    HStack(spacing: 6) {
+                        Text(goal.name).font(palette.ui(15)).foregroundStyle(palette.ink).multilineTextAlignment(.leading)
+                        if world.log.canAchieve(goal) { ReadyChip() }
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            IconButton(symbol: "face.smiling", size: 15, label: lang.t("manage.pickIcon")) {
+                iconPickerFor = iconPickerFor == goal.id ? nil : goal.id
+            }
+            IconButton(symbol: "pencil", size: 14, label: lang.t("manage.rename")) {
+                renameText = goal.name
+                renaming = goal.id
+                focused = true
+            }
+            IconButton(symbol: "trash", size: 14, label: lang.t("common.delete")) { model.deleteGoal(goal.id) }
+        }
+        .padding(.vertical, 8)
+        .hairline()
+    }
+
+    private func commitRename() {
+        guard let id = renaming else { return }
+        model.rename(id, to: renameText)
+        renaming = nil
+    }
+
+    private func iconGrid(_ goal: Goal) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+            ForEach(GoalIcons.all) { icon in
+                let on = goal.icon == icon.id
+                Button {
+                    model.setIcon(goal.id, icon.id)
+                } label: {
+                    Image(systemName: icon.symbol)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(on ? palette.accent : palette.muted)
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(1, contentMode: .fit)
+                        .background(on ? palette.accentSoft : palette.bg, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? palette.accent : palette.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(lang.t("goalIcon.\(icon.id)"))
+            }
+        }
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+    }
+
+    private var othersRow: some View {
+        NavigationLink(value: Goals.noGoalId) {
+            HStack(spacing: 10) {
+                Circle().fill(palette.muted).frame(width: 18, height: 18).frame(width: 26)
+                Text(lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hairline()
+    }
+
+    @ViewBuilder
+    private var addGoal: some View {
+        if adding {
+            VStack(alignment: .leading, spacing: 8) {
+                Segmented(options: [("ongoing", lang.t("goal.kindOngoing")), ("project", lang.t("goal.kindProject"))],
+                          selection: $newKind)
+                Text(lang.t("goal.kindHint")).font(palette.ui(11.5)).foregroundStyle(palette.muted)
+                HStack(spacing: 8) {
+                    TextField(lang.t("manage.newGoalName"), text: $newName)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(commitAdd)
+                        .inputBox()
+                    Button(action: commitAdd) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(palette.muted)
+                            .frame(width: 34, height: 34)
+                            .overlay(Circle().strokeBorder(palette.muted, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(lang.t("manage.addGoal"))
+                }
+            }
+        } else {
+            Button {
+                adding = true
+                focused = true
+            } label: {
+                Label(lang.t("manage.addGoal"), systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 2)
+            }
+            .buttonStyle(QuietButtonStyle())
+        }
+    }
+
+    private func commitAdd() {
+        guard model.addGoal(name: newName, kind: newKind) else { return }
+        newName = ""
+        newKind = "ongoing"
+        adding = false
+    }
+
+    @ViewBuilder
+    private var achieved: some View {
+        let goals = world.achievedGoals
+        if !goals.isEmpty {
+            Button {
+                showAchieved.toggle()
+            } label: {
+                HStack(spacing: 8) {
+                    Rectangle().fill(palette.line).frame(height: 1)
+                    SectionLabel(text: lang.t("manage.achievedSection", n: goals.count)).fixedSize()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.muted)
+                        .rotationEffect(.degrees(showAchieved ? 0 : -90))
+                    Rectangle().fill(palette.line).frame(height: 1)
+                }
+                .padding(.top, 18)
+                .padding(.bottom, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showAchieved {
+                ForEach(goals, id: \.id) { goal in
+                    NavigationLink(value: goal.id) {
+                        HStack(spacing: 10) {
+                            GoalBadge(goal: goal, faded: true)
+                            Text(goal.name).font(palette.ui(15)).foregroundStyle(palette.muted)
+                            Spacer()
+                            if let date = goal.achievedDate {
+                                Text(lang.shortDate(date)).font(palette.mono(11)).foregroundStyle(palette.muted)
+                            }
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .hairline()
+                }
+            }
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            FieldLabel(text: title).padding(.bottom, 10)
+            content()
+        }
+        .padding(.top, 16)
+        .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+        .padding(.top, 22)
+    }
+}
+
+/// A goal's colour as a round badge with its icon in it. Tapping cycles the colour.
+struct GoalBadge: View {
+    let goal: Goal
+    var faded = false
+    var size: CGFloat = 26
+    var action: (() -> Void)?
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let badge = ZStack {
+            Circle().fill(palette.goal(world.colorSlot(goal)))
+            if let symbol = GoalIcons.symbol(goal.icon) {
+                Image(systemName: symbol).font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(palette.onAccent)
+            }
+        }
+        .frame(width: size, height: size)
+        .opacity(faded ? 0.55 : 1)
+        if let action {
+            Button(action: action) { badge }
+                .buttonStyle(.plain)
+                .accessibilityLabel(lang.t("manage.changeColour"))
+        } else {
+            badge
+        }
+    }
+}
+
+/// "READY": a project with nothing outstanding, which can be achieved.
+struct ReadyChip: View {
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "sparkles").font(.system(size: 8, weight: .bold))
+            Text(lang.t("goal.ready").uppercased())
+        }
+        .font(palette.ui(10, weight: .bold))
+        .foregroundStyle(palette.accent)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(palette.accentSoft, in: Capsule())
+    }
+}
+
+/// A theme, drawn in its own colours.
+private struct ThemeCard: View {
+    let theme: ThemeId
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let own = theme.palette
+        let on = model.theme == theme
+        Button {
+            model.theme = theme
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Circle().fill(own.accent).frame(width: 12, height: 12)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Capsule().fill(own.ink).frame(height: 4)
+                        Capsule().fill(own.muted).frame(width: 40, height: 4)
+                    }
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                .background(own.surface, in: RoundedRectangle(cornerRadius: 5))
+                .padding(8)
+                .background(own.bg, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.ink.opacity(0.12), lineWidth: 1))
+                HStack {
+                    Text(lang.t(theme.nameKey)).font(palette.ui(13, weight: .semibold)).foregroundStyle(palette.ink)
+                    Spacer()
+                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(palette.accent) }
+                }
+                HStack(spacing: 4) {
+                    ForEach(0..<Goals.colorSlots, id: \.self) { slot in
+                        Circle().fill(own.goal(slot)).frame(width: 11, height: 11)
+                    }
+                }
+            }
+            .padding(10)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? palette.accent : palette.line, lineWidth: on ? 2 : 1))
+        }
+        .buttonStyle(.plain)
+    }
+}

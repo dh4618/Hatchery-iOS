@@ -70,7 +70,7 @@ extension Array {
     /// Sorted, keeping equal elements in the order they came — which JavaScript's sort
     /// guarantees and Swift's does not promise. Several rules lean on it: tasks that tie
     /// keep the order they were added in.
-    func stableSorted(by areInIncreasingOrder: (Element, Element) -> Bool) -> [Element] {
+    public func stableSorted(by areInIncreasingOrder: (Element, Element) -> Bool) -> [Element] {
         enumerated()
             .sorted { a, b in
                 if areInIncreasingOrder(a.element, b.element) { return true }
