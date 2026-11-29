@@ -26,7 +26,7 @@ struct ProgressPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     StreakCard(streak: world.streak)
-                    Segmented(options: [("week", lang.t("report.week")), ("month", lang.t("report.month"))],
+                    Segmented(options: [(value: "week", label: lang.t("report.week")), (value: "month", label: lang.t("report.month"))],
                               selection: Binding(get: { mode }, set: { mode = $0; offset = 0 }))
                     HStack(spacing: 8) {
                         IconButton(symbol: "chevron.left", size: 16, label: lang.t("report.prev")) { offset -= 1 }

@@ -57,7 +57,8 @@ struct RoomView: View {
         for (i, id) in others.enumerated() {
             floor[id] = (xs[i], lanes[i] == .back ? Room.backLane : Room.frontLane)
         }
-        let items = (Catalogue.slots.compactMap { furnishing.slots[$0] } + furnishing.accessories).compactMap(Catalogue.item)
+        let floorSpots = floor
+        let items = (Catalogue.slots.compactMap { furnishing.slots[$0] } + furnishing.accessories).compactMap { Catalogue.item($0) }
         let pieces = items.flatMap { item in item.pieces.map { (item: item, piece: $0) } }
             .filter { !$0.piece.overNested || !clutch.isEmpty }
             .sorted { $0.piece.layer < $1.piece.layer }
@@ -80,7 +81,7 @@ struct RoomView: View {
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
-                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: onCarpet ? carpet : nil, floor: floor)
+                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: onCarpet ? carpet : nil, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
                 resident(who, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
@@ -117,8 +118,9 @@ struct RoomView: View {
                       floor: [String: (x: Double, top: Int)]) -> Spot {
         if who.stage == .egg, let nest {
             let seat = clutch.firstIndex { $0.id == who.id } ?? 0
-            let d = seat < spots.count ? spots[seat] : ClutchSpot(dx: 0, dy: 0)
-            return Spot(centre: nest.at ?? 0.25, dx: CGFloat(d.dx), top: (nest.seatY ?? 37) + d.dy,
+            let dx = seat < spots.count ? spots[seat].dx : 0
+            let dy = seat < spots.count ? spots[seat].dy : 0
+            return Spot(centre: nest.at ?? 0.25, dx: CGFloat(dx), top: (nest.seatY ?? 37) + dy,
                         depth: Double(Layer.nested + seat))
         }
         let top: Int

@@ -87,8 +87,8 @@ struct TaskFormView: View {
         field(lang.t("task.repeatsLabel")) {
             if form.mode == .add {
                 Segmented(options: [
-                    (false, form.presetMode ? lang.t("task.oneOff") : lang.t("task.justToday")),
-                    (true, form.presetMode ? lang.t("task.repeated") : lang.t("task.repeats")),
+                    (value: false, label: form.presetMode ? lang.t("task.oneOff") : lang.t("task.justToday")),
+                    (value: true, label: form.presetMode ? lang.t("task.repeated") : lang.t("task.repeats")),
                 ], selection: $form.repeats)
             } else {
                 Hint(text: form.repeats ? lang.t("task.lockedRepeating") : lang.t("task.lockedOneOff"))
@@ -98,7 +98,7 @@ struct TaskFormView: View {
 
     private var scheduleField: some View {
         field(lang.t("task.repeatEvery")) {
-            Segmented(options: [("weekly", lang.t("task.freqWeekly")), ("monthly", lang.t("task.freqMonthly"))],
+            Segmented(options: [(value: "weekly", label: lang.t("task.freqWeekly")), (value: "monthly", label: lang.t("task.freqMonthly"))],
                       selection: $form.freq)
                 .padding(.bottom, 4)
             if form.freq == "monthly" {
@@ -173,7 +173,7 @@ struct TaskFormView: View {
 
     private var timeField: some View {
         field(lang.t("task.time")) {
-            Segmented(options: [(false, lang.t("task.anyTime")), (true, lang.t("task.setTime"))], selection: $form.hasTime)
+            Segmented(options: [(value: false, label: lang.t("task.anyTime")), (value: true, label: lang.t("task.setTime"))], selection: $form.hasTime)
             if form.hasTime {
                 DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
                     .labelsHidden()

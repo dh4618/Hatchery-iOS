@@ -170,7 +170,7 @@ private struct SettingsList: View {
     private var addGoal: some View {
         if adding {
             VStack(alignment: .leading, spacing: 8) {
-                Segmented(options: [("ongoing", lang.t("goal.kindOngoing")), ("project", lang.t("goal.kindProject"))],
+                Segmented(options: [(value: "ongoing", label: lang.t("goal.kindOngoing")), (value: "project", label: lang.t("goal.kindProject"))],
                           selection: $newKind)
                 Text(lang.t("goal.kindHint")).font(palette.ui(11.5)).foregroundStyle(palette.muted)
                 HStack(spacing: 8) {

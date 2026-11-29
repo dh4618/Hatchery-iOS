@@ -58,9 +58,14 @@ final class AppModel {
     var selectedDate: DateKey
     var goalFilter: GoalFilter?
     var showCalendar = false
-    var showSettings = false {
+    private var settingsOpen = false
+    var showSettings: Bool {
+        get { settingsOpen }
         // Settings opens on its list each time, with nothing half-done in it.
-        didSet { if !showSettings { settingsPath = [] } }
+        set {
+            settingsOpen = newValue
+            if !newValue { settingsPath = [] }
+        }
     }
     /// The goals open in Settings, by id; Goals.noGoalId for "Others".
     var settingsPath: [String] = []
@@ -70,8 +75,24 @@ final class AppModel {
     /// Why the last change was not saved, until one is.
     var saveError: String?
 
-    var theme: ThemeId { didSet { UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey) } }
-    var language: Language { didSet { UserDefaults.standard.set(language.rawValue, forKey: Self.languageKey) } }
+    private var themeChoice: ThemeId
+    private var languageChoice: Language
+
+    var theme: ThemeId {
+        get { themeChoice }
+        set {
+            themeChoice = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: Self.themeKey)
+        }
+    }
+
+    var language: Language {
+        get { languageChoice }
+        set {
+            languageChoice = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: Self.languageKey)
+        }
+    }
 
     var flights: [StarFlight] = []
     /// Where the star counter is on screen, which is where every star is aimed.
@@ -88,8 +109,8 @@ final class AppModel {
         self.today = today
         selectedDate = today
         let defaults = UserDefaults.standard
-        theme = defaults.string(forKey: Self.themeKey).flatMap(ThemeId.init(rawValue:)) ?? .fallback
-        language = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
+        themeChoice = defaults.string(forKey: Self.themeKey).flatMap(ThemeId.init(rawValue:)) ?? .fallback
+        languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
     }
 
     var lang: Lang { Lang(language: language) }
