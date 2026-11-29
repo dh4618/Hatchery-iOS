@@ -142,6 +142,7 @@ The hatchery is kept as one copy per device and the copies merged on reading
 (`Game.merging`), so two phones feeding pets offline at once both keep what they did. The
 document shapes are in the core too (`Documents.swift`): the records' own fields, in plain
 JSON values, so the Android app can read and write the very same documents.
+[`docs/cloud-format.md`](docs/cloud-format.md) sets them out for that.
 
 Two rules for changing the records once people's data is in the cloud: a change is an
 addition — a new field with a default — never a rename or a removal; and every field is

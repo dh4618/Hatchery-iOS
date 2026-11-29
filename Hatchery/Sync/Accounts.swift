@@ -59,8 +59,8 @@ final class Accounts {
     }
 
     nonisolated static func describe(_ user: User) -> AccountUser {
-        let name = user.email ?? user.providerData.compactMap(\.email).first ?? user.displayName ?? ""
-        return AccountUser(uid: user.uid, name: name, providers: user.providerData.map(\.providerID))
+        let name = user.email ?? user.providerData.compactMap { $0.email }.first ?? user.displayName ?? ""
+        return AccountUser(uid: user.uid, name: name, providers: user.providerData.map { $0.providerID })
     }
 
     // ---- Apple ----
@@ -132,7 +132,7 @@ final class Accounts {
     /// revoke its Sign in with Apple when the account goes. `deleteData` runs in between,
     /// while the account can still reach its own records.
     func deleteAccount(deleteData: () async throws -> Void) async throws {
-        guard let providers = Auth.auth().currentUser?.providerData.map(\.providerID) else { return }
+        guard let providers = Auth.auth().currentUser?.providerData.map({ $0.providerID }) else { return }
         var appleCode: String?
         if providers.contains("apple.com") {
             let raw = Self.randomNonce()
