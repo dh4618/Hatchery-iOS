@@ -38,6 +38,7 @@ jobs:
           -project Hatchery.xcodeproj -scheme Hatchery
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build
+          SWIFT_COMPILATION_MODE=wholemodule
           CODE_SIGNING_ALLOWED=NO
           build
       - name: A simulator
