@@ -15,6 +15,11 @@ set -uo pipefail
 
 UDID="$1"
 OUT="${2:-screenshots}"
+mkdir -p "$OUT"
+# Absolute: the app's output is written by the simulator's launchd, which resolves a
+# relative path against its own root — a read-only file system — and then will not
+# start the app at all.
+OUT="$(cd "$OUT" && pwd)"
 APP="build/Build/Products/Debug-iphonesimulator/Hatchery.app"
 BUNDLE="io.github.dh4618.hatchery"
 mkdir -p "$OUT"
