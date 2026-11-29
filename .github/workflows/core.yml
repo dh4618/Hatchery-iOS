@@ -1,0 +1,22 @@
+# The rules (HatcheryCore), on every push and pull request: the package builds and its
+# tests pass with Apple's own toolchain, which is what the app is built with.
+#
+# Self-contained on purpose. The parity fixtures were generated from the web prototype
+# once and are committed, so nothing here depends on the web repository.
+
+name: Core
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  swift:
+    name: Swift tests on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift --version
+      - run: swift test
+        working-directory: HatcheryCore

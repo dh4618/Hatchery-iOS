@@ -1,0 +1,169 @@
+import Foundation
+import Testing
+@testable import HatcheryCore
+
+// The port gives the web prototype's answers. Every case in Fixtures/ was run through the
+// prototype's own rules by scripts/make-fixtures.mjs; each test here runs the same case
+// through the Swift port and requires the same result. A failure names the case, so it
+// can be found in the fixture.
+//
+// The fixtures are a snapshot, not a live link: the app is the source of truth now. When
+// the app changes a rule on purpose — the real egg price, say — the cases that rule
+// decides will fail here, and that is the moment to update them on purpose too.
+
+@Suite("Parity with the web prototype")
+struct ParityTests {
+    @Test("seeds, bit for bit")
+    func seeds() throws {
+        for c in try Fixture.load("seeds", as: [SeedCase].self) {
+            #expect(Seeds.fromId(c.id) == c.seed, "seed of \(c.id)")
+            let ks = [0, 1, 2, 3, 4, 5, 6, 7, 8, 40]
+            #expect(ks.map { Seeds.at(c.seed, $0) } == c.at, "seedAt of \(c.id)")
+        }
+    }
+
+    @Test("date arithmetic")
+    func dates() throws {
+        let f = try Fixture.load("dates", as: DatesFixture.self)
+        for c in f.cases {
+            #expect(Dates.weekday(c.key) == c.weekday, "weekday of \(c.key)")
+            #expect(Dates.daysInMonth(c.key) == c.daysInMonth, "days in month of \(c.key)")
+            #expect(Dates.startOfWeek(c.key) == c.startOfWeek, "week of \(c.key)")
+            for s in c.shifted { #expect(Dates.addDays(c.key, s.days) == s.key, "\(c.key) + \(s.days)") }
+        }
+        for r in f.ranges { #expect(Dates.range(r.start, r.end) == r.range, "\(r.start)…\(r.end)") }
+    }
+
+    @Test("when a repeating task falls")
+    func schedule() throws {
+        for c in try Fixture.load("schedule", as: [ScheduleCase].self) {
+            let hits = (0..<c.hits.count).map { c.repeat.repeats(on: Dates.addDays(c.from, $0)) ? "1" : "0" }.joined()
+            #expect(hits == c.hits, "repeat \(c.repeat.id) from \(c.from)")
+        }
+    }
+
+    @Test("the task log, the day page, goals and the report")
+    func tasks() throws {
+        for (n, c) in try Fixture.load("tasks", as: [TaskCase].self).enumerated() {
+            let log = TaskLog(days: c.days, recurring: c.recurring, today: c.today)
+            #expect(log.doneOn == c.doneOn, "case \(n): done on")
+            #expect(log.completedTotal == c.total, "case \(n): total")
+            #expect(StreakShape(Streak(days: c.days, today: c.today)) == c.streak, "case \(n): streak")
+
+            for (id, expected) in c.homeDay {
+                #expect([expected[0], log.homeDay(id, planned: expected[0]), log.homeDay(id)] == expected, "case \(n): home of \(id)")
+            }
+            for (date, expected) in c.tasksOn {
+                #expect(log.tasks(on: date).map(TaskShape.init) == expected, "case \(n): tasks on \(date)")
+            }
+            for (goalId, expected) in c.stepsComplete {
+                #expect(log.stepsComplete(goalId: goalId) == expected, "case \(n): steps of \(goalId)")
+            }
+            let known = Set(c.goals.map(\.id))
+            for (goalId, expected) in c.history {
+                let belongs: (OneOffTask) -> Bool = goalId == Goals.noGoalId
+                    ? { $0.goalId.map { !known.contains($0) } ?? true }
+                    : { $0.goalId == goalId }
+                #expect(log.history(where: belongs).map(HistoryShape.init) == expected, "case \(n): history of \(goalId)")
+            }
+
+            for v in c.views {
+                let filter: GoalFilter? = v.filter.map { $0 == Goals.noGoalId ? .noGoal : .goal($0) }
+                let view = DayView(tasks: log.tasks(on: v.date), completed: log.day(v.date).completed, goals: c.goals, filter: filter)
+                #expect(view.tasks.map(\.id) == v.tasks, "case \(n): view of \(v.date) / \(v.filter ?? "all")")
+                let sections = view.sections.map { s -> ViewShape.Section in
+                    let key: String
+                    switch s.kind {
+                    case .timed: key = "__timed__"
+                    case .goal(let g): key = g.id
+                    case .others: key = Goals.noGoalId
+                    }
+                    return ViewShape.Section(key: key, ids: s.tasks.map(\.id))
+                }
+                #expect(sections == v.sections, "case \(n): sections of \(v.date) / \(v.filter ?? "all")")
+                #expect(view.done == v.done, "case \(n): done on \(v.date)")
+                #expect(view.perGoal.mapValues { CountShape(done: $0.done, total: $0.total) } == v.perGoal, "case \(n): pills on \(v.date)")
+            }
+
+            let colors = (c.goals.map(Optional.some) + [Goal(id: "not-in-list", name: ""), nil])
+                .map { Goals.colorIndex(of: $0, in: c.goals) }
+            #expect(colors == c.colors, "case \(n): colours")
+
+            let report = Report(dates: c.report.range, log: log, goals: c.goals, presets: c.presets)
+            #expect(report.sections.map(ReportShape.Section.init) == c.report.sections, "case \(n): report")
+            #expect(report.others.map(ReportShape.Section.init) == c.report.others, "case \(n): report's others")
+            #expect(report.sections.map { Report.percent(done: $0.done, due: $0.due) } == c.report.percents, "case \(n): percents")
+        }
+    }
+
+    @Test("streaks over long runs and gaps")
+    func streaks() throws {
+        for (n, c) in try Fixture.load("streak", as: [StreakCase].self).enumerated() {
+            #expect(StreakShape(Streak(days: c.days, today: c.today)) == c.streak, "case \(n)")
+        }
+    }
+
+    @Test("where pets stand")
+    func placement() throws {
+        let f = try Fixture.load("items", as: ItemsFixture.self)
+        let nest = Catalogue.defaultItem(in: "nest")!
+        for a in f.areas {
+            let area = Placement.playArea(nestAt: nest.at, nestWidth: nest.pieces[0].w, roomWidth: Double(a.width))
+            #expect([area.lo, area.hi] == a.area, "play area at \(a.width)")
+            let bare = Placement.playArea(nestAt: nil, nestWidth: 0, roomWidth: Double(a.width))
+            #expect([bare.lo, bare.hi] == a.bare, "bare play area at \(a.width)")
+        }
+        for s in f.spreads {
+            let xs = Placement.spreadOut(s.count, in: (s.lo, s.hi), around: s.fixed)
+            #expect(xs == s.xs, "spread of \(s.count) in \(s.lo)…\(s.hi) around \(String(describing: s.fixed))")
+            #expect(Placement.lanes(for: xs, around: s.fixed).map(\.rawValue) == s.lanes, "lanes for \(xs)")
+        }
+        for t in f.ties {
+            #expect(Placement.lanes(for: t.xs, around: t.fixed).map(\.rawValue) == t.lanes, "lanes for tied \(t.xs)")
+        }
+        for c in f.clutch {
+            #expect(Placement.clutchSpots(nest, c.n).map { [$0.dx, $0.dy] } == c.spots, "clutch of \(c.n)")
+        }
+    }
+
+    @Test("the hatchery, through every action")
+    func hatchery() throws {
+        for (w, walk) in try Fixture.load("game", as: [GameWalk].self).enumerated() {
+            #expect(GameShape(walk.start) == walk.normalized, "walk \(w): reading the save")
+            var g = walk.start
+            for (s, step) in walk.steps.enumerated() {
+                let a = step.args
+                let next: Game?
+                switch step.action {
+                case "buyEgg": next = g.buyingEgg(total: a.total!, id: a.id!)
+                case "openEgg": next = g.openingEgg(a.id!, pick: a.pick!)
+                case "selectPet": next = g.selecting(a.id!)
+                case "feed": next = g.feeding(total: a.total!, id: a.id)
+                case "buyItem": next = g.buyingItem(a.item!, total: a.total!)
+                case "equip": next = g.equipping(a.item!)
+                case "pinIcon": next = g.pinning(a.species!, Stage(rawValue: a.stage!)!)
+                case "clearIcon": next = g.unpinned()
+                case "migrate": next = g.migrated(total: a.total!)
+                default: Issue.record("unknown action \(step.action)"); next = nil
+                }
+                let label = "walk \(w), step \(s): \(step.action)"
+                #expect(next.map(GameShape.init) == step.result, "\(label)")
+                if let next { g = next }
+                #expect(DerivedShape(g, total: step.total) == step.after, "\(label): what follows from it")
+                // And it survives being written and read back, in the shape a backup holds.
+                #expect(try JSONDecoder().decode(Game.self, from: JSONEncoder().encode(g)) == g, "\(label): round trip")
+            }
+        }
+    }
+
+    @Test("where a heart goes")
+    func sprites() throws {
+        for c in try Fixture.load("sprites", as: [SpriteCase].self) {
+            let sprite = Sprites.sprite(c.species, Stage(rawValue: c.stage)!)
+            let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
+            #expect(SpriteCase.Box(x: box.x, y: box.y, w: box.w, h: box.h) == c.box, "\(c.species)/\(c.stage) box")
+            let head = Sprites.headAnchor(sprite)
+            #expect(SpriteCase.Head(x: head.x, y: head.y) == c.head, "\(c.species)/\(c.stage) head")
+        }
+    }
+}

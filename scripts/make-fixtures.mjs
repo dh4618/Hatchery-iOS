@@ -1,0 +1,384 @@
+// Writes the parity fixtures: thousands of cases run through the web app's own rules,
+// with what they returned, for the Swift tests to reproduce exactly.
+//
+//   node scripts/make-fixtures.mjs
+//
+// The web prototype is read from a checkout of it: $HATCHERY_WEB if set, otherwise a
+// MyLedger folder beside this repo. The committed fixtures came from the commit named in
+// the README; the cases come from a seeded generator, so running this against that
+// commit writes the same files again.
+//
+// The app is the source of truth now, not the prototype. This is kept so the fixtures
+// can be traced and reproduced — not to keep the app in step with the web.
+//
+// Logs are written with their days in date order. The web app walks days in the order
+// they were first written and the port walks them in date order (see TaskLog.swift);
+// with the two orders the same, every answer has to match.
+
+process.env.TZ = 'UTC';
+
+import { writeFileSync, mkdirSync, existsSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, resolve } from 'path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const web = resolve(process.env.HATCHERY_WEB || resolve(here, '../../MyLedger'));
+if (!existsSync(resolve(web, 'src/game.js'))) {
+  console.error(`No web app at ${web}. Clone MyLedger beside this repo, or set HATCHERY_WEB.`);
+  process.exit(1);
+}
+const src = (f) => import(resolve(web, 'src', f));
+const { seedFromId, seedAt } = await src('seeds.js');
+const dates = await src('dates.js');
+const { repeatsOn } = await src('schedule.js');
+const { taskLog } = await src('tasks.js');
+const { computeStreak } = await src('streak.js');
+const { dayView } = await src('dayView.js');
+const { colorOf, NO_GOAL_ID } = await src('goals.js');
+const { buildReport, pct } = await src('report.js');
+const items = await src('items.js');
+const game = await src('game.js');
+const pixels = await src('pixels.js');
+
+const out = resolve(here, '../HatcheryCore/Tests/HatcheryCoreTests/Fixtures');
+mkdirSync(out, { recursive: true });
+const write = (name, data) => {
+  writeFileSync(resolve(out, `${name}.json`), JSON.stringify(data));
+  console.log(`${name}.json: ${Array.isArray(data) ? data.length : Object.keys(data).length} entries`);
+};
+
+// mulberry32: small, seeded, and the same in every Node.
+let state = 0x5eed;
+const rand = () => {
+  state = (state + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const int = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+const pick = (xs) => xs[Math.floor(rand() * xs.length)];
+const chance = (p) => rand() < p;
+const some = (xs, p) => xs.filter(() => chance(p));
+const nullish = (x) => (x === undefined || x === null || x === '' ? null : x);
+let idCount = 0;
+const newId = () => `${(1700000000000 + int(0, 1e9)).toString(36)}${(idCount++).toString(36)}`;
+
+const TODAY = '2026-11-18';
+const near = (spread) => dates.toDateStr(dates.addDays(dates.fromDateStr(TODAY), int(-spread, spread)));
+
+// ---- seeds ----
+{
+  const ids = ['', 'a', 'pet', 'm3k9x2abc', 'zzzzzzzzzz', '狐狸', 'fox🦊', '🦊🐸🐱', 'é', 'é'];
+  for (let i = 0; i < 300; i += 1) ids.push(newId());
+  write('seeds', ids.map((id) => {
+    const seed = seedFromId(id);
+    return { id, seed, at: [0, 1, 2, 3, 4, 5, 6, 7, 8, 40].map((k) => seedAt(seed, k)) };
+  }));
+}
+
+// ---- dates ----
+{
+  const cases = [];
+  for (let i = 0; i < 600; i += 1) {
+    const key = dates.toDateStr(new Date(int(1900, 2100), int(0, 11), int(1, 31)));
+    const shifts = [-400, -31, -7, -1, 1, 6, 29, 366];
+    cases.push({
+      key,
+      weekday: dates.fromDateStr(key).getDay(),
+      daysInMonth: dates.daysInMonth(key),
+      startOfWeek: dates.toDateStr(dates.startOfWeek(dates.fromDateStr(key))),
+      shifted: shifts.map((n) => [n, dates.toDateStr(dates.addDays(dates.fromDateStr(key), n))]),
+    });
+  }
+  const ranges = [];
+  for (let i = 0; i < 60; i += 1) {
+    const a = near(40); const b = near(40);
+    ranges.push({ start: a, end: b, range: dates.dateRange(a, b) });
+  }
+  write('dates', { cases, ranges });
+}
+
+// ---- repeating tasks ----
+const randomRepeat = (goalIds = [null]) => {
+  const r = { id: newId(), name: pick(['Water plants', 'Gym', 'rent', 'Read', 'Stretch', 'bins']) };
+  if (chance(0.8)) r.createdDate = near(60);
+  if (chance(0.4)) r.endDate = near(60); else if (chance(0.3)) r.endDate = null;
+  if (chance(0.3)) r.time = pick(['07:00', '08:30', '18:00', '21:15']);
+  r.goalId = pick(goalIds);
+  const kind = int(0, 3);
+  if (kind === 0) { r.freq = 'weekly'; r.days = some([0, 1, 2, 3, 4, 5, 6], 0.5); }
+  else if (kind === 1) { r.days = some([0, 1, 2, 3, 4, 5, 6], 0.4); } // stored before freq existed
+  else if (kind === 2) { r.freq = 'monthly'; r.monthDays = some([1, 2, 15, 28, 29, 30, 31], 0.35); }
+  else { r.freq = 'monthly'; if (chance(0.5)) r.monthDays = []; }
+  return r;
+};
+{
+  const cases = [];
+  for (let i = 0; i < 250; i += 1) {
+    const r = randomRepeat();
+    const on = [];
+    const start = int(-80, 0);
+    for (let d = 0; d < 70; d += 1) on.push(dates.toDateStr(dates.addDays(dates.fromDateStr(TODAY), start + d)));
+    cases.push({ repeat: r, from: on[0], hits: on.map((ds) => (repeatsOn(r, ds) ? '1' : '0')).join('') });
+  }
+  // Every month-end clamp, in a leap year and not.
+  for (const n of [28, 29, 30, 31]) {
+    for (const y of [2026, 2028]) {
+      const r = { id: `clamp-${n}-${y}`, name: 'x', freq: 'monthly', monthDays: [n], createdDate: '2000-01-01' };
+      const from = `${y}-01-01`;
+      const on = dates.dateRange(from, `${y}-12-31`);
+      cases.push({ repeat: r, from, hits: on.map((ds) => (repeatsOn(r, ds) ? '1' : '0')).join('') });
+    }
+  }
+  write('schedule', cases);
+}
+
+// ---- the task log, the day page, the streak and the report ----
+const projectTask = (t) => ({
+  id: t.id,
+  name: t.name,
+  time: nullish(t.time),
+  goalId: nullish(t.goalId),
+  isRecurring: !!t.isRecurring,
+  carryOver: !t.isRecurring && !!t.carryOver,
+  carriedFrom: nullish(t.carriedFrom),
+  ...(t.isRecurring ? {
+    days: t.days, freq: t.freq, monthDays: t.monthDays, createdDate: nullish(t.createdDate), endDate: nullish(t.endDate),
+  } : {}),
+});
+const goalNames = ['Home', 'Work', 'Move house', 'Health'];
+const taskNames = ['Laundry', 'laundry', 'Dishes', 'apple pie', 'Banana bread', 'Call mum', 'Post parcel', 'Return book', '  Laundry ', ''];
+
+const cases = [];
+for (let c = 0; c < 110; c += 1) {
+  const goals = goalNames.slice(0, int(0, 4)).map((name, i) => {
+    const g = { id: `g${i}`, name, kind: pick(['ongoing', 'project', undefined]), achievedDate: chance(0.2) ? near(10) : null };
+    if (chance(0.3)) g.colorSlot = int(-2, 9);
+    return g;
+  });
+  const goalIds = [null, ...goals.map((g) => g.id), 'deleted-goal'];
+  const recurring = Array.from({ length: int(0, 4) }, () => randomRepeat(goalIds));
+  const dayKeys = [...new Set(Array.from({ length: int(0, 12) }, () => near(20)))].sort();
+  const days = {};
+  const allIds = recurring.map((r) => r.id);
+  dayKeys.forEach((ds) => {
+    const oneOff = Array.from({ length: int(0, 4) }, () => {
+      const t = { id: newId(), name: pick(taskNames), goalId: pick(goalIds) };
+      if (chance(0.3)) t.time = pick(['07:00', '09:00', '09:00', '13:30']);
+      if (chance(0.35)) t.carryOver = true;
+      return t;
+    });
+    allIds.push(...oneOff.map((t) => t.id));
+    days[ds] = { oneOff, completed: {}, removedRecurring: some(recurring.map((r) => r.id), 0.2) };
+  });
+  // Ticks land anywhere, including a carried task ticked on a day other than the one it
+  // is stored on, and unticks written as false.
+  dayKeys.forEach((ds) => {
+    some(allIds, 0.25).forEach((id) => { days[ds].completed[id] = chance(0.8); });
+  });
+
+  const log = taskLog({ days, recurring, todayStr: TODAY });
+  const queryDates = [...new Set([TODAY, ...dayKeys, near(20), near(20)])].sort();
+  const tasksOn = Object.fromEntries(queryDates.map((ds) => [ds, log.tasksOn(ds).map(projectTask)]));
+
+  const filters = [null, NO_GOAL_ID, 'deleted-goal', ...goals.map((g) => g.id)];
+  const views = queryDates.slice(0, 4).flatMap((ds) => filters.map((filter) => {
+    const v = dayView({ tasks: log.tasksOn(ds), completed: log.dayOf(ds).completed, goals, filter, t: (k) => k });
+    return {
+      date: ds, filter,
+      tasks: v.tasks.map((x) => x.id),
+      sections: v.sections.map((s) => ({ key: s.key, ids: s.tasks.map((x) => x.id) })),
+      done: v.done,
+      perGoal: v.perGoal,
+    };
+  }));
+
+  const belongsTo = (gid) => (gid === NO_GOAL_ID
+    ? (item) => !goals.some((g) => g.id === item.goalId)
+    : (item) => (item.goalId || null) === gid);
+  const history = Object.fromEntries([...goals.map((g) => g.id), NO_GOAL_ID].map((gid) => [gid,
+    log.history(belongsTo(gid)).map((row) => ({ id: row.id, date: row.dateStr, sourceDate: row.sourceDateStr, completed: row.completed }))]));
+
+  const presets = Array.from({ length: int(0, 3) }, () => ({ id: newId(), name: pick(taskNames), goalId: pick(goalIds) }));
+  const reportRange = dates.dateRange(dates.toDateStr(dates.addDays(dates.fromDateStr(TODAY), -int(0, 20))), TODAY);
+  const report = buildReport({ dateStrs: reportRange, getTasks: log.tasksOn, isDone: (ds, id) => !!log.dayOf(ds).completed[id], goals, presets });
+  const projectSection = (s) => s && ({
+    goalId: s.goalId, done: s.done, due: s.due,
+    repeats: s.repeats.map((r) => ({ id: r.id, name: r.name, time: r.time, dots: r.dots, done: r.done, due: r.due })),
+    oneOffs: s.oneOffs.map((o) => ({ key: o.key, name: o.name, count: o.count })),
+  });
+
+  cases.push({
+    today: TODAY,
+    goals,
+    recurring,
+    days,
+    presets,
+    doneOn: log.doneOn,
+    homeDay: Object.fromEntries(dayKeys.flatMap((ds) => days[ds].oneOff.map((t) => [t.id, [ds, log.homeDay(t.id, ds), log.homeDay(t.id)]]))),
+    tasksOn,
+    stepsComplete: Object.fromEntries([...goals.map((g) => g.id), 'deleted-goal'].map((gid) => [gid, log.stepsComplete(gid)])),
+    history,
+    views,
+    streak: computeStreak(days, TODAY),
+    total: game.totalCompleted(days),
+    colors: [...goals, { id: 'not-in-list' }, null].map((g) => {
+      const css = colorOf(goals, g);
+      const m = /--goal-(\d)/.exec(css);
+      return m ? Number(m[1]) - 1 : null;
+    }),
+    report: {
+      range: reportRange,
+      sections: report.sections.map(projectSection),
+      others: projectSection(report.others),
+      percents: report.sections.map((s) => pct(s.done, s.due)),
+    },
+  });
+}
+write('tasks', cases);
+
+// A streak needs long runs and gaps, which the random logs above are too short to have.
+{
+  const streaks = [];
+  for (let i = 0; i < 70; i += 1) {
+    const days = {};
+    let cursor = dates.fromDateStr(TODAY);
+    const span = int(0, 90);
+    for (let d = 0; d < span; d += 1) {
+      const ds = dates.toDateStr(dates.addDays(cursor, -d));
+      if (chance(0.7)) days[ds] = { oneOff: [], completed: { a: chance(0.85), b: chance(0.2) }, removedRecurring: [] };
+    }
+    const sorted = Object.fromEntries(Object.keys(days).sort().map((k) => [k, days[k]]));
+    streaks.push({ today: TODAY, days: sorted, streak: computeStreak(sorted, TODAY) });
+  }
+  write('streak', streaks);
+}
+
+// ---- where pets stand ----
+{
+  const nest = items.defaultIn('nest');
+  const nestShape = { at: nest.at, width: nest.pieces[0].w };
+  const areas = [];
+  for (let w = 120; w <= 200; w += 1) areas.push({ width: w, area: items.playArea(nestShape, w), bare: items.playArea(null, w) });
+  const spreads = [];
+  for (let i = 0; i < 400; i += 1) {
+    const lo = rand() * 0.5; const hi = lo + rand() * 0.6;
+    const fixed = pick([null, lo + rand() * (hi - lo), lo - 0.1, hi + 0.1, lo, hi]);
+    const count = int(0, 8);
+    const xs = items.spreadOut(count, [lo, hi], fixed);
+    spreads.push({ count, lo, hi, fixed, xs, lanes: items.lanesFor(xs, fixed) });
+  }
+  // Ties, which only a stable sort orders the same way twice.
+  const ties = [];
+  for (let i = 0; i < 100; i += 1) {
+    const xs = Array.from({ length: int(0, 7) }, () => pick([0.2, 0.4, 0.4, 0.6, 0.8]));
+    const fixed = pick([null, 0.4, 0.5]);
+    ties.push({ xs, fixed, lanes: items.lanesFor(xs, fixed) });
+  }
+  // The one on show exactly mid-floor, in numbers floating point holds exactly: splits
+  // that mirror each other tie, and which one wins is the rule being pinned down.
+  for (const [lo, hi] of [[0.25, 0.75], [0, 1], [0.125, 0.875]]) {
+    for (let count = 1; count <= 8; count += 1) {
+      const fixed = (lo + hi) / 2;
+      const xs = items.spreadOut(count, [lo, hi], fixed);
+      spreads.push({ count, lo, hi, fixed, xs, lanes: items.lanesFor(xs, fixed) });
+    }
+  }
+  const clutch = [0, 1, 2, 3, 4, 7].map((n) => ({ n, spots: items.clutchSpots(nest, n) }));
+  write('items', { areas, spreads, ties, clutch });
+}
+
+// ---- the hatchery ----
+//
+// Random walks through the actions from awkward starting saves, recording the game after
+// every step and everything derived from it.
+const canonical = (raw) => {
+  const g = game.normalizeGame(raw);
+  const entry = (e) => ({ id: e.id, species: nullish(e.species), progress: e.progress });
+  const icon = g.icon && typeof g.icon === 'object' && typeof g.icon.species === 'string' && pixels.STAGES.includes(g.icon.stage)
+    ? { species: g.icon.species, stage: g.icon.stage } : null;
+  return {
+    baseline: Number.isFinite(g.baseline) ? g.baseline : null,
+    spent: g.spent,
+    eggs: g.eggs.map(entry),
+    creatures: g.creatures.map(entry),
+    activeId: typeof g.activeId === 'string' && g.activeId ? g.activeId : null,
+    icon,
+    owned: g.owned,
+    room: Object.fromEntries(Object.entries(g.room).filter(([, v]) => typeof v === 'string')),
+    activeFrom: Number.isFinite(g.activeFrom) ? g.activeFrom : null,
+  };
+};
+const derived = (g, total) => ({
+  stars: game.stars(g, total),
+  collection: game.collection(g).map((r) => ({ id: r.id, species: nullish(r.species), progress: r.progress, isCreature: r.kind === 'creature', stage: r.stage })),
+  album: game.album(g),
+  known: [...game.knownSpecies(g)].sort(),
+  residents: game.residents(g),
+  room: game.roomOf(g),
+  face: game.iconFor(g),
+  eggsLeft: game.eggsLeft(g),
+  active: game.activeEntry(g) ? game.activeEntry(g).id : null,
+  next: game.activeEntry(g) ? game.nextStage(game.progressOf(game.activeEntry(g))) : null,
+});
+const starts = [
+  () => ({ ...game.emptyGame(), baseline: 0 }),
+  () => game.emptyGame(),
+  () => ({ baseline: 0, spent: 0, eggs: [], creatures: [] }), // written before the room existed
+  () => ({ baseline: 3, spent: 'abc', eggs: 'not a list', creatures: null, owned: ['cushion', 7, null, 'from-a-later-version'], room: ['nope'] }),
+  () => ({ baseline: 0, spent: 0, eggs: [{ id: 'e1', species: 'fox' }], creatures: [{ id: 'c1', species: 'cat', progress: 1 }], activeId: 'e1', activeFrom: 2 }),
+  () => ({ baseline: 1, spent: 1, eggs: [{ id: 'e1', species: 'frog', progress: 0 }], creatures: [], activeId: 'e1', activeFrom: 0, icon: { species: 'inky', stage: 'adult' } }),
+  () => ({ baseline: null, spent: 0, eggs: [{ id: 'e9', species: null, progress: 'x' }], room: { wallpaper: 'gone', nest: 'cushion' }, owned: [] }),
+  // Owned, but claimed for a slot it does not fit: owning it is not enough.
+  () => ({ baseline: 0, spent: 3, owned: ['cushion'], room: { nest: 'cushion', carpet: 'cushion' } }),
+];
+{
+  const walks = [];
+  const itemIds = [...items.ITEMS.map((it) => it.id), 'no-such-thing'];
+  for (let w = 0; w < 150; w += 1) {
+    const raw = starts[w % starts.length]();
+    let g = game.normalizeGame(raw);
+    let total = int(0, 6);
+    const steps = [];
+    for (let s = 0; s < 16; s += 1) {
+      total += int(0, 3);
+      const ids = [...g.eggs, ...g.creatures].map((x) => x.id);
+      const options = [
+        () => ['buyEgg', { total, id: newId() }],
+        () => ['openEgg', { id: ids.length ? pick(ids) : 'none', pick: int(-50, 50) }],
+        () => ['selectPet', { id: ids.length ? pick([...ids, 'none']) : 'none' }],
+        () => ['feed', { total }],
+        () => ['feed', { total, id: ids.length ? pick(ids) : 'none' }],
+        () => ['buyItem', { total, item: pick(itemIds) }],
+        () => ['equip', { item: pick(itemIds) }],
+        () => ['pinIcon', { species: pick(pixels.SPECIES_IDS), stage: pick(pixels.STAGES) }],
+        () => ['clearIcon', {}],
+        () => ['migrate', { total }],
+      ];
+      const [action, args] = pick(options)();
+      let next;
+      switch (action) {
+        case 'buyEgg': next = game.buyEgg(g, args.total, args.id); break;
+        case 'openEgg': next = game.openEgg(g, args.id, args.pick); break;
+        case 'selectPet': next = game.selectPet(g, args.id); break;
+        case 'feed': next = game.feed(g, args.total, args.id); break;
+        case 'buyItem': next = game.buyItem(g, args.total, args.item); break;
+        case 'equip': next = game.equip(g, args.item); break;
+        case 'pinIcon': next = game.pinIcon(g, args.species, args.stage); break;
+        case 'clearIcon': next = game.clearIcon(g); break;
+        case 'migrate': next = game.migrate(g, args.total); break;
+        default: throw new Error(action);
+      }
+      steps.push({ action, args, total, result: next ? canonical(next) : null, after: derived(next || g, total) });
+      if (next) g = game.normalizeGame(next);
+    }
+    walks.push({ start: raw, normalized: canonical(raw), steps });
+  }
+  write('game', walks);
+}
+
+// ---- the art ----
+write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stage) => {
+  const s = pixels.SPRITES[species][stage];
+  return { species, stage, box: pixels.contentBox(s.rows, s.w, s.h), head: pixels.headAnchor(s) };
+})));

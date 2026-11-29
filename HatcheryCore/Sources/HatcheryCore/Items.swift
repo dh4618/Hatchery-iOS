@@ -1,0 +1,206 @@
+// What can be in the room, what each thing costs, and where each thing goes.
+//
+// The catalogue and nothing else: no art, no views, no save. Adding to the room should be
+// a data change — an entry here, an image in the asset catalogue, a name in the strings.
+// If a view has to change for a new item, something that belongs here has leaked into it.
+
+public enum Room {
+    /// The canvas the room art was drawn on, in base pixels. A whole-number scale turns
+    /// them into points, which is what keeps the art crisp.
+    public static let baseWidth = 128
+    public static let baseHeight = 72
+    public static let tileWidth = 32
+    public static let floorTopY = 46
+    /// How big a creature is, and so the unit the floor is measured in.
+    public static let sprite = 24
+    /// The two depths the pets not on show stand at: the top of the sprite's box. Both
+    /// inside the room, walk and hop included.
+    public static let backLane = 33
+    public static let frontLane = 44
+
+    /// How far a pet's walk sways it sideways, as a percent of its own width.
+    public static let walkSwayMin = 8
+    public static let walkSwayMax = 16
+    /// How far from its spot a pet can be drawn: half itself plus its widest sway.
+    static let reach = Double(sprite) / 2 + (Double(sprite * walkSwayMax) / 100).rounded(.up)
+}
+
+/// Back to front. One table, because "what is in front of what" is a fact about the room
+/// rather than about whichever view draws a piece.
+public enum Layer {
+    /// A rug, a cushion: flat on the floor, everything walks over it.
+    public static let floor = 1
+    /// The outside of a thing you can sit in...
+    public static let furnitureBack = 2
+    /// ...whatever is sitting in it, plus one per egg...
+    public static let nested = 3
+    /// ...and its near rim, drawn over everything it holds.
+    public static let furnitureFront = 7
+    /// Pets, plus how far down the room each stands.
+    public static let pets = 8
+
+    public static let all = [floor, furnitureBack, nested, furnitureFront, pets]
+}
+
+public struct ItemPiece: Hashable, Sendable {
+    /// The image's name.
+    public var art: String
+    public var w: Int
+    public var h: Int
+    public var y: Int
+    public var layer: Int
+    /// Drawn only while something sits in the item: an empty nest shows its back half.
+    public var overNested = false
+}
+
+public struct ItemShadow: Hashable, Sendable {
+    public var art: String
+    public var w: Int
+    public var h: Int
+    public var y: Int
+}
+
+/// Where an egg sits in a nest: base pixels from the nest's centre and its seat line.
+public struct ClutchSpot: Hashable, Sendable {
+    public var dx: Int
+    public var dy: Int
+}
+
+public struct Item: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// "wallpaper", "nest", "carpet" — or "accessory", which is not a slot: you own any
+    /// number of them, each in its own fixed spot.
+    public var slot: String
+    /// 0 means it is the slot's default and nobody buys it.
+    public var price: Int
+    /// Where its centre sits, as a share of the room's width — the room is as wide as
+    /// the phone, wider than the art was drawn at.
+    public var at: Double?
+    public var pieces: [ItemPiece] = []
+    /// Where a pet stands when it is using the thing.
+    public var seatY: Int?
+    /// Where eggs sit, for each number of them, back to front.
+    public var clutch: [[ClutchSpot]] = []
+    /// You cannot stand in it, so pets keep off it.
+    public var solid = false
+    /// Takes the colour theme: a plain wall has a tile per theme.
+    public var themed = false
+    public var shadow: ItemShadow?
+
+    public var isAccessory: Bool { slot == "accessory" }
+    /// The widest piece, which is how much floor it covers.
+    public var width: Int { pieces.map(\.w).max() ?? 0 }
+}
+
+public enum Catalogue {
+    public static let slots = ["wallpaper", "nest", "carpet"]
+
+    public static let items: [Item] = [
+        Item(id: "wall-plaster", slot: "wallpaper", price: 0, themed: true),
+        Item(
+            id: "nest-woven", slot: "nest", price: 0, at: 0.25,
+            pieces: [
+                ItemPiece(art: "nestBack", w: 38, h: 15, y: 51, layer: Layer.furnitureBack),
+                ItemPiece(art: "nestFront", w: 38, h: 15, y: 51, layer: Layer.furnitureFront, overNested: true),
+            ],
+            seatY: 37,
+            // The opening in the near rim is 22 base pixels across and an egg is 12, so
+            // two just fit and three overlap. Back to front, the order they are drawn in.
+            clutch: [
+                [ClutchSpot(dx: 0, dy: 0)],
+                [ClutchSpot(dx: -6, dy: 1), ClutchSpot(dx: 6, dy: 1)],
+                [ClutchSpot(dx: -7, dy: 0), ClutchSpot(dx: 7, dy: 0), ClutchSpot(dx: 0, dy: 3)],
+            ],
+            solid: true
+        ),
+        Item(
+            id: "carpet-round", slot: "carpet", price: 0, at: 0.70,
+            pieces: [ItemPiece(art: "carpet", w: 48, h: 14, y: 55, layer: Layer.floor)],
+            seatY: 41,
+            shadow: ItemShadow(art: "shadow", w: 14, h: 3, y: 63)
+        ),
+        // TESTING VALUE, like eggPrice and stageSteps in Game. What furniture should
+        // cost is a decision for when there is a catalogue of it.
+        Item(
+            id: "cushion", slot: "accessory", price: 3, at: 0.52,
+            pieces: [ItemPiece(art: "cushion", w: 16, h: 9, y: 46, layer: Layer.floor)]
+        ),
+    ]
+
+    public static func item(_ id: String?) -> Item? { items.first { $0.id == id } }
+    public static func items(in slot: String) -> [Item] { items.filter { $0.slot == slot } }
+    public static func defaultItem(in slot: String) -> Item? { items(in: slot).first { $0.price == 0 } }
+    public static let accessories = items(in: "accessory")
+    /// What the store has rows for: everything with a price. The egg is not in here.
+    public static let forSale = items.filter { $0.price > 0 }
+}
+
+// ---- where a pet stands ----
+//
+// The one on show stands where its furniture seats it. Everyone else spreads over the play
+// area — the floor that is not the nest's end of the room — as far from each other, and
+// from the one on show, as that floor allows. Everything takes the room's real width in
+// base pixels.
+
+public enum Placement {
+    public enum Lane: String, Hashable, Sendable { case back, front }
+
+    /// The play area, as shares of the room's width: from just past the nest to the far
+    /// wall, never so near a wall that a pet's walk takes it through it.
+    public static func playArea(nestAt: Double?, nestWidth: Int, roomWidth: Double = Double(Room.baseWidth)) -> (lo: Double, hi: Double) {
+        let wall = Room.reach / roomWidth
+        let fromNest = nestAt.map { $0 + (Double(nestWidth) / 2 + Double(Room.sprite) / 3) / roomWidth } ?? 0
+        return (max(wall, fromNest), 1 - wall)
+    }
+
+    /// Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
+    /// someone on show at `fixed`, every split of the others between its two sides is
+    /// tried, and the one whose closest pair is furthest apart wins.
+    public static func spreadOut(_ count: Int, in area: (lo: Double, hi: Double), around fixed: Double? = nil) -> [Double] {
+        let (lo, hi) = area
+        if count <= 0 { return [] }
+        guard let fixed, fixed >= lo, fixed <= hi else {
+            if count == 1 { return [(lo + hi) / 2] }
+            return (0..<count).map { lo + (Double($0) * (hi - lo)) / Double(count - 1) }
+        }
+        var best: (gap: Double, left: Int, right: Int, dl: Double, dr: Double)?
+        for left in 0...count {
+            let right = count - left
+            let dl = left > 0 ? (fixed - lo) / Double(left) : .infinity
+            let dr = right > 0 ? (hi - fixed) / Double(right) : .infinity
+            let gap = min(dl, dr)
+            if best == nil || gap > best!.gap { best = (gap, left, right, dl, dr) }
+        }
+        let b = best!
+        var xs: [Double] = []
+        for j in 0..<b.left { xs.append(lo + Double(j) * b.dl) }
+        if b.right > 0 { for j in 1...b.right { xs.append(fixed + Double(j) * b.dr) } }
+        return xs
+    }
+
+    /// Which depth each pet stands at, alternating outward from the one on show, nearest
+    /// first and starting at the back — so neighbours never share a depth, and where they
+    /// overlap one is clearly behind the other.
+    public static func lanes(for xs: [Double], around fixed: Double? = nil) -> [Lane] {
+        var lane = [Lane](repeating: .back, count: xs.count)
+        func alternate(_ side: [Int]) {
+            for (k, i) in side.enumerated() { lane[i] = k % 2 == 1 ? .front : .back }
+        }
+        let ids = Array(xs.indices)
+        if let fixed {
+            alternate(ids.filter { xs[$0] < fixed }.stableSorted { xs[$0] > xs[$1] })
+            alternate(ids.filter { xs[$0] >= fixed }.stableSorted { xs[$0] < xs[$1] })
+        } else {
+            alternate(ids.stableSorted { xs[$0] < xs[$1] })
+        }
+        return lane
+    }
+
+    /// Where the eggs sit in a nest, for however many there are. Past what the nest was
+    /// drawn for, the last arrangement is reused and the extras share its final spot.
+    public static func clutchSpots(_ item: Item?, _ n: Int) -> [ClutchSpot] {
+        guard let rows = item?.clutch, !rows.isEmpty, n > 0 else { return [] }
+        let row = rows[min(n, rows.count) - 1]
+        return (0..<n).map { row[min($0, row.count - 1)] }
+    }
+}

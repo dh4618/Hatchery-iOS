@@ -1,0 +1,392 @@
+// The hatchery's rules. No views, no storage, no randomness it doesn't own.
+//
+// The game reads the task log and never writes to it. Completing a task is the only thing
+// that earns anything, and nothing here can tick a task on your behalf.
+//
+// Each action returns the new game, or nil when it is not allowed — and the button is off
+// for exactly the reasons it refuses.
+
+public enum Stage: String, CaseIterable, Codable, Hashable, Sendable {
+    case egg, kid, young, adult
+}
+
+/// An egg or a creature: the same thing at different stages. `species` is nil until the
+/// egg is opened.
+public struct Entry: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var species: String?
+    public var progress: Int
+
+    public init(id: String, species: String? = nil, progress: Int = 0) {
+        self.id = id; self.species = species; self.progress = progress
+    }
+
+    enum CodingKeys: String, CodingKey { case id, species, progress }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.string(.id) ?? ""
+        species = c.nonEmptyString(.species)
+        progress = c.int(.progress) ?? 0
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(species, forKey: .species)
+        try c.encode(progress, forKey: .progress)
+    }
+}
+
+/// The picture pinned as the app's icon.
+public struct Icon: Codable, Hashable, Sendable {
+    public var species: String
+    public var stage: Stage
+
+    public init(species: String, stage: Stage) { self.species = species; self.stage = stage }
+}
+
+public struct NextStage: Hashable, Sendable {
+    public var into: Stage
+    public var from: Int
+    public var to: Int
+    /// How far through this step, and how long the step is.
+    public var done: Int
+    public var need: Int
+}
+
+/// What furnishes the room: the item in each slot, and every accessory owned.
+public struct Furnishing: Hashable, Sendable {
+    public var slots: [String: String]
+    /// In catalogue order, not the order bought, so depth does not reshuffle.
+    public var accessories: [String]
+}
+
+/// One row of the collection: what you own, with its stage worked out.
+public struct Owned: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var species: String?
+    public var progress: Int
+    public var isCreature: Bool
+    public var stage: Stage
+}
+
+/// One species in the album, with every stage you have collected a picture of.
+public struct AlbumRow: Hashable, Sendable {
+    public var species: String
+    public var stages: [Stage]
+}
+
+/// Someone in the room. Opened eggs sit in the nest; hatched creatures walk.
+public struct Resident: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var species: String
+    public var stage: Stage
+    public var walks: Bool
+    public var isActive: Bool
+    /// From the id, so a resident keeps its spot and its gait between redraws.
+    public var seed: UInt32
+}
+
+public struct Game: Codable, Hashable, Sendable {
+    // TESTING VALUE. The real price is 10 stars, so the first egg is something you work
+    // towards. Turned down so the whole loop can be walked in a handful of taps.
+    public static let eggPrice = 1
+    /// How many eggs you can hold at once, opened or not. Hatching frees a space.
+    public static let maxEggs = 3
+    // TESTING VALUE. The real pacing is [5, 10, 15]: to hatch, to young adult, to adult.
+    public static let stageSteps = [1, 1, 1]
+    /// Where each stage begins: a running total of the steps, never written out twice.
+    public static let stageAt = stageSteps.reduce(into: [0]) { $0.append($0.last! + $1) }
+    /// What one meal costs. A star buys a step of growth.
+    public static let feedCost = 1
+
+    /// The completed-task count when the hatchery first ran. Stars are earned above it,
+    /// which is how "start from zero now" works with no backfill.
+    public var baseline: Int?
+    public var spent: Int
+    public var eggs: [Entry]
+    public var creatures: [Entry]
+    /// The one on show, and the one food goes to.
+    public var activeId: String?
+    public var icon: Icon?
+    /// Bought items. Free ones are everyone's and never listed.
+    public var owned: [String]
+    /// The item in each slot, when it is not the default.
+    public var room: [String: String]
+    /// Only in saves written while growth still came from completing tasks; its presence
+    /// is how `migrated` tells an old save from a new one.
+    public var activeFrom: Int?
+
+    public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
+                activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
+                activeFrom: Int? = nil) {
+        self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
+        self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
+        self.activeFrom = activeFrom
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom
+    }
+
+    /// Reading a save is normalising it: a field of the wrong shape takes its default, an
+    /// id in `owned` that is not in the catalogue is kept (art can leave a release and
+    /// come back), and a slot naming something that is not a string is dropped.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        baseline = c.int(.baseline)
+        spent = c.int(.spent) ?? 0
+        eggs = c.lossy([Entry].self, .eggs) ?? []
+        creatures = c.lossy([Entry].self, .creatures) ?? []
+        activeId = c.nonEmptyString(.activeId)
+        icon = (try? c.decodeIfPresent(Icon.self, forKey: .icon)) ?? nil
+        owned = c.lossy([String].self, .owned) ?? []
+        if let raw = (try? c.decodeIfPresent([String: Lossy<String>].self, forKey: .room)) ?? nil {
+            room = raw.compactMapValues(\.value)
+        } else {
+            room = [:]
+        }
+        activeFrom = c.int(.activeFrom)
+    }
+
+    /// The web app's shape, so a backup made here restores there.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(baseline, forKey: .baseline)
+        try c.encode(spent, forKey: .spent)
+        try c.encode(eggs, forKey: .eggs)
+        try c.encode(creatures, forKey: .creatures)
+        try c.encode(activeId, forKey: .activeId)
+        try c.encode(icon, forKey: .icon)
+        try c.encode(owned, forKey: .owned)
+        try c.encode(room, forKey: .room)
+        try c.encodeIfPresent(activeFrom, forKey: .activeFrom)
+    }
+
+    // ---- stars ----
+
+    public struct Stars: Hashable, Sendable {
+        public var earned: Int
+        public var spent: Int
+        public var balance: Int
+    }
+
+    /// Derived, never banked: anything recomputable from the log is not state. Until the
+    /// baseline is set there is nothing to earn above.
+    public func stars(total: Int) -> Stars {
+        let earned = max(0, total - (baseline ?? total))
+        return Stars(earned: earned, spent: spent, balance: max(0, earned - spent))
+    }
+
+    // ---- stages ----
+
+    public static func stage(_ progress: Int) -> Stage {
+        var i = 0
+        while i + 1 < stageAt.count && progress >= stageAt[i + 1] { i += 1 }
+        return Stage.allCases[i]
+    }
+
+    public static func isFullyGrown(_ progress: Int) -> Bool { progress >= stageAt.last! }
+
+    /// What the next stage costs and how far along this one is; nil once grown.
+    public static func nextStage(_ progress: Int) -> NextStage? {
+        for i in 0..<(stageAt.count - 1) where progress < stageAt[i + 1] {
+            return NextStage(into: Stage.allCases[i + 1], from: stageAt[i], to: stageAt[i + 1],
+                             done: progress - stageAt[i], need: stageAt[i + 1] - stageAt[i])
+        }
+        return nil
+    }
+
+    public var activeEntry: Entry? {
+        guard let activeId else { return nil }
+        return creatures.first { $0.id == activeId } ?? eggs.first { $0.id == activeId }
+    }
+
+    /// How many spaces are left on the egg shelf.
+    public var eggsLeft: Int { max(0, Game.maxEggs - eggs.count) }
+
+    // ---- actions ----
+
+    public func buyingEgg(total: Int, id: String) -> Game? {
+        guard eggs.count < Game.maxEggs, stars(total: total).balance >= Game.eggPrice else { return nil }
+        var next = self
+        next.spent += Game.eggPrice
+        next.eggs.append(Entry(id: id))
+        return next
+    }
+
+    /// Rolled once and written down: `pick` is the roll, and the species is stored, never
+    /// re-derived.
+    public func openingEgg(_ id: String, pick: Int) -> Game? {
+        guard let i = eggs.firstIndex(where: { $0.id == id }), eggs[i].species == nil else { return nil }
+        var next = self
+        next.eggs[i].species = Sprites.speciesIds[abs(pick) % Sprites.speciesIds.count]
+        return next
+    }
+
+    /// Put one on show. Anything you own that has a species can be; an unopened egg
+    /// cannot, because there is nothing to show yet.
+    public func selecting(_ id: String) -> Game? {
+        let target = eggs.first { $0.id == id } ?? creatures.first { $0.id == id }
+        guard let target, target.species != nil else { return nil }
+        var next = self
+        next.activeId = id
+        return next
+    }
+
+    /// Feed the one on show (or `id`): one star, one step of growth. The only way
+    /// anything grows.
+    public func feeding(total: Int, id: String? = nil) -> Game? {
+        guard let target = (id.flatMap { $0.isEmpty ? nil : $0 }) ?? activeId else { return nil }
+        let entry = creatures.first { $0.id == target } ?? eggs.first { $0.id == target }
+        guard let entry, entry.species != nil, !Game.isFullyGrown(entry.progress),
+              stars(total: total).balance >= Game.feedCost else { return nil }
+        var next = self
+        next.spent += Game.feedCost
+        for i in next.eggs.indices where next.eggs[i].id == target { next.eggs[i].progress += 1 }
+        for i in next.creatures.indices where next.creatures[i].id == target { next.creatures[i].progress += 1 }
+        return next.settled()
+    }
+
+    /// An egg that reaches its first threshold becomes a creature, keeping its id and so
+    /// its place on show. Unchanged when there is nothing to do.
+    public func settled() -> Game {
+        let hatches = { (e: Entry) in e.species != nil && e.progress >= Game.stageAt[1] }
+        let hatched = eggs.filter(hatches)
+        if hatched.isEmpty { return self }
+        var next = self
+        next.eggs = eggs.filter { !hatches($0) }
+        next.creatures += hatched
+        return next
+    }
+
+    /// One-time, for saves written while growth came from completing tasks: what the old
+    /// rules had accrued is banked as progress. Unchanged for every other save.
+    public func migrated(total: Int) -> Game {
+        guard let from = activeFrom else { return self }
+        let gained = activeId != nil ? max(0, total - from) : 0
+        var next = self
+        for i in next.eggs.indices where next.eggs[i].id == activeId { next.eggs[i].progress += gained }
+        for i in next.creatures.indices where next.creatures[i].id == activeId { next.creatures[i].progress += gained }
+        next.activeFrom = nil
+        return next.settled()
+    }
+
+    // ---- what you own ----
+
+    /// Everything, most advanced first; ties keep creatures before eggs, each in the order
+    /// you got them.
+    public var collection: [Owned] {
+        let rows = creatures.map { Owned(id: $0.id, species: $0.species, progress: $0.progress, isCreature: true, stage: .egg) }
+            + eggs.map { Owned(id: $0.id, species: $0.species, progress: $0.progress, isCreature: false, stage: .egg) }
+        return rows
+            .map { row in var r = row; r.stage = row.species != nil ? Game.stage(row.progress) : .egg; return r }
+            .stableSorted { $0.progress > $1.progress }
+    }
+
+    /// Which species you can put a name to: one of them has been out of its shell. The
+    /// name is the payoff for hatching, so until then the app shows ??? instead.
+    public var knownSpecies: Set<String> {
+        Set(collection.compactMap { $0.stage != .egg ? $0.species : nil })
+    }
+
+    /// Every picture collected, by species in sprite order, stages in growth order. Needs
+    /// no state of its own: progress only goes up, so the stages a creature has been
+    /// through are implied by where it is now.
+    public var album: [AlbumRow] {
+        var reached: [String: Int] = [:]
+        for row in collection {
+            guard let species = row.species, let i = Stage.allCases.firstIndex(of: row.stage) else { continue }
+            reached[species] = max(reached[species] ?? 0, i)
+        }
+        return Sprites.speciesIds.compactMap { species in
+            reached[species].map { AlbumRow(species: species, stages: Array(Stage.allCases[0...$0])) }
+        }
+    }
+
+    public func hasPicture(_ species: String, _ stage: Stage) -> Bool {
+        album.contains { $0.species == species && $0.stages.contains(stage) }
+    }
+
+    public func pinning(_ species: String, _ stage: Stage) -> Game? {
+        guard hasPicture(species, stage) else { return nil }
+        var next = self
+        next.icon = Icon(species: species, stage: stage)
+        return next
+    }
+
+    public func unpinned() -> Game {
+        var next = self
+        next.icon = nil
+        return next
+    }
+
+    public func isPinned(_ species: String, _ stage: Stage) -> Bool {
+        icon?.species == species && icon?.stage == stage
+    }
+
+    /// What the app draws as its face: the pinned picture, or nil for the generic egg.
+    /// Checked against the album rather than trusted, so a hand-edited pin cannot put a
+    /// creature you never raised on screen.
+    public var face: Icon? {
+        guard let icon, hasPicture(icon.species, icon.stage) else { return nil }
+        return icon
+    }
+
+    // ---- the room ----
+
+    /// Free items need no buying; everything else is in `owned` or it is not yours.
+    public func isOwned(_ itemId: String) -> Bool {
+        guard let item = Catalogue.item(itemId) else { return false }
+        return item.price == 0 || owned.contains(itemId)
+    }
+
+    /// One item per slot, plus every accessory owned. A slot never chosen — or naming
+    /// something not owned, from another slot, or no longer in the catalogue — falls back
+    /// to its free default, so the room always draws.
+    public var furnishing: Furnishing {
+        var slots: [String: String] = [:]
+        for slot in Catalogue.slots {
+            let chosen = Catalogue.item(room[slot])
+            if let chosen, chosen.slot == slot, isOwned(chosen.id) {
+                slots[slot] = chosen.id
+            } else if let fallback = Catalogue.defaultItem(in: slot) {
+                slots[slot] = fallback.id
+            }
+        }
+        return Furnishing(slots: slots, accessories: Catalogue.accessories.filter { owned.contains($0.id) }.map(\.id))
+    }
+
+    /// Buy a piece of furniture; a slot item goes into its slot by the same act. Nil when
+    /// it does not exist, is free, is already yours, or is more than you have.
+    public func buyingItem(_ itemId: String, total: Int) -> Game? {
+        guard let item = Catalogue.item(itemId), item.price > 0, !owned.contains(itemId),
+              stars(total: total).balance >= item.price else { return nil }
+        var next = self
+        next.spent += item.price
+        next.owned.append(itemId)
+        if !item.isAccessory { next.room[item.slot] = itemId }
+        return next
+    }
+
+    /// Put an owned item in its slot. Nil for an accessory, something not owned, or what
+    /// is already there.
+    public func equipping(_ itemId: String) -> Game? {
+        guard let item = Catalogue.item(itemId), !item.isAccessory, isOwned(itemId),
+              furnishing.slots[item.slot] != itemId else { return nil }
+        var next = self
+        next.room[item.slot] = itemId
+        return next
+    }
+
+    /// Who is in the room: everything opened, eggs in the nest and creatures walking.
+    /// Unopened eggs stay out — you don't know what is in them yet.
+    public var residents: [Resident] {
+        collection.compactMap { row in
+            guard let species = row.species else { return nil }
+            return Resident(id: row.id, species: species, stage: row.stage, walks: row.isCreature,
+                            isActive: activeId == row.id, seed: Seeds.fromId(row.id))
+        }
+    }
+}
