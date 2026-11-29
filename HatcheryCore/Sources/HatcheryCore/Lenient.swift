@@ -1,9 +1,8 @@
-// Reading stored data the way the web app reads it: forgivingly.
-//
-// A backup is JSON written by an older or a newer version of the app, or edited by hand,
-// and a field of the wrong type must cost that field, not the whole import. So every
-// stored type decodes field by field through these, and an array keeps the elements it
-// can read rather than failing on the one it cannot.
+// Reading stored JSON forgivingly: a field of the wrong type costs that field, not the
+// whole record, and an array keeps the elements it can read rather than failing on the
+// one it cannot. The rules for what counts as absent are the prototype's, which is what
+// lets the parity fixtures — written in the prototype's shapes — decode straight into
+// these types. Whether saved data goes through here too is decided with storage.
 
 extension KeyedDecodingContainer {
     func string(_ key: Key) -> String? {

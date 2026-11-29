@@ -150,7 +150,7 @@ public struct Game: Codable, Hashable, Sendable {
         activeFrom = c.int(.activeFrom)
     }
 
-    /// The web app's shape, so a backup made here restores there.
+    /// Written in the shape it is read in, so a save round-trips exactly.
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(baseline, forKey: .baseline)

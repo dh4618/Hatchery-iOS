@@ -9,7 +9,7 @@ truth.
 | Milestone | What | State |
 |---|---|---|
 | 1 | The rules, as a Swift package with tests | **done** — `HatcheryCore/` |
-| 2 | Storage — SwiftData, synced through your iCloud — and importing a web backup | next |
+| 2 | Storage — SwiftData, synced through your iCloud | next |
 | 3 | The Day tab and the task form | |
 | 4 | Goals, Settings and Progress | |
 | 5 | The pet room, the hatchery and the store | |
@@ -100,9 +100,6 @@ regenerate it over changes made there.
 - **Days are walked in date order.** The prototype walks them in the order they were first
   written to its JSON. That only shows in how ties come out — two tasks carried onto the
   same day from different days — and date order is the one a person expects.
-- **Unknown fields are not kept.** A backup's fields the app does not know are dropped on
-  reading, where the prototype carried them along. Fields of the wrong type are read as
-  absent, as the prototype's rules treat them, rather than failing the import.
 - **Names sort by the device's collation** (`localizedCompare`), which is what the
   prototype's `localeCompare` does in a browser.
 

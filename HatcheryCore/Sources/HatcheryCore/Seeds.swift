@@ -2,8 +2,9 @@
 // render, on every device, for ever. This is how a pet keeps its own blink rhythm, its
 // own gait and its own spot in a crowd without any of that being stored.
 //
-// Bit for bit the web prototype's seeds.js, so a pet brought over in a web backup keeps
-// its spot and its blink. The parity fixtures hold the two to each other.
+// Bit for bit the prototype's seeds.js, and the parity fixtures hold the two to each
+// other — so a change here shows up as a failing test rather than as every pet quietly
+// moving to a new spot.
 
 public enum Seeds {
     /// Avalanche mix (murmur3's finalizer). A plain `h * 31 + char` hash is not enough:

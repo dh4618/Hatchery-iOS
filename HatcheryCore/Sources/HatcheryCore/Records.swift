@@ -1,9 +1,7 @@
-// What is stored for tasks and goals, in the shapes a web backup holds them.
-//
-// The field names and meanings are the web app's, so a backup file decodes straight into
-// these. Each type decodes field by field (see Lenient.swift): a field of the wrong type
-// is treated as absent rather than failing the import. Empty strings in `time`, `goalId`
-// and the dates are read as absent, which is how the web app's rules treat them.
+// What is kept for tasks and goals. The field names and meanings are the prototype's,
+// which is what lets the parity fixtures decode straight into these. Each type decodes
+// field by field (see Lenient.swift): a field of the wrong type is treated as absent, and
+// empty strings in `time`, `goalId` and the dates are read as absent too.
 
 /// A task on one day. `carryOver` is "keep until complete": it moves forward until done.
 public struct OneOffTask: Codable, Hashable, Sendable {

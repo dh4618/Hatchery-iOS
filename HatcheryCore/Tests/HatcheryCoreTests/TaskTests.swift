@@ -179,9 +179,9 @@ struct DayViewTests {
     }
 }
 
-@Suite("Reading a web backup")
-struct BackupTests {
-    // A field of the wrong type costs that field, not the whole import.
+@Suite("Reading stored data forgivingly")
+struct ForgivingReadTests {
+    // A field of the wrong type costs that field, not the whole record.
     @Test func oddFieldsAreReadForgivingly() throws {
         let json = #"""
         {"2026-11-01": {"oneOff": [{"id": "a", "name": "Read", "time": "", "goalId": null, "carryOver": 1},
@@ -194,7 +194,7 @@ struct BackupTests {
         let d = try #require(days["2026-11-01"])
         #expect(d.oneOff.map(\.id) == ["a"], "a task with no id, and a non-task, are dropped")
         #expect(d.oneOff[0].time == nil && d.oneOff[0].carryOver, "an empty time is no time; a truthy flag is set")
-        #expect(d.completed == ["a": true, "b": true, "c": false, "d": false], "ticks read as the web app reads them")
+        #expect(d.completed == ["a": true, "b": true, "c": false, "d": false], "ticks read as the prototype read them")
         #expect(d.removedRecurring == ["r1"])
         #expect(days["2026-11-02"]?.oneOff.isEmpty == true, "a day with only ticks still reads")
     }

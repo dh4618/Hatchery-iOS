@@ -3,7 +3,7 @@
 // A day is a key, "YYYY-MM-DD": the local calendar date you are living in, not an
 // instant. Keys compare correctly as plain strings, which every rule relies on — "is
 // this before its start date" is `<` on two keys — so they stay strings, as they are in
-// a backup, rather than becoming `Date`s that drag a time zone into every comparison.
+// storage, rather than becoming `Date`s that drag a time zone into every comparison.
 //
 // The arithmetic is civil-calendar maths on whole days (Howard Hinnant's algorithms),
 // not Foundation's Calendar. It has no time zone and no daylight saving to get wrong, it

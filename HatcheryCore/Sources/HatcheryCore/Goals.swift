@@ -5,7 +5,7 @@ public enum Goals {
     public static let colorSlots = 5
 
     /// "Others" — tasks with no goal we can find — is a pseudo-goal wherever goals are
-    /// listed. The web app's id for it, kept for anything that crosses between the two.
+    /// listed; this is its id wherever one is needed.
     public static let noGoalId = "__no_goal__"
 
     /// Which of the palette's goal colours a goal wears, 0 to 4; nil for no goal, which
