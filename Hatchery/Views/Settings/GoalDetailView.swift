@@ -80,7 +80,9 @@ struct GoalDetailView: View {
             .padding(.bottom, 40)
         }
         .background(palette.surface)
-        .navigationTitle(goal?.name ?? lang.t("common.others"))
+        // The page names the goal itself, with its badge, and renames it on a tap; a title
+        // in the bar as well would say it twice.
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(palette.surface, for: .navigationBar)
     }

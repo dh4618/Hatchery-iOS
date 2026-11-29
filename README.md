@@ -40,6 +40,22 @@ The prototype's every screen, natively:
 Ticking a task flies a star to the counter in the header. Both languages and all four
 themes are the prototype's, word for word and colour for colour.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/day.png" width="200" alt="The Day tab"></td>
+    <td><img src="docs/screenshots/pet.png" width="200" alt="The Pet tab"></td>
+    <td><img src="docs/screenshots/progress.png" width="200" alt="The Progress tab"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/day-dracula.png" width="200" alt="The Day tab in Dracula"></td>
+    <td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
+    <td><img src="docs/screenshots/day-zh.png" width="200" alt="The Day tab in Chinese"></td>
+  </tr>
+</table>
+
+The pictures are the app running on its demo week in CI; the rest are in
+[`docs/screenshots/`](docs/screenshots).
+
 ## Layout
 
 ```
@@ -85,8 +101,10 @@ Other arguments open it on a particular screen — `-tab pet`, `-theme dracula`,
 
 CI runs the app on the demo week in a simulator and photographs every tab, Settings, a
 goal's page and the task form, in all four themes and in Chinese. They are kept with each
-run, as the **screenshots** artifact on the run's page. `scripts/screenshots.sh` does the
-same on a Mac.
+run, as the **screenshots** artifact on the run's page. To refresh the ones in
+`docs/screenshots/`, run **Build and test** by hand from the Actions tab with *commit the
+screenshots* ticked: it commits them, made smaller, to the branch it ran on.
+`scripts/screenshots.sh` does the same on a Mac.
 
 ## Storage: `HatcheryStore`
 
