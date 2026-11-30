@@ -1,8 +1,10 @@
 // Settings that come from your Firebase project, read into the app's build.
 //
-// GOOGLE_REVERSED_CLIENT_ID is the URL that Google sign-in calls back on. Copy it from the
-// REVERSED_CLIENT_ID line of GoogleService-Info.plist (it starts com.googleusercontent.apps.)
-// and replace the placeholder below. Until then, the app hides "Sign in with Google";
-// Sign in with Apple and everything else work without it.
+// GOOGLE_REVERSED_CLIENT_ID is the URL that Google sign-in calls back on: the
+// REVERSED_CLIENT_ID line of GoogleService-Info.plist (it starts com.googleusercontent.apps.).
+// It is the value for the Firebase project this app uses, and is not a secret: it is in the
+// built app for anyone to read. With a Firebase project of your own, put yours here. If it
+// doesn't match the settings file, the app hides "Sign in with Google"; Sign in with Apple
+// and everything else work without it.
 
-GOOGLE_REVERSED_CLIENT_ID = hatchery.google-sign-in-not-set-up
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.5885138299-bqklbki8n5j01ckq4vnak9rsk4ug19e9

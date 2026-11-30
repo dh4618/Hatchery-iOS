@@ -164,9 +164,10 @@ Firebase is free at this size. The steps:
 3. **Make the database.** **Firestore Database → Create database**, in production mode.
    Then **Rules**: paste in `firestore.rules` from this repository and publish. Without
    them a new database refuses everything.
-4. **Google's callback URL.** Copy the `REVERSED_CLIENT_ID` value from
-   `GoogleService-Info.plist` into `Config/Firebase.xcconfig`, in place of the placeholder.
-   Until then the app hides *Sign in with Google*.
+4. **Google's callback URL.** `Config/Firebase.xcconfig` holds the `REVERSED_CLIENT_ID`
+   from `GoogleService-Info.plist`, and already has the one for this app's Firebase project.
+   With a project of your own, copy yours in. If it doesn't match the settings file, the app
+   hides *Sign in with Google*.
 5. **Sign in with Apple** (needs the paid developer account). In Xcode, on the
    **Hatchery** target's **Signing & Capabilities**: **+ Capability → Sign in with Apple**.
 
