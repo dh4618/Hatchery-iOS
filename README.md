@@ -11,7 +11,7 @@ truth.
 | 1 | The rules, as a Swift package with tests | **done** — `HatcheryCore/` |
 | 2 | The app project, and storage on the phone — SwiftData | **done** — `HatcheryStore/` |
 | 3 | Every screen of the prototype: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `Hatchery/` |
-| 4 | Accounts and sync: sign in with Apple or Google, everything the same on every device | **done** in code — needs your Firebase project, below |
+| 4 | Accounts and sync: sign in with Apple, Google or email, everything the same on every device | **done** in code — needs your Firebase project, below |
 | 5 | Developer account: signing, Sign in with Apple, TestFlight | next |
 | 6 | Release: real prices, privacy details, App Store listing, submission | |
 | 7 | Android: the same app in Kotlin and Jetpack Compose, on the same accounts | |
@@ -31,7 +31,9 @@ The prototype's every screen, natively:
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
   one-tap *add to today*, and its whole history. Then language, the four colour themes,
   and backup: export as text or a file, restore from either. Last, the account: sign in
-  with Apple or Google to sync, sign out, or delete the account.
+  with Apple, Google, or an email address and password to sync — or make an account with
+  your email, or have a reset link emailed if you've forgotten the password — sign out, or
+  delete the account.
 - **Progress** — the streak, then a week or a month per goal: repeats scored against
   their schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the mystery egg, and furniture.
@@ -151,7 +153,8 @@ while.
 
 ## Turning on accounts and sync
 
-Accounts are Firebase Auth, with Apple and Google as the ways in; the data is in Firestore.
+Accounts are Firebase Auth, with Apple, Google, and an email address and password as the
+ways in; the data is in Firestore.
 Firebase is free at this size. The steps:
 
 1. **Make the Firebase project.** At [console.firebase.google.com](https://console.firebase.google.com),
@@ -159,8 +162,12 @@ Firebase is free at this size. The steps:
    `io.github.dh4618.hatchery`. Download the `GoogleService-Info.plist` it gives you and put
    it in the `Hatchery/` folder. It is in `.gitignore`: keep your own copy safe, since a
    fresh clone won't have it.
-2. **Turn on sign-in.** **Authentication → Sign-in method**: enable **Apple** and
-   **Google**.
+2. **Turn on sign-in.** **Authentication → Sign-in method**: enable **Apple**, **Google**
+   and **Email/Password** — just *Email/Password*, not *Email link (passwordless sign-in)*,
+   which the app doesn't use. Leave **Anonymous** off: the app never signs in anonymously,
+   and with it on anyone could make throwaway accounts on your project. The emails Firebase
+   sends — confirming a new address, resetting a password — are in **Authentication →
+   Templates**, where you can set the sender's name and the language.
 3. **Make the database.** **Firestore Database → Create database**, in production mode.
    Then **Rules**: paste in `firestore.rules` from this repository and publish. Without
    them a new database refuses everything.
@@ -170,10 +177,10 @@ Firebase is free at this size. The steps:
 5. **Sign in with Apple** (needs the paid developer account). In Xcode, on the
    **Hatchery** target's **Signing & Capabilities**: **+ Capability → Sign in with Apple**.
 
-Then sign in on two devices with the same Apple or Google account.
+Then sign in on two devices with the same Apple or Google account, or the same email.
 
 Before release, the store listings need to say what is collected: the email address
-Apple or Google shares, and the tasks and pets themselves, linked to the account and used
+Apple or Google shares, or that the person signs up with, and the tasks and pets themselves, linked to the account and used
 only to run the app. Both stores also require a privacy policy link. Deleting the account,
 which both stores require, is in Settings; it removes everything in the account and, for
 Apple, revokes the app's Sign in with Apple.
@@ -258,9 +265,10 @@ regenerate it over changes made there.
 
 In the app:
 
-- **Accounts are optional, and passwordless.** The prototype required an email sign-in
-  to a server; the app works without an account, and signing in with Apple or Google is
-  how it syncs.
+- **Accounts are optional.** The prototype required an email sign-in to a server; the app
+  works without an account, and signing in — with Apple, Google, or an email and password —
+  is how it syncs. The prototype's emailed sign-in links are gone: a forgotten password is
+  reset through a link instead.
 - **Backup is a file as well as text**, shared and opened through the system's sheets.
 - **System type.** The prototype's web fonts (Fraunces, Inter, IBM Plex Mono) become the
   system's serif, sans and monospaced faces; Swiss still swaps the serif for a bold sans.
