@@ -9,24 +9,74 @@ truth.
 | Milestone | What | State |
 |---|---|---|
 | 1 | The rules, as a Swift package with tests | **done** — `HatcheryCore/` |
-| 2 | The app project, and storage — SwiftData, ready to sync through your iCloud | **done** — `HatcheryStore/`, `Hatchery/` |
-| 3 | The Day tab and the task form | next |
-| 4 | Goals, Settings and Progress | |
-| 5 | The pet room, the hatchery and the store | |
-| 6 | Themes, Chinese, the icon, privacy, submission | |
+| 2 | The app project, and storage — SwiftData, ready to sync through your iCloud | **done** — `HatcheryStore/` |
+| 3 | Every screen of the prototype: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `Hatchery/` |
+| 4 | Developer account: signing, iCloud on, TestFlight | next |
+| 5 | Release: real prices, privacy details, App Store listing, submission | |
+
+## What's in the app
+
+The prototype's every screen, natively:
+
+- **Day** — goal filters with their counts, the date (tap it for a month calendar), the week
+  strip with a progress ring per day, the day's progress and streak, and the tasks in
+  sections: timed first, then a group per goal, then the rest. Each task has a menu: edit,
+  and skip today or stop repeating for a repeat, or delete. The + adds a task.
+- **The task form** — once or repeating; weekly on chosen days or monthly on chosen dates
+  (the 31st means month end); start and end dates; a time; a goal; keep until complete;
+  quick add from a goal's presets, or save one as a preset.
+- **Settings** (the gear) — goals: add, rename, recolour, pick an icon, delete, and the
+  achieved ones folded away; a goal's page with its kind, its repeats, its presets with
+  one-tap *add to today*, and its whole history. Then language, the four colour themes,
+  and backup: export as text or a file, restore from either.
+- **Progress** — the streak, then a week or a month per goal: repeats scored against
+  their schedule with a dot per due day, on-demand tasks counted.
+- **Store** — your stars, the mystery egg, and furniture.
+- **Pet** — the room with everyone you have opened in it, eggs in the nest and creatures
+  wandering, blinking and bobbing; tap one to pet it. Below it: feeding the one on show,
+  the collection, and the album, where you pin a picture as the app's face. A ta-da when
+  something grows.
+
+Ticking a task flies a star to the counter in the header. Both languages and all four
+themes are the prototype's, word for word and colour for colour.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/day.png" width="200" alt="The Day tab"></td>
+    <td><img src="docs/screenshots/pet.png" width="200" alt="The Pet tab"></td>
+    <td><img src="docs/screenshots/progress.png" width="200" alt="The Progress tab"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/day-dracula.png" width="200" alt="The Day tab in Dracula"></td>
+    <td><img src="docs/screenshots/settings.png" width="200" alt="Settings"></td>
+    <td><img src="docs/screenshots/day-zh.png" width="200" alt="The Day tab in Chinese"></td>
+  </tr>
+</table>
+
+The pictures are the app running on its demo week in CI; the rest are in
+[`docs/screenshots/`](docs/screenshots).
 
 ## Layout
 
 ```
 Hatchery.xcodeproj   the app — open this in Xcode
-Hatchery/            the app's own code: its screens
+Hatchery/            the app's own code
+  Model/             AppModel (every change a person can make), World (what the screens show), Demo
+  Views/             the screens: Day, Pet, Store, Progress, Settings, the task form
+  Support/           themes, the two languages and their strings, pixel art, goal icons
 HatcheryStore/       where the app keeps things: SwiftData records, ready for iCloud
 HatcheryCore/        the rules, as a Swift package — no UI, no storage
-scripts/             how the sprite data and the parity fixtures were made from the prototype
+scripts/             how the strings, sprites and parity fixtures were made from the prototype,
+                     and the screenshot script CI runs
 ```
 
 Each layer only knows the one below it. The rules decide, the store saves, the screens show
 — so the rules are tested without a phone, and the screens never decide anything.
+
+The screens read a `World`: everything saved, rebuilt by SwiftData's queries whenever a
+record changes, here or on another device. They change things only through `AppModel`,
+which reads what is saved at that moment, asks the core what the change means, and has the
+ledger save it.
 
 ## Running the app
 
@@ -39,8 +89,22 @@ With a free Apple ID the app runs on your own phone for seven days at a time bef
 needs reinstalling from Xcode. The paid Apple Developer Program lifts that, and is what
 TestFlight, the App Store and iCloud sync need.
 
-Until milestone 3 the app is one plain screen — today's tasks, a box to add one, ticks, and
-counts of what is saved — there to show the storage working, not to look like anything.
+### Trying it with made-up data
+
+A debug build launched with `-demo 1` opens on a made-up week, held in memory so it never
+touches what you have saved: three goals, repeats, a streak, three creatures, an egg in
+the nest. In Xcode: **Product → Scheme → Edit Scheme… → Run → Arguments**, and add `-demo 1`.
+Other arguments open it on a particular screen — `-tab pet`, `-theme dracula`,
+`-language zh-CN`, `-settings 1`, `-goal g-fitness`, `-form add` — see `Hatchery/Model/Demo.swift`.
+
+### Screenshots
+
+CI runs the app on the demo week in a simulator and photographs every tab, Settings, a
+goal's page and the task form, in all four themes and in Chinese. They are kept with each
+run, as the **screenshots** artifact on the run's page. To refresh the ones in
+`docs/screenshots/`, run **Build and test** by hand from the Actions tab with *commit the
+screenshots* ticked: it commits them, made smaller, to the branch it ran on.
+`scripts/screenshots.sh` does the same on a Mac.
 
 ## Storage: `HatcheryStore`
 
@@ -100,6 +164,10 @@ Mac, in CI, and on Linux — without the app.
 | `Game.swift` | `src/game.js` — eggs, feeding, the album, the room |
 | `Sprites.swift`, `Sprites+Data.swift` | `src/pixels.js` — the art (the data file is generated) |
 | `Records.swift`, `Lenient.swift` | the stored shapes, read as forgivingly as the prototype read them |
+| `TaskForm.swift` | `src/TaskForm.jsx` and `saveTask` — what the form starts with and what saving it means |
+| `Summaries.swift` | `summarizeRepeat` — "Weekdays", "Monthly · 1st, month end" |
+| `Backup.swift` | the backup file, read forgivingly |
+| `Snapshot.swift` | new: the saved records assembled, and copies from two devices resolved |
 
 ### Running the tests
 
@@ -151,6 +219,21 @@ them, on purpose too. `Sprites+Data.swift` is now where the drawings live; don't
 regenerate it over changes made there.
 
 ### Where it differs from the prototype, on purpose
+
+In the app:
+
+- **No accounts.** The prototype signed in to a server; the app keeps everything on the
+  phone and in your own iCloud, so there is no sign-in, password or sign-out.
+- **Backup is a file as well as text**, shared and opened through the system's sheets.
+- **System type.** The prototype's web fonts (Fraunces, Inter, IBM Plex Mono) become the
+  system's serif, sans and monospaced faces; Swiss still swaps the serif for a bold sans.
+- **Native controls** for the task menu, the date and time pickers and the sheets.
+- **Whole-number pixel scales** everywhere: the pet being fed is 96 points (the prototype's
+  104 is 4⅓ times the art), the collection 72 and the album 48.
+- **Midnight moves you on.** If you were looking at today when the date changes, you are
+  looking at the new today.
+
+In the rules:
 
 - **Days are walked in date order.** The prototype walks them in the order they were first
   written to its JSON. That only shows in how ties come out — two tasks carried onto the

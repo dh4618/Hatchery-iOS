@@ -30,6 +30,8 @@ public struct PixelBox: Hashable, Sendable {
     public var y: Int
     public var w: Int
     public var h: Int
+
+    public init(x: Int, y: Int, w: Int, h: Int) { self.x = x; self.y = y; self.w = w; self.h = h }
 }
 
 public enum Sprites {

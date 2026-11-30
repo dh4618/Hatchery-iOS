@@ -164,4 +164,29 @@ struct LedgerTests {
         let fresh = Ledger(ModelContext(container))
         #expect(try fresh.snapshot().goals.map(\.name) == ["Kept"])
     }
+
+    @Test func aRestoreReplacesWhatTheBackupHoldsAndNothingElse() throws {
+        let l = ledger()
+        try l.save(Goal(id: "old", name: "Old goal"))
+        try l.save(OneOffTask(id: "old-task", name: "Old task"), on: "2026-11-01")
+        let pets = try #require(Game(baseline: 0).buyingEgg(total: 3, id: "egg"))
+        try l.save(pets)
+
+        let backup = Backup(
+            goals: [Goal(id: "g1", name: "Home"), Goal(id: "g2", name: "Work")],
+            days: ["2026-11-05": Day(oneOff: [OneOffTask(id: "a", name: "A"), OneOffTask(id: "b", name: "B")],
+                                     completed: ["a": true, "b": false], removedRecurring: ["r1"])]
+        )
+        try l.restore(backup)
+        let s = try l.snapshot()
+        #expect(s.goals.map(\.id) == ["g1", "g2"], "goals replaced, in the backup's order")
+        #expect(s.days.keys.sorted() == ["2026-11-05"], "the old day is gone")
+        #expect(s.days["2026-11-05"] == backup.days!["2026-11-05"], "and the new one is whole")
+        #expect(s.game == pets, "a backup with no hatchery leaves the pets alone")
+
+        try l.restore(Backup(game: Game(baseline: 5)))
+        #expect(try l.snapshot().game.baseline == 5)
+        #expect(try l.snapshot().goals.map(\.id) == ["g1", "g2"], "and one with only a hatchery leaves the goals")
+        #expect(try count(GameRecord.self) == 1)
+    }
 }

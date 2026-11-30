@@ -1,0 +1,88 @@
+import Foundation
+import SwiftUI
+import HatcheryStore
+
+// The two languages, and the words and dates in each.
+
+enum Language: String, CaseIterable, Identifiable, Sendable {
+    case en
+    case zhCN = "zh-CN"
+
+    var id: String { rawValue }
+
+    /// The language a phone set to Chinese starts in; anything else starts in English.
+    static var fallback: Language {
+        Locale.preferredLanguages.first?.hasPrefix("zh") == true ? .zhCN : .en
+    }
+
+    /// British English for the month and weekday names, as the prototype's dates read.
+    var locale: Locale { Locale(identifier: self == .en ? "en_GB" : "zh_CN") }
+}
+
+struct Lang: Equatable, Sendable {
+    var language: Language
+
+    var isEnglish: Bool { language == .en }
+
+    /// A string, with its {name} placeholders filled in. Falls back to English for a key
+    /// Chinese lacks, and to the key itself for one neither has — which is how a missing
+    /// string shows up on screen rather than as a blank.
+    func t(_ key: String, _ vars: [String: String] = [:]) -> String {
+        let table = language == .en ? Strings.en : Strings.zhCN
+        var text = table[key] ?? Strings.en[key] ?? key
+        for (name, value) in vars { text = text.replacingOccurrences(of: "{\(name)}", with: value) }
+        return text
+    }
+
+    func t(_ key: String, n: Int) -> String { t(key, ["n": String(n)]) }
+
+    /// For the rules that need words: the repeat summaries.
+    var translate: Translate { { key, vars in self.t(key, vars) } }
+
+    /// Monday-first, as the week strip and the weekday chips show them.
+    var weekdayLetters: [String] { t("days.letters").components(separatedBy: ",") }
+    var weekdayAbbr: [String] { t("days.abbr").components(separatedBy: ",") }
+
+    // ---- dates ----
+
+    /// "Wednesday, 18 November" · "11月18日 星期三"
+    func headline(_ key: DateKey) -> String { format(key, isEnglish ? "EEEE, d MMMM" : "M月d日 EEEE") }
+    /// "18 Nov" · "11月18日"
+    func shortDate(_ key: DateKey) -> String { format(key, isEnglish ? "d MMM" : "M月d日") }
+    /// "November 2026" · "2026年11月"
+    func monthYear(_ key: DateKey) -> String { format(key, isEnglish ? "MMMM yyyy" : "yyyy年M月") }
+
+    private func format(_ key: DateKey, _ pattern: String) -> String {
+        guard let date = Lang.date(key) else { return key }
+        let formatter = DateFormatter()
+        formatter.calendar = Lang.calendar
+        formatter.timeZone = Lang.calendar.timeZone
+        formatter.locale = language.locale
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
+    }
+
+    /// Midday on a date key's day, which no time zone or clock change can push onto the
+    /// day either side.
+    static func date(_ key: DateKey) -> Date? {
+        let p = Dates.parse(key)
+        return calendar.date(from: DateComponents(year: p.year, month: p.month, day: p.day, hour: 12))
+    }
+
+    static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return c
+    }()
+}
+
+private struct LangKey: EnvironmentKey {
+    static let defaultValue = Lang(language: .en)
+}
+
+extension EnvironmentValues {
+    var lang: Lang {
+        get { self[LangKey.self] }
+        set { self[LangKey.self] = newValue }
+    }
+}

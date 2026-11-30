@@ -1,0 +1,233 @@
+import SwiftUI
+import HatcheryStore
+
+/// The tabs, the header over each of them, and everything that opens over them.
+struct AppShell: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.world) private var world
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.tab) {
+            DayPage()
+                .tabItem { Label(lang.t("tab.day"), systemImage: "calendar") }
+                .tag(AppTab.day)
+            PetPage()
+                .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
+                .tag(AppTab.pet)
+            StorePage()
+                .tabItem { Label(lang.t("tab.store"), systemImage: "storefront") }
+                .tag(AppTab.store)
+            ProgressPage()
+                .tabItem { Label(lang.t("tab.progress"), systemImage: "chart.bar") }
+                .tag(AppTab.progress)
+        }
+        .tint(palette.accent)
+        .overlay { StarFlightLayer().allowsHitTesting(false).ignoresSafeArea() }
+        .sheet(isPresented: $model.showCalendar) {
+            CalendarSheet()
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+                .presentationDetents([.height(500), .large])
+        }
+        .sheet(isPresented: $model.showSettings) {
+            SettingsView()
+                .presenters(inSettings: true)
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+        }
+        .presenters(inSettings: false)
+    }
+}
+
+/// The header every tab has: the app's face, its name, the stars and the gear.
+struct HeaderBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.world) private var world
+    /// The day on screen is finished: the face hops.
+    var cheer = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Cheering(on: cheer) {
+                PixelView(sprite: world.faceSprite, size: 38)
+            }
+            .frame(width: 40, height: 40)
+            .accessibilityLabel(lang.t("game.faceAria"))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(lang.t("app.name"))
+                    .font(palette.display(22, weight: .black))
+                    .tracking(lang.isEnglish ? -0.4 : 0)
+                    .foregroundStyle(palette.ink)
+                Text(lang.t("app.tagline"))
+                    .font(palette.display(12, weight: .regular))
+                    .italic(lang.isEnglish)
+                    .foregroundStyle(palette.muted)
+            }
+            Spacer(minLength: 8)
+            StarCounter()
+            Button {
+                model.showSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 19, weight: .regular))
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 34, height: 34)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(lang.t("manage.title"))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(palette.bg)
+    }
+}
+
+/// The stars, in the header so a flying star always has somewhere to land. Tapping it
+/// goes to the store, which is the only thing stars are for.
+struct StarCounter: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.world) private var world
+    @State private var squeeze: CGFloat = 1
+
+    var body: some View {
+        Button {
+            model.tab = .store
+        } label: {
+            HStack(spacing: 4) {
+                PixelView(sprite: Sprites.starSmall, size: 14)
+                // Holds back the stars still in the air, so the number goes up as each one
+                // lands rather than before it arrives.
+                Text("\(max(0, world.balance - model.flights.count))")
+                    .font(palette.mono(13))
+                    .foregroundStyle(palette.accent)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 8)
+            .padding(.vertical, 4)
+            .background(palette.accentSoft, in: Capsule())
+            .scaleEffect(squeeze)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(lang.t("tab.store"))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            if model.tab == .day || model.counterFrame == .zero { model.counterFrame = frame }
+        }
+        .onChange(of: model.landings) {
+            // Three held frames rather than a smooth bounce: the counter is made of
+            // pixels, and a sprite squashes on a frame boundary.
+            Task { @MainActor in
+                squeeze = 1
+                try? await Task.sleep(for: .milliseconds(122))
+                squeeze = 1.15
+                try? await Task.sleep(for: .milliseconds(119))
+                squeeze = 0.95
+                try? await Task.sleep(for: .milliseconds(119))
+                squeeze = 1
+            }
+        }
+    }
+}
+
+/// A gentle stepped hop while `on`.
+struct Cheering<Content: View>: View {
+    let on: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        if on && !reduceMotion {
+            TimelineView(.periodic(from: .now, by: 0.1)) { context in
+                let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
+                content.offset(y: t >= 0.15 && t < 0.4 ? -3 : 0)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// A tab's page: the header, then its content scrolling under it.
+struct TabScaffold<Content: View>: View {
+    var cheer = false
+    @ViewBuilder let content: Content
+    @Environment(\.palette) private var palette
+    @Environment(AppModel.self) private var model
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HeaderBar(cheer: cheer)
+            if let problem = model.saveError {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("⚠ " + lang.t("error.notSaving")).font(palette.ui(13, weight: .semibold))
+                    Text(problem).font(palette.ui(12))
+                }
+                .foregroundStyle(palette.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(palette.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
+            content
+        }
+        .background(palette.bg.ignoresSafeArea())
+    }
+}
+
+// ---- what opens over the tabs ----
+
+extension View {
+    /// The task form, the backup sheets and the confirmations. Attached twice — to the
+    /// tabs, and to Settings — and live in whichever is on top, since a sheet can only be
+    /// shown from the screen that is showing.
+    func presenters(inSettings: Bool) -> some View {
+        modifier(Presenters(inSettings: inSettings))
+    }
+
+    /// The model, the world, the theme and the language, carried into a sheet.
+    func ambient(model: AppModel, world: World, palette: Palette, lang: Lang) -> some View {
+        self
+            .environment(model)
+            .environment(\.world, world)
+            .environment(\.palette, palette)
+            .environment(\.lang, lang)
+            .preferredColorScheme(palette.colorScheme)
+            .tint(palette.accent)
+    }
+}
+
+private struct Presenters: ViewModifier {
+    let inSettings: Bool
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.world) private var world
+
+    func body(content: Content) -> some View {
+        let active = inSettings == model.showSettings
+        let confirm = active ? model.confirm : nil
+        content
+            .sheet(item: Binding(get: { active ? model.taskDraft : nil }, set: { model.taskDraft = $0 })) { draft in
+                TaskFormView(draft: draft)
+                    .ambient(model: model, world: world, palette: palette, lang: lang)
+            }
+            .sheet(item: Binding(get: { active ? model.backup : nil }, set: { model.backup = $0 })) { kind in
+                BackupView(kind: kind)
+                    .ambient(model: model, world: world, palette: palette, lang: lang)
+            }
+            .alert(confirm?.message ?? "",
+                   isPresented: Binding(get: { confirm != nil }, set: { if !$0 { model.confirm = nil } }),
+                   presenting: confirm) { c in
+                Button(c.label, role: c.destructive ? .destructive : nil) { c.action() }
+                Button(lang.t("common.cancel"), role: .cancel) {}
+            }
+    }
+}
