@@ -27,8 +27,8 @@ enum AccountError: LocalizedError {
     }
 }
 
-/// Signing in, out, and deleting the account — Firebase Auth, with Apple and Google as
-/// the ways in. Nothing here holds the person's password: Apple and Google check who
+/// Signing in, out, and deleting the account — Firebase Auth, with Apple, Google, and an
+/// email address and password as the ways in. Nothing here holds the person's password: Apple and Google check who
 /// they are, and Firebase only ever sees a token saying so.
 ///
 /// The app only has accounts when it was built with its Firebase settings file,
@@ -120,6 +120,37 @@ final class Accounts {
         }
     }
 
+    // ---- email and password ----
+
+    func signInWithEmail(_ email: String, password: String) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            Auth.auth().signIn(withEmail: email, password: password) { _, error in
+                if let error { done.resume(throwing: error) } else { done.resume() }
+            }
+        }
+    }
+
+    /// A new account, signed in to at once. Firebase then emails a link to confirm the
+    /// address is theirs: an address nobody has confirmed can be taken over by a Google
+    /// sign-in for it, so the link is worth sending, but not worth failing the sign-up over.
+    func createAccount(email: String, password: String) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            Auth.auth().createUser(withEmail: email, password: password) { _, error in
+                if let error { done.resume(throwing: error) } else { done.resume() }
+            }
+        }
+        Auth.auth().currentUser?.sendEmailVerification { _ in }
+    }
+
+    /// Firebase emails a link to a page of its own where a new password is chosen.
+    func sendPasswordReset(_ email: String) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            Auth.auth().sendPasswordReset(withEmail: email) { error in
+                if let error { done.resume(throwing: error) } else { done.resume() }
+            }
+        }
+    }
+
     // ---- out, and gone ----
 
     func signOut() throws {
@@ -129,9 +160,10 @@ final class Accounts {
 
     /// Deletes the account and everything in it. The person signs in once more first: an
     /// account can only be deleted soon after signing in, and Apple asks that an app
-    /// revoke its Sign in with Apple when the account goes. `deleteData` runs in between,
-    /// while the account can still reach its own records.
-    func deleteAccount(deleteData: () async throws -> Void) async throws {
+    /// revoke its Sign in with Apple when the account goes. An account with only an email
+    /// and a password does that with `password`, which the screen asks for. `deleteData`
+    /// runs in between, while the account can still reach its own records.
+    func deleteAccount(password: String? = nil, deleteData: () async throws -> Void) async throws {
         guard let providers = Auth.auth().currentUser?.providerData.map({ $0.providerID }) else { return }
         var appleCode: String?
         if providers.contains("apple.com") {
@@ -143,6 +175,8 @@ final class Accounts {
         } else if providers.contains("google.com") {
             let tokens = try await googleTokens()
             try await reauthenticate(GoogleAuthProvider.credential(withIDToken: tokens.id, accessToken: tokens.access))
+        } else if providers.contains("password"), let password, let email = Auth.auth().currentUser?.email {
+            try await reauthenticate(EmailAuthProvider.credential(withEmail: email, password: password))
         }
         try await deleteData()
         if let appleCode { try await revokeApple(appleCode) }
@@ -184,6 +218,29 @@ final class Accounts {
                 if let error { done.resume(throwing: error) } else { done.resume() }
             }
         }
+    }
+
+    /// What went wrong with an email sign-in, as the key of the words for it; nil for
+    /// anything else, which is reported as it comes. Firebase's error codes are fixed
+    /// numbers in its error domain, the same on every version of the SDK.
+    nonisolated static func emailProblemKey(_ error: Error) -> String? {
+        let ns = error as NSError
+        guard ns.domain == "FIRAuthErrorDomain" else { return nil }
+        switch ns.code {
+        case 17004, 17009, 17011: return "email.badCredentials" // invalid credential, wrong password, no such user
+        case 17007: return "email.inUse"
+        case 17008: return "email.invalid"
+        case 17026: return "email.tooShort" // weak password
+        case 17010: return "email.tooManyTries"
+        case 17020: return "email.network"
+        default: return nil
+        }
+    }
+
+    /// Only an email and a password: deleting the account asks for the password, as there
+    /// is no Apple or Google sheet to confirm who it is.
+    nonisolated static func needsPasswordToDelete(_ user: AccountUser) -> Bool {
+        user.providers.contains("password") && !user.providers.contains("google.com") && !user.providers.contains("apple.com")
     }
 
     /// The person closed the sign-in sheet: not something to report as a failure.

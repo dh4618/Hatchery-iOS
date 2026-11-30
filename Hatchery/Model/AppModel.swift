@@ -78,6 +78,8 @@ final class AppModel {
     var accountBusy = false
     /// Why the last sign-in, sign-out or deletion did not go through.
     var accountError: String?
+    /// Something to say about the account that is not a failure: a link has been emailed.
+    var accountNotice: String?
     /// Signed in, and the phone's records are waiting for the account to load before they
     /// join it.
     private(set) var joining = false
@@ -506,17 +508,62 @@ final class AppModel {
         signIn { accounts in try await accounts.signInWithGoogle() }
     }
 
-    private func signIn(_ work: @escaping @MainActor (Accounts) async throws -> Void) {
+    func signInWithEmail(_ email: String, password: String) {
+        let address = EmailSignIn.normalized(email)
+        signIn { accounts in try await accounts.signInWithEmail(address, password: password) }
+    }
+
+    func createAccount(email: String, password: String) {
+        let address = EmailSignIn.normalized(email)
+        signIn(done: { [weak self] in
+            guard let self else { return }
+            accountNotice = lang.t("email.verifySent", ["email": address])
+        }) { accounts in
+            try await accounts.createAccount(email: address, password: password)
+        }
+    }
+
+    /// The reset link goes to the address in the field; with nothing usable there, it says
+    /// so rather than sending nowhere.
+    func resetPassword(email: String) {
+        let address = EmailSignIn.normalized(email)
+        guard EmailSignIn.looksLikeEmail(address) else {
+            accountNotice = nil
+            accountError = lang.t("email.resetNeedsEmail")
+            return
+        }
+        signIn(done: { [weak self] in
+            guard let self else { return }
+            accountNotice = lang.t("email.resetSent", ["email": address])
+        }) { accounts in
+            try await accounts.sendPasswordReset(address)
+        }
+    }
+
+    private func signIn(done: (@MainActor () -> Void)? = nil, _ work: @escaping @MainActor (Accounts) async throws -> Void) {
         guard let accounts else { return }
         accountError = nil
+        accountNotice = nil
         accountBusy = true
         Task { @MainActor in
             do {
                 try await work(accounts)
-            } catch let error where !Accounts.isCancellation(error) {
-                accountError = lang.t("account.failed", ["detail": error.localizedDescription])
-            } catch {}
+                done?()
+            } catch let error {
+                report(error)
+            }
             accountBusy = false
+        }
+    }
+
+    /// A failed account action, in words: an email sign-in's own reasons, the closed sheet
+    /// as nothing, and anything else as it came.
+    private func report(_ error: Error) {
+        if Accounts.isCancellation(error) { return }
+        if let key = Accounts.emailProblemKey(error) {
+            accountError = lang.t(key, ["min": String(EmailSignIn.minPassword)])
+        } else {
+            accountError = lang.t("account.failed", ["detail": error.localizedDescription])
         }
     }
 
@@ -533,20 +580,27 @@ final class AppModel {
     }
 
     /// The account and everything in it, on every device. Asks first, then has the person
-    /// sign in once more, as deleting an account requires.
-    func deleteAccount() {
-        ask(lang.t("account.deleteConfirm"), label: lang.t("account.delete")) { [weak self] in
+    /// sign in once more, as deleting an account requires. With a `password` — an account
+    /// with only an email and a password — the prompt that asked for it was the asking.
+    func deleteAccount(password: String? = nil) {
+        let run: @MainActor () -> Void = { [weak self] in
             guard let self, let accounts, let cloud else { return }
             accountError = nil
+            accountNotice = nil
             accountBusy = true
             Task { @MainActor in
                 do {
-                    try await accounts.deleteAccount { try await cloud.deleteEverything() }
-                } catch let error where !Accounts.isCancellation(error) {
-                    self.accountError = self.lang.t("account.failed", ["detail": error.localizedDescription])
-                } catch {}
+                    try await accounts.deleteAccount(password: password) { try await cloud.deleteEverything() }
+                } catch let error {
+                    self.report(error)
+                }
                 self.accountBusy = false
             }
+        }
+        if password != nil {
+            run()
+        } else {
+            ask(lang.t("account.deleteConfirm"), label: lang.t("account.delete"), then: run)
         }
     }
 
