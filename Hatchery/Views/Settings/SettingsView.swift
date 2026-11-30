@@ -70,6 +70,7 @@ private struct SettingsList: View {
                     }
                     .buttonStyle(QuietButtonStyle())
                 }
+                section(lang.t("manage.account")) { AccountSection() }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)

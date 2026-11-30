@@ -20,9 +20,12 @@ public final class Ledger {
     }
 
     /// Everything, assembled.
-    public func snapshot() throws -> Snapshot {
-        Snapshot(goals: try all(), repeats: try all(), presets: try all(), tasks: try all(),
-                 ticks: try all(), skips: try all(), games: try all())
+    public func snapshot() throws -> Snapshot { Snapshot(try records()) }
+
+    /// Everything, as the records it is kept as.
+    public func records() throws -> Records {
+        Records(goals: try all(), repeats: try all(), presets: try all(), tasks: try all(),
+                ticks: try all(), skips: try all(), games: try all())
     }
 
     // ---- goals, repeats, presets: saved whole, by id, at the end of their list when new ----
@@ -176,6 +179,19 @@ public final class Ledger {
             try deleteAll(GameRecord.self)
             context.insert(GameRecord(game, at: now()))
         }
+        try context.save()
+    }
+
+    /// Clears the store — once what it held has gone into an account, so the phone does
+    /// not keep a second, stale copy. One save, so it goes whole or not at all.
+    public func deleteEverything() throws {
+        try deleteAll(GoalRecord.self)
+        try deleteAll(RepeatRecord.self)
+        try deleteAll(PresetRecord.self)
+        try deleteAll(TaskRecord.self)
+        try deleteAll(TickRecord.self)
+        try deleteAll(SkipRecord.self)
+        try deleteAll(GameRecord.self)
         try context.save()
     }
 

@@ -9,10 +9,12 @@ truth.
 | Milestone | What | State |
 |---|---|---|
 | 1 | The rules, as a Swift package with tests | **done** — `HatcheryCore/` |
-| 2 | The app project, and storage — SwiftData, ready to sync through your iCloud | **done** — `HatcheryStore/` |
+| 2 | The app project, and storage on the phone — SwiftData | **done** — `HatcheryStore/` |
 | 3 | Every screen of the prototype: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `Hatchery/` |
-| 4 | Developer account: signing, iCloud on, TestFlight | next |
-| 5 | Release: real prices, privacy details, App Store listing, submission | |
+| 4 | Accounts and sync: sign in with Apple or Google, everything the same on every device | **done** in code — needs your Firebase project, below |
+| 5 | Developer account: signing, Sign in with Apple, TestFlight | next |
+| 6 | Release: real prices, privacy details, App Store listing, submission | |
+| 7 | Android: the same app in Kotlin and Jetpack Compose, on the same accounts | |
 
 ## What's in the app
 
@@ -28,7 +30,8 @@ The prototype's every screen, natively:
 - **Settings** (the gear) — goals: add, rename, recolour, pick an icon, delete, and the
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
   one-tap *add to today*, and its whole history. Then language, the four colour themes,
-  and backup: export as text or a file, restore from either.
+  and backup: export as text or a file, restore from either. Last, the account: sign in
+  with Apple or Google to sync, sign out, or delete the account.
 - **Progress** — the streak, then a week or a month per goal: repeats scored against
   their schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the mystery egg, and furniture.
@@ -61,11 +64,15 @@ The pictures are the app running on its demo week in CI; the rest are in
 ```
 Hatchery.xcodeproj   the app — open this in Xcode
 Hatchery/            the app's own code
-  Model/             AppModel (every change a person can make), World (what the screens show), Demo
+  Model/             AppModel (every change a person can make), World (what the screens show),
+                     the store the app model writes to, Demo
+  Sync/              accounts (Firebase Auth: Apple, Google) and the account's store (Firestore)
   Views/             the screens: Day, Pet, Store, Progress, Settings, the task form
   Support/           themes, the two languages and their strings, pixel art, goal icons
-HatcheryStore/       where the app keeps things: SwiftData records, ready for iCloud
+Config/              what comes from your Firebase project: Google sign-in's callback URL
+HatcheryStore/       the store on the phone: SwiftData records
 HatcheryCore/        the rules, as a Swift package — no UI, no storage
+firestore.rules      who may read and write what in the cloud
 scripts/             how the strings, sprites and parity fixtures were made from the prototype,
                      and the screenshot script CI runs
 ```
@@ -73,21 +80,25 @@ scripts/             how the strings, sprites and parity fixtures were made from
 Each layer only knows the one below it. The rules decide, the store saves, the screens show
 — so the rules are tested without a phone, and the screens never decide anything.
 
-The screens read a `World`: everything saved, rebuilt by SwiftData's queries whenever a
-record changes, here or on another device. They change things only through `AppModel`,
-which reads what is saved at that moment, asks the core what the change means, and has the
-ledger save it.
+The screens read a `World`: everything saved, rebuilt whenever the store says something
+changed, here or on another device. They change things only through `AppModel`, which
+reads what is saved at that moment, asks the core what the change means, and has the store
+save it.
 
 ## Running the app
 
-1. Open `Hatchery.xcodeproj` in Xcode.
+1. Open `Hatchery.xcodeproj` in Xcode 26.2 or later (Firebase needs it). The first open
+   fetches the Firebase and Google Sign-In packages, which takes a minute.
 2. Select the **Hatchery** target → **Signing & Capabilities**, and choose your **Team**
    (your Apple ID works; the bundle identifier is `io.github.dh4618.hatchery`).
 3. Pick a simulator or your iPhone at the top, and press ⌘R.
 
 With a free Apple ID the app runs on your own phone for seven days at a time before it
 needs reinstalling from Xcode. The paid Apple Developer Program lifts that, and is what
-TestFlight, the App Store and iCloud sync need.
+TestFlight, the App Store and Sign in with Apple need.
+
+Without your Firebase settings file the app runs exactly the same, keeping everything on
+the phone, and Settings says syncing isn't set up — see *Turning on accounts and sync*.
 
 ### Trying it with made-up data
 
@@ -106,41 +117,66 @@ run, as the **screenshots** artifact on the run's page. To refresh the ones in
 screenshots* ticked: it commits them, made smaller, to the branch it ran on.
 `scripts/screenshots.sh` does the same on a Mac.
 
-## Storage: `HatcheryStore`
+## Storage and sync
 
-SwiftData, through one door: `Ledger` saves and fetches, and `Snapshot` (in the core) turns
-what is saved back into goals, days and the hatchery. The screens read a snapshot and change
-things through the ledger; SwiftData's queries rebuild the snapshot whenever anything is
-saved, here or on another device.
+Two stores behind one door (`RecordStore`, in `Hatchery/Model/Stores.swift`):
+
+- **The phone**, while nobody is signed in: SwiftData, through `Ledger` in `HatcheryStore`.
+  It never syncs by itself.
+- **The account**, once someone is: Firestore, under `users/{their id}`, through
+  `CloudStore` in `Hatchery/Sync/`. Firestore keeps a copy on the phone, so the app works
+  offline and catches up when it is back online, and every device hears every change as it
+  lands.
+
+Signing in is never required. The first time a phone that has been used signs in, what it
+holds joins the account — goals, tasks and ticks the account doesn't have are added, and
+the two hatcheries are combined so that nothing anyone raised, bought or earned is lost —
+and the phone's own store is cleared. Signing out leaves everything in the account; the
+phone starts empty until someone signs in again. The joining rules are in the core
+(`Records+Join.swift`) and tested there.
 
 The records are small and many — a goal, a task, a tick — because that is what syncs well:
-two devices changing different things never touch the same record. iCloud has no unique
-keys, so a record identified by what it is about — the tick for one task on one day, the one
-hatchery — can exist twice when two devices each create it before they sync. Every device
-resolves those the same way, by rules in `Snapshot.swift` that are tested in the core: the
-latest word on a tick wins, and two hatcheries merge so that nothing anyone raised, bought or
-earned is lost. The next change to such a record folds the copies back into one.
+two devices changing different things never touch the same record. A tick or a skip is
+filed under what it is about, so there is only ever one of each, and the latest word wins.
+The hatchery is kept as one copy per device and the copies merged on reading
+(`Game.merging`), so two phones feeding pets offline at once both keep what they did. The
+document shapes are in the core too (`Documents.swift`): the records' own fields, in plain
+JSON values, so the Android app can read and write the very same documents.
+[`docs/cloud-format.md`](docs/cloud-format.md) sets them out for that.
 
-Two rules for changing the records once the app syncs, because iCloud keeps every field it
-has ever seen: a change is always an addition — a new property with a default — never a
-rename or a removal; and every property has a default, nothing is unique, and there are no
-required relationships.
+Two rules for changing the records once people's data is in the cloud: a change is an
+addition — a new field with a default — never a rename or a removal; and every field is
+read forgivingly, since older copies of the app will keep writing the old shape for a
+while.
 
-## Turning on iCloud sync
+## Turning on accounts and sync
 
-The store syncs through the person's own iCloud as soon as the app has the capability —
-`HatcheryStore.container()` asks SwiftData for `.automatic`, which picks it up — and keeps
-everything on the device until then. It needs the paid developer membership. In Xcode, on
-the **Hatchery** target's **Signing & Capabilities**:
+Accounts are Firebase Auth, with Apple and Google as the ways in; the data is in Firestore.
+Firebase is free at this size. The steps:
 
-1. **+ Capability → iCloud**, tick **CloudKit**, and add the container
-   `iCloud.io.github.dh4618.hatchery`.
-2. **+ Capability → Background Modes**, tick **Remote notifications** — how a change on one
-   device reaches the others promptly.
+1. **Make the Firebase project.** At [console.firebase.google.com](https://console.firebase.google.com),
+   create a project, then **Add app → iOS** with the bundle identifier
+   `io.github.dh4618.hatchery`. Download the `GoogleService-Info.plist` it gives you and put
+   it in the `Hatchery/` folder. It is in `.gitignore`: keep your own copy safe, since a
+   fresh clone won't have it.
+2. **Turn on sign-in.** **Authentication → Sign-in method**: enable **Apple** and
+   **Google**.
+3. **Make the database.** **Firestore Database → Create database**, in production mode.
+   Then **Rules**: paste in `firestore.rules` from this repository and publish. Without
+   them a new database refuses everything.
+4. **Google's callback URL.** Copy the `REVERSED_CLIENT_ID` value from
+   `GoogleService-Info.plist` into `Config/Firebase.xcconfig`, in place of the placeholder.
+   Until then the app hides *Sign in with Google*.
+5. **Sign in with Apple** (needs the paid developer account). In Xcode, on the
+   **Hatchery** target's **Signing & Capabilities**: **+ Capability → Sign in with Apple**.
 
-Then run it on two devices signed in to the same iCloud account. Before the first App Store
-release, the CloudKit schema has to be deployed from the development environment to
-production in the CloudKit Console; the app's records appear there once it has run.
+Then sign in on two devices with the same Apple or Google account.
+
+Before release, the store listings need to say what is collected: the email address
+Apple or Google shares, and the tasks and pets themselves, linked to the account and used
+only to run the app. Both stores also require a privacy policy link. Deleting the account,
+which both stores require, is in Settings; it removes everything in the account and, for
+Apple, revokes the app's Sign in with Apple.
 
 ## `HatcheryCore`
 
@@ -222,8 +258,9 @@ regenerate it over changes made there.
 
 In the app:
 
-- **No accounts.** The prototype signed in to a server; the app keeps everything on the
-  phone and in your own iCloud, so there is no sign-in, password or sign-out.
+- **Accounts are optional, and passwordless.** The prototype required an email sign-in
+  to a server; the app works without an account, and signing in with Apple or Google is
+  how it syncs.
 - **Backup is a file as well as text**, shared and opened through the system's sheets.
 - **System type.** The prototype's web fonts (Fraunces, Inter, IBM Plex Mono) become the
   system's serif, sans and monospaced faces; Swiss still swaps the serif for a bold sans.
