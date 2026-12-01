@@ -1,6 +1,11 @@
 {
   "cell": 24,
-  "species": ["fox", "frog", "cat", "inky"],
+  "species": [
+    { "id": "fox", "tier": "common" },
+    { "id": "frog", "tier": "common" },
+    { "id": "cat", "tier": "common" },
+    { "id": "inky", "tier": "common" }
+  ],
   "stages": ["egg", "kid", "young", "adult"],
   "animations": {
     "egg": [

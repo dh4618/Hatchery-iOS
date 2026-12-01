@@ -34,6 +34,23 @@ pictures, used everywhere so that a name is the same in both apps and in the cod
 - A room picture is named for what it is; the catalogue (`Items.swift`, `Items.kt`) asks for
   it by that name. The wallpaper drawn for each theme is `room_tile_<theme>`.
 
+## Rarity
+
+Each species in `creatures/animations.json` names its tier — `common`, `rare` or
+`legendary`:
+
+```json
+"species": [
+  { "id": "fox", "tier": "common" },
+  { "id": "moth", "tier": "rare" }
+]
+```
+
+A species written as just its name, `"fox"`, is Common, and so is any species whose tier
+isn't one of the three — the script says which. The list's order is the album's order. What
+a tier does — when a Rare pet can come out of an egg, how many meals it takes to grow — is in
+the game's rules, not here; the README beside the code says.
+
 ## An animation's file
 
 **One file per animation, its frames side by side**, left to right, each 24×24. The file's

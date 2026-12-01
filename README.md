@@ -49,6 +49,15 @@ star comes off tomorrow's five instead. The rules are in `DailyStars.swift`, hel
 app's by the parity cases. Both languages and all four themes are the prototype's, word for
 word and colour for colour.
 
+Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the
+collection, the album, the feeding card and on hatch. The tier is set beside the drawings
+(see [art/README.md](art/README.md#rarity)); all four pets are Common for now. Rarer pets are
+earned: an egg only ever holds a pet you don't have yet, Rare pets join the draw once two
+pets are adults and Legendary ones once a Rare pet is, and within that each pet is weighted
+6 / 3 / 1 on its own. So the store sells an egg only while there is a new pet for it, and
+otherwise says what to do to find more. The rules are in `Rarity.swift`, held to the web's by
+the parity cases.
+
 <table>
   <tr>
     <td><img src="docs/screenshots/day.png" width="200" alt="The Day tab"></td>
@@ -333,5 +342,6 @@ In the rules:
 ### Testing values
 
 Carried over from the prototype, and to be set together before release: `Game.eggPrice`
-(1, real 10), `Game.stageSteps` (`[1, 1, 1]`, real `[5, 10, 15]`) and the cushion's price
-(3). Setting them is the first deliberate change that will fail parity cases.
+(1, real 10), `Game.stageSteps` (`[1, 1, 1]`, real `[5, 10, 15]`), `Tier.steps` (`[1, 1, 1]`
+for every tier; real Common `[5, 10, 15]`, Rare `[8, 15, 22]`, Legendary `[10, 20, 30]`) and
+the cushion's price (3). Setting them is the first deliberate change that will fail parity cases.
