@@ -34,14 +34,17 @@ public struct StoredTask: Sendable {
     }
 }
 
-/// Whether a task was ticked on a day, and when that was last said.
+/// Whether a task was ticked on a day, and when that was last said. `on` is the day the
+/// tick was made — today, when it was ticked — which is the day its star counts toward
+/// under the daily limit; none for an untick, or a tick saved before the limit.
 public struct Tick: Sendable {
     public var date: DateKey
     public var taskId: String
     public var done: Bool
     public var at: Date
-    public init(date: DateKey, taskId: String, done: Bool, at: Date) {
-        self.date = date; self.taskId = taskId; self.done = done; self.at = at
+    public var on: DateKey?
+    public init(date: DateKey, taskId: String, done: Bool, at: Date, on: DateKey? = nil) {
+        self.date = date; self.taskId = taskId; self.done = done; self.at = at; self.on = on
     }
 }
 
@@ -90,7 +93,10 @@ public struct Snapshot: Sendable {
             if let seen = latest[key], seen.at > tick.at || (seen.at == tick.at && seen.done) { continue }
             latest[key] = tick
         }
-        for tick in latest.values { days[tick.date, default: Day()].completed[tick.taskId] = tick.done }
+        for tick in latest.values {
+            days[tick.date, default: Day()].completed[tick.taskId] = tick.done
+            if tick.done, let on = tick.on, !on.isEmpty { days[tick.date]!.tickedOn[tick.taskId] = on }
+        }
         for skip in skips where !(days[skip.date]?.removedRecurring.contains(skip.repeatId) ?? false) {
             days[skip.date, default: Day()].removedRecurring.append(skip.repeatId)
         }
@@ -124,6 +130,8 @@ extension Game {
     /// - every egg and creature in any copy is kept, at the furthest it got;
     /// - the stars spent are the most any copy spent, so nothing bought is refunded;
     /// - the baseline is the earliest, so nothing earned is forgotten;
+    /// - what the daily limit is owed, day by day, and what it stood in for, are the most
+    ///   any copy says — two devices noticing the same untick owe for it once;
     /// - everything bought in any copy is owned;
     /// - which pet is on show, what is in each slot and the pinned icon follow the copy
     ///   saved last, since those are choices rather than progress.
@@ -160,6 +168,10 @@ extension Game {
         next.eggs = order.filter { !creature.contains($0) }.map { merged[$0]! }
         next.spent = copies.map(\.game.spent).max()!
         next.baseline = copies.compactMap(\.game.baseline).min()
+        next.debts = copies.reduce(into: [DateKey: Int]()) { all, copy in
+            all.merge(copy.game.debts) { Swift.max($0, $1) }
+        }
+        next.forgiven = copies.map(\.game.forgiven).max()!
         var owned: [String] = []
         for id in byRecency.flatMap(\.game.owned) where !owned.contains(id) { owned.append(id) }
         next.owned = owned

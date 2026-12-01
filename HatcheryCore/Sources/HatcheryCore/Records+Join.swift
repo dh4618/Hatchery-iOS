@@ -112,6 +112,9 @@ extension Game {
         var next = self
         next.spent = spent + other.spent + (baseline ?? 0) + (other.baseline ?? 0)
         next.baseline = 0
+        // What each side owed it still owes, and what each was let off counts together too.
+        next.debts = debts.merging(other.debts, uniquingKeysWith: +)
+        next.forgiven = forgiven + other.forgiven
 
         var order: [String] = []
         var entries: [String: Entry] = [:]

@@ -166,4 +166,23 @@ struct ParityTests {
             #expect(SpriteCase.Head(x: head.x, y: head.y) == c.head, "\(c.species)/\(c.stage) head")
         }
     }
+
+    @Test("the daily star limit")
+    func stars() throws {
+        for (n, c) in try Fixture.load("stars", as: [StarsCase].self).enumerated() {
+            let counts = DailyStars.counts(c.days)
+            #expect(counts.untimed == c.counts.untimed && counts.byDay == c.counts.byDay, "case \(n): counts")
+            let total = DailyStars.counted(c.days, game: c.game, today: c.today)
+            #expect(total == c.total, "case \(n): counted")
+            let today = DailyStars.today(c.days, game: c.game, today: c.today)
+            #expect(StarsCase.Today(today) == c.today_, "case \(n): today")
+            for (date, limit) in c.limits { #expect(c.game.dailyLimit(on: date) == limit, "case \(n): limit on \(date)") }
+            let stars = c.game.stars(total: total)
+            #expect(stars.earned == c.stars.earned && stars.spent == c.stars.spent && stars.balance == c.stars.balance,
+                    "case \(n): stars")
+            let settled: StarsCase.Settled? = c.game.settlingDebt(total: total, today: c.today)
+                .map { StarsCase.Settled(debts: $0.debts, forgiven: $0.forgiven) }
+            #expect(settled == c.settled, "case \(n): settled")
+        }
+    }
 }

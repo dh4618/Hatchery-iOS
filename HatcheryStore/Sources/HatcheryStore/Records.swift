@@ -119,9 +119,14 @@ import HatcheryCore
     public var taskId: String = ""
     public var done: Bool = false
     public var at: Date = Date.distantPast
+    /// The day the tick was made, which its star counts toward under the daily limit; nil
+    /// for an untick, and for a tick saved before the limit. Optional, so a store from
+    /// before it opens as it was.
+    public var tickedOn: String? = nil
 
-    public init(date: DateKey, taskId: String, done: Bool, at: Date) {
+    public init(date: DateKey, taskId: String, done: Bool, at: Date, tickedOn: DateKey? = nil) {
         self.date = date; self.taskId = taskId; self.done = done; self.at = at
+        self.tickedOn = done ? tickedOn : nil
     }
 }
 
@@ -157,7 +162,7 @@ extension Records {
             repeats: repeats.map { Positioned($0.value, at: $0.position) },
             presets: presets.map { Positioned($0.value, at: $0.position) },
             tasks: tasks.map { StoredTask($0.value, on: $0.date, at: $0.position) },
-            ticks: ticks.map { Tick(date: $0.date, taskId: $0.taskId, done: $0.done, at: $0.at) },
+            ticks: ticks.map { Tick(date: $0.date, taskId: $0.taskId, done: $0.done, at: $0.at, on: $0.tickedOn) },
             skips: skips.map { Skip(date: $0.date, repeatId: $0.repeatId) },
             games: games.compactMap { record in record.value.map { SavedGame($0, at: record.at) } }
         )

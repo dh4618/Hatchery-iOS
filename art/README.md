@@ -96,13 +96,14 @@ into both apps. The catalogue then names it for whatever piece of furniture it i
 
 ## Running the script
 
-With both repositories cloned side by side:
+With the repositories cloned side by side:
 
 ```bash
-python3 scripts/make-sprites.py --android ../Hatchery-Android
+python3 scripts/make-sprites.py --android ../Hatchery-Android --web ../MyLedger
 ```
 
-Without `--android` only the iOS app is brought up to date. `--check` changes nothing and
+Without `--android` or `--web`, that app is left as it is; only the iOS app is always brought
+up to date. `--check` changes nothing and
 lists anything out of date; CI runs it on every push, so a drawing changed without running
 the script fails the build. It needs only Python 3, which comes with Xcode's command line
 tools.
@@ -113,6 +114,7 @@ What it writes, all marked as generated:
 |---|---|
 | iOS | `HatcheryCore/Sources/HatcheryCore/Sprites+Creatures.swift`, and an imageset per picture in `Hatchery/Assets.xcassets` |
 | Android | `core/.../CreatureArt.kt`, `app/src/main/res/drawable-nodpi/`, and `app/.../ui/ArtDrawables.kt` (the list of pictures) |
+| web (MyLedger) | `src/creatureArt.js`, `src/artPictures.js` (the list of pictures), and `src/assets/art/` |
 
-Both creature files start with the same **Art** fingerprint when the two apps have the same
+Every creature file starts with the same **Art** fingerprint when the apps have the same
 drawings.

@@ -23,6 +23,7 @@ final class CloudStore: RecordStore {
     /// adds the phone's records to it.
     private(set) var isSynced = false
     private var whenSynced: [() -> Void] = []
+    var isComplete: Bool { isSynced }
 
     private var held = Records()
     private var fromServer = Set<Documents.Kind>()
@@ -153,8 +154,8 @@ final class CloudStore: RecordStore {
         }
     }
 
-    func setDone(_ done: Bool, task taskId: String, on date: DateKey) throws {
-        let tick = Tick(date: date, taskId: taskId, done: done, at: Date())
+    func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey?) throws {
+        let tick = Tick(date: date, taskId: taskId, done: done, at: Date(), on: done ? tickedOn : nil)
         Self.upsert(&held.ticks, tick) { $0.date == date && $0.taskId == taskId }
         write(.ticks, Documents.tickId(date: date, taskId: taskId), Documents.tick(tick))
     }
@@ -194,7 +195,9 @@ final class CloudStore: RecordStore {
             let at = Date()
             for (date, day) in days.sorted(by: { $0.key < $1.key }) {
                 replaced.tasks += day.oneOff.enumerated().map { StoredTask($1, on: date, at: Double($0)) }
-                replaced.ticks += day.completed.map { Tick(date: date, taskId: $0.key, done: $0.value, at: at) }
+                replaced.ticks += day.completed.map {
+                    Tick(date: date, taskId: $0.key, done: $0.value, at: at, on: $0.value ? day.tickedOn[$0.key] : nil)
+                }
                 replaced.skips += day.removedRecurring.map { Skip(date: date, repeatId: $0) }
             }
         }

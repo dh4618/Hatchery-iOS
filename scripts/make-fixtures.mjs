@@ -382,3 +382,54 @@ write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stag
   const s = pixels.SPRITES[species][stage];
   return { species, stage, box: pixels.contentBox(s.rows, s.w, s.h), head: pixels.headAnchor(s) };
 })));
+
+// ---- the daily star limit ----
+// Day logs whose ticks carry the day they were made on — or none, for ticks saved before
+// the limit — with debts and spending, and what the rules make of them. After every other
+// section, so adding it left the cases above exactly as they were.
+{
+  const addDaysTo = (ds, n) => dates.toDateStr(dates.addDays(dates.fromDateStr(ds), n));
+  const cases = [];
+  for (let c = 0; c < 200; c += 1) {
+    const today = addDaysTo('2026-12-10', int(-20, 20));
+    const days = {};
+    const taskDays = int(0, 6);
+    for (let d = 0; d < taskDays; d += 1) {
+      const ds = addDaysTo(today, int(-12, 2));
+      const day = days[ds] || { oneOff: [], completed: {}, removedRecurring: [] };
+      const n = int(0, 9);
+      for (let i = 0; i < n; i += 1) {
+        const id = `t${d}-${i}`;
+        day.completed[id] = chance(0.85);
+        if (!chance(0.3)) {
+          day.tickedOn = day.tickedOn || {};
+          day.tickedOn[id] = chance(0.5) ? today : addDaysTo(today, int(-6, 1));
+        }
+      }
+      days[ds] = day;
+    }
+    const sorted = Object.fromEntries(Object.keys(days).sort().map((k) => [k, days[k]]));
+    const g = { ...game.emptyGame(), baseline: chance(0.1) ? null : int(0, 6), spent: int(0, 25) };
+    if (chance(0.6)) {
+      g.debts = {};
+      for (let k = int(1, 3); k > 0; k -= 1) g.debts[addDaysTo(today, int(-6, 3))] = int(1, 9);
+      g.forgiven = int(0, 12);
+    }
+    const total = game.countedTicks(sorted, g, today);
+    const settled = game.settleDebt(g, total, today);
+    const limits = {};
+    for (let k = -7; k <= 4; k += 1) limits[addDaysTo(today, k)] = game.dailyLimit(g, addDaysTo(today, k));
+    cases.push({
+      today,
+      days: sorted,
+      game: g,
+      counts: game.tickCounts(sorted),
+      total,
+      today_: game.starsToday(sorted, g, today),
+      limits,
+      stars: game.stars(g, total),
+      settled: settled ? { debts: settled.debts, forgiven: settled.forgiven } : null,
+    });
+  }
+  write('stars', cases);
+}

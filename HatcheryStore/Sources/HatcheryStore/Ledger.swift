@@ -108,15 +108,17 @@ public final class Ledger {
     }
 
     /// Ticks or unticks. One record per task per day: a second copy, from another device,
-    /// is folded into the first.
-    public func setDone(_ done: Bool, task taskId: String, on date: DateKey) throws {
+    /// is folded into the first. A tick remembers `tickedOn`, the day it was made — today —
+    /// which is the day its star counts toward under the daily limit.
+    public func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey? = nil) throws {
         let found = try fetch(#Predicate<TickRecord> { $0.date == date && $0.taskId == taskId })
         if let first = found.first {
             first.done = done
             first.at = now()
+            first.tickedOn = done ? tickedOn : nil
             for extra in found.dropFirst() { context.delete(extra) }
         } else {
-            context.insert(TickRecord(date: date, taskId: taskId, done: done, at: now()))
+            context.insert(TickRecord(date: date, taskId: taskId, done: done, at: now(), tickedOn: tickedOn))
         }
         try context.save()
     }
@@ -171,7 +173,9 @@ public final class Ledger {
             let at = now()
             for (date, day) in days {
                 for (i, task) in day.oneOff.enumerated() { context.insert(TaskRecord(task, on: date, position: Double(i))) }
-                for (taskId, done) in day.completed { context.insert(TickRecord(date: date, taskId: taskId, done: done, at: at)) }
+                for (taskId, done) in day.completed {
+                    context.insert(TickRecord(date: date, taskId: taskId, done: done, at: at, tickedOn: day.tickedOn[taskId]))
+                }
                 for repeatId in day.removedRecurring { context.insert(SkipRecord(date: date, repeatId: repeatId)) }
             }
         }

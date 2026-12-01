@@ -21,7 +21,7 @@ truth.
 The prototype's every screen, natively:
 
 - **Day** — goal filters with their counts, the date (tap it for a month calendar), the week
-  strip with a progress ring per day, the day's progress and streak, and the tasks in
+  strip with a progress ring per day, the day's progress, streak and stars, and the tasks in
   sections: timed first, then a group per goal, then the rest. Each task has a menu: edit,
   and skip today or stop repeating for a repeat, or delete. The + adds a task.
 - **The task form** — once or repeating; weekly on chosen days or monthly on chosen dates
@@ -42,8 +42,12 @@ The prototype's every screen, natively:
   the collection, and the album, where you pin a picture as the app's face. A ta-da when
   something grows.
 
-Ticking a task flies a star to the counter in the header. Both languages and all four
-themes are the prototype's, word for word and colour for colour.
+Ticking a task flies a star to the counter in the header — **at most five a day**, counted by
+the day you tick, not the day the task is on, and the Day page shows where today stands.
+Unticking a task whose star you have already spent doesn't take the balance below zero: the
+star comes off tomorrow's five instead. The rules are in `DailyStars.swift`, held to the web
+app's by the parity cases. Both languages and all four themes are the prototype's, word for
+word and colour for colour.
 
 <table>
   <tr>
@@ -127,10 +131,10 @@ screenshots* ticked: it commits them, made smaller, to the branch it ran on.
 Every drawing is in [`art/`](art): for each creature, a folder per stage with a PNG per
 animation — `fox/adult/fox_adult_blink.png`, its frames side by side, 24×24 each — and the
 room's pictures and the heart.
-`scripts/make-sprites.py` turns them into what both apps draw: the creatures become data
-(`Sprites+Creatures.swift` here, `CreatureArt.kt` in the Android app), and the pictures are
-copied into the asset catalogue here and the drawables there. Draw, run the script, commit
-both repositories — [`art/README.md`](art/README.md) has the rules and the steps, including
+`scripts/make-sprites.py` turns them into what the apps draw: the creatures become data
+(`Sprites+Creatures.swift` here, `CreatureArt.kt` in the Android app, `creatureArt.js` in the
+web prototype), and the pictures are copied into the asset catalogue here, the drawables
+there and the web's assets. Draw, run the script, commit every repository — [`art/README.md`](art/README.md) has the rules and the steps, including
 how to work from Aseprite and how to add an animation. CI fails if a drawing changed and the
 script wasn't run.
 

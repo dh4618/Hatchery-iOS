@@ -38,8 +38,12 @@ public enum Documents {
     public static func preset(_ p: Positioned<Preset>) -> Document { encode(p.value, ["position": p.position]) }
     public static func task(_ t: StoredTask) -> Document { encode(t.task, ["date": t.date, "position": t.position]) }
 
+    /// `on`, the day the tick was made, only when there is one: an untick, or a tick saved
+    /// before the daily limit, is written as it always was.
     public static func tick(_ t: Tick) -> Document {
-        ["date": t.date, "taskId": t.taskId, "done": t.done, "at": t.at.timeIntervalSince1970]
+        var d: Document = ["date": t.date, "taskId": t.taskId, "done": t.done, "at": t.at.timeIntervalSince1970]
+        if t.done, let on = t.on, !on.isEmpty { d["on"] = on }
+        return d
     }
 
     public static func skip(_ s: Skip) -> Document { ["date": s.date, "repeatId": s.repeatId] }
@@ -80,8 +84,9 @@ public enum Documents {
 
     public static func tick(_ d: Document) -> Tick? {
         guard let date = d["date"] as? String, let taskId = d["taskId"] as? String else { return nil }
+        let on = (d["on"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return Tick(date: date, taskId: taskId, done: d["done"] as? Bool ?? false,
-                    at: Date(timeIntervalSince1970: number(d["at"]) ?? 0))
+                    at: Date(timeIntervalSince1970: number(d["at"]) ?? 0), on: on)
     }
 
     public static func skip(_ d: Document) -> Skip? {
