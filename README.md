@@ -77,7 +77,7 @@ HatcheryCore/        the rules, as a Swift package — no UI, no storage
 firestore.rules      who may read and write what in the cloud
 docs/                the account's data format, the screenshots, and the pages GitHub Pages
                      publishes: the privacy policy and the support page
-art/                 every drawing — the creatures' sheets, the room, the heart — see art/README.md
+art/                 every drawing — the creatures, the room, the heart — see art/README.md
 scripts/             make-sprites.py, which turns art/ into what the apps draw; how the strings
                      and parity fixtures were made from the prototype; the screenshot script CI runs
 ```
@@ -124,13 +124,14 @@ screenshots* ticked: it commits them, made smaller, to the branch it ran on.
 
 ## The art
 
-Every drawing is in [`art/`](art): a PNG sheet per creature per stage — a row per
-animation, a 24×24 cell per frame — and the room's pictures and the heart.
+Every drawing is in [`art/`](art): for each creature, a folder per stage with a PNG per
+animation — `fox/adult/fox_adult_blink.png`, its frames side by side, 24×24 each — and the
+room's pictures and the heart.
 `scripts/make-sprites.py` turns them into what both apps draw: the creatures become data
 (`Sprites+Creatures.swift` here, `CreatureArt.kt` in the Android app), and the pictures are
 copied into the asset catalogue here and the drawables there. Draw, run the script, commit
 both repositories — [`art/README.md`](art/README.md) has the rules and the steps, including
-how to work from Aseprite and how to add an animation. CI fails if a sheet changed and the
+how to work from Aseprite and how to add an animation. CI fails if a drawing changed and the
 script wasn't run.
 
 ## Storage and sync

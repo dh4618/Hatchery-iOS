@@ -6,15 +6,19 @@ the iOS and Android apps draw — nothing in either app is edited by hand for th
 ```
 art/
   creatures/
-    animations.json        the animations, in the order a sheet's rows go
+    animations.json            the animations there are, for an egg and for a creature
     fox/
-      fox_egg.png          one sheet per creature per stage
-      fox_kid.png
-      fox_young.png
-      fox_adult.png
-    frog/  cat/  inky/     the same
-  room/                    furniture and wallpaper, used as they are
-  effects/                 drawn over a pet: the heart
+      egg/
+        fox_egg_idle.png       24×24
+        fox_egg_wobble.png     48×24 — 2 frames
+      kid/
+        fox_kid_idle.png       24×24
+        fox_kid_blink.png      24×24
+        fox_kid_pet.png        24×24
+      young/  adult/           the same
+    frog/  cat/  inky/         the same
+  room/                        furniture and wallpaper, used as they are
+  effects/                     drawn over a pet: the heart
 ```
 
 ## Names
@@ -22,21 +26,26 @@ art/
 Lowercase letters, digits and underscores, like `nest_back.png` — Android's rule for its
 pictures, used everywhere so that a name is the same in both apps and in the code.
 
-- A creature's sheets are `<species>_<stage>.png` in its own folder. The species are `fox`,
-  `frog`, `cat` and `inky`; the stages `egg`, `kid`, `young` and `adult`.
+- A creature's drawings are `<species>_<stage>_<animation>.png`, in a folder per species
+  and a folder per stage inside it. The species are `fox`, `frog`, `cat` and `inky`; the
+  stages `egg`, `kid`, `young` and `adult`. The name says it all on its own, so a tab in
+  Aseprite reads `fox_adult_walk.png`, not just `walk.png`.
 - An animation's name follows the same rule: `idle`, `blink`, `walk`, `wheel_run`.
 - A room picture is named for what it is; the catalogue (`Items.swift`, `Items.kt`) asks for
   it by that name. The wallpaper drawn for each theme is `room_tile_<theme>`.
 
-## A creature's sheet
+## An animation's file
 
-A grid of 24×24 cells. **Each row is an animation**, in the order `animations.json` lists
-them; **each cell along the row is a frame**, left to right.
+**One file per animation, its frames side by side**, left to right, each 24×24. The file's
+width says how many frames there are: 24 wide is one, 96 is four.
 
-| Stage | Size | Row 1 | Row 2 | Row 3 |
-|---|---|---|---|---|
-| egg | 48×48 | `idle` — still | `wobble` — a pixel one way, then the other (2 frames) | |
-| kid, young, adult | 24×72 | `idle` — eyes open | `blink` — eyes shut | `pet` — ^^ and a blush |
+| Stage | Animation | Frames |
+|---|---|---|
+| egg | `idle` — still | 1 |
+| egg | `wobble` — a pixel one way, then the other | 2 |
+| kid, young, adult | `idle` — eyes open | 1 |
+| kid, young, adult | `blink` — eyes shut | 1 |
+| kid, young, adult | `pet` — ^^ and a blush | 1 |
 
 The rules, which the script checks and explains when one is broken:
 
@@ -46,34 +55,34 @@ The rules, which the script checks and explains when one is broken:
   their true sizes — a kid is smaller than an adult because it is drawn smaller.
 - **Stand on the bottom row.** The idle frame touches the canvas's last row, so every
   creature stands on the floor whatever its shape.
-- **The idle frame is the reference.** Where the heart appears and what a tap lands on are
-  measured on it, so the other frames should keep the creature in the same place.
-- **One palette per sheet**, of at most 36 colours, shared by all its frames.
-- **A sheet may stop short.** A row that is missing or empty is an animation that creature
-  hasn't been drawn doing yet: it is left out, and the script lists what is still to draw.
-  Drawing in a cell beyond an animation's frames, though, is a mistake it stops at.
+- **Idle is the reference.** Every creature has an idle drawing. Where the heart appears and
+  what a tap lands on are measured on it, so the other drawings should keep the creature in
+  the same place.
+- **One palette per stage**, of at most 36 colours, shared by all its files.
+- **No file means not drawn yet.** A creature without, say, a walk is left out of walking
+  for now, and the script lists what is still to draw rather than refusing.
+- **Only listed names.** A file whose animation isn't in `animations.json` — a typo like
+  `fox_adult_wlak.png` — is a mistake the script stops at.
 
 ## Drawing in Aseprite
 
-The simplest way: **open the sheet** (File → Open), turn on the grid (View → Grid → Grid
-Settings, 24×24), draw, and save it as PNG.
+The simplest way: **open a file**, draw, and save it as PNG. For an animation, turn on the
+grid (View → Grid → Grid Settings, 24×24) so the frames are easy to keep apart — or
+File → Import Sprite Sheet (24×24) to edit them as real frames, with onion skin.
 
-To see an animation play, keep a working file beside the sheet — `fox_adult.aseprite` —
-with **a tag for each animation**, named as `animations.json` names them, and in its order.
-Export it over the sheet with **File → Export Sprite Sheet**: sheet type **By Rows** with
-**Split Tags** on, so each tag gets a row of its own, and no padding or trimming. The script
-reads only the PNG and ignores `.aseprite` files, but commit them too, so the drawings you
-work from are never lost. Once a sheet has a working file, edit that and export, rather than
-the PNG.
+To see a stage's animations play side by side, keep one working file per stage —
+`fox_adult.aseprite` — with **a tag for each animation**, named as `animations.json` names
+it. Export each tag to its own file with **File → Export Sprite Sheet**: **Split Tags** on,
+the file name `fox_adult_{tag}.png`, sheet type **Horizontal Strip**, and no padding or
+trimming. The script reads only the PNGs and ignores `.aseprite` files, but commit them too,
+so the drawings you work from are never lost.
 
 ## Adding an animation
 
-1. **List it** in `creatures/animations.json`, at the end of the `creature` list (or `egg`):
-   `{ "name": "walk", "frames": 4, "about": "Walking right; the app mirrors it for left." }`.
-   At the end, because the list's order is the rows' order: the sheets drawn so far keep
-   their meaning.
-2. **Draw it** as a new row at the bottom of the sheets — Sprite → Canvas Size to make room.
-   One creature at a time is fine: the ones not drawn yet are listed, not refused.
+1. **List it** in `creatures/animations.json`, under `creature` (or `egg`):
+   `{ "name": "walk", "about": "Walking right; the app mirrors it for left." }`.
+2. **Draw it**: a new file in each stage folder, `fox_adult_walk.png`, as wide as it has
+   frames. One creature at a time is fine: the ones not drawn yet are listed, not refused.
 3. **Run the script** (below), and commit what it changed in both repositories.
 
 The apps don't show a new animation until code is written for it — a walk needs moving
@@ -94,8 +103,9 @@ python3 scripts/make-sprites.py --android ../Hatchery-Android
 ```
 
 Without `--android` only the iOS app is brought up to date. `--check` changes nothing and
-lists anything out of date; CI runs it on every push, so a sheet changed without running the
-script fails the build. It needs only Python 3, which comes with Xcode's command line tools.
+lists anything out of date; CI runs it on every push, so a drawing changed without running
+the script fails the build. It needs only Python 3, which comes with Xcode's command line
+tools.
 
 What it writes, all marked as generated:
 

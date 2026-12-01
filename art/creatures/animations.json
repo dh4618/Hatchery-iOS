@@ -4,13 +4,13 @@
   "stages": ["egg", "kid", "young", "adult"],
   "animations": {
     "egg": [
-      { "name": "idle", "frames": 1, "about": "Sitting still." },
-      { "name": "wobble", "frames": 2, "about": "Nudged a pixel one way, then the other: shown now and then, so the egg looks alive." }
+      { "name": "idle", "about": "Sitting still." },
+      { "name": "wobble", "about": "Two frames: nudged a pixel one way, then the other. Shown now and then, so the egg looks alive." }
     ],
     "creature": [
-      { "name": "idle", "frames": 1, "about": "Eyes open. Everything else is measured on this one: where it stands, where the heart goes." },
-      { "name": "blink", "frames": 1, "about": "Eyes shut, shown for a moment every few seconds." },
-      { "name": "pet", "frames": 1, "about": "^^ and a blush, while it is being petted." }
+      { "name": "idle", "about": "Eyes open. Everything else is measured on this one: where it stands, where the heart goes." },
+      { "name": "blink", "about": "Eyes shut, shown for a moment every few seconds." },
+      { "name": "pet", "about": "^^ and a blush, while it is being petted." }
     ]
   }
 }

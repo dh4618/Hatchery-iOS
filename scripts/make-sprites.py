@@ -10,10 +10,9 @@ It needs only Python 3 — the one that comes with Xcode's command line tools wi
 
 What it reads (art/README.md says how to draw them):
 
-    art/creatures/animations.json      every animation: its name, and how many frames
-    art/creatures/<species>/<species>_<stage>.png
-                                       one sheet per creature per stage: a row per animation,
-                                       a 24x24 cell per frame
+    art/creatures/animations.json      the animations there are, for an egg and for a creature
+    art/creatures/<species>/<stage>/<species>_<stage>_<animation>.png
+                                       a file per animation: its frames side by side, 24x24 each
     art/room/*.png, art/effects/*.png  pictures used as they are: furniture, wallpaper, the heart
 
 What it writes:
@@ -43,7 +42,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'art'
 ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
 NAME = re.compile(r'^[a-z][a-z0-9_]*$')
-WORKING_FILES = {'.aseprite', '.ase'}  # kept beside a sheet if you like; never read
+WORKING_FILES = {'.aseprite', '.ase'}  # kept beside the drawings if you like; never read
 
 IOS_CREATURES = 'HatcheryCore/Sources/HatcheryCore/Sprites+Creatures.swift'
 IOS_ASSETS = 'Hatchery/Assets.xcassets'
@@ -173,89 +172,82 @@ def read_manifest(problems):
             if a.get('name') in seen:
                 problems.add(where, f'"{a["name"]}" is listed twice under {kind}')
             seen.add(a.get('name'))
-            if not isinstance(a.get('frames'), int) or a['frames'] < 1:
-                problems.add(where, f'"{a.get("name")}": frames is a whole number, 1 or more')
         if rows[0].get('name') != 'idle':
             problems.add(where, f'the first {kind} animation is "idle": the still drawing everything else is measured on')
     return m
 
 
 def read_creature(manifest, species, stage, problems, undrawn):
-    """A sheet has a row per animation, in the order animations.json lists them, and a cell
-    per frame. It may stop short: an animation whose row is missing or empty is one this
-    creature hasn't been drawn doing yet, and is left out (and listed, so nothing is
-    forgotten) rather than holding up the rest."""
+    """A creature at a stage is a folder with a PNG per animation —
+    art/creatures/<species>/<stage>/<species>_<stage>_<animation>.png — its frames side by
+    side, each one cell square, so a file's width says how many frames it has. An animation
+    with no file is one this creature hasn't been drawn doing yet: it is left out, and listed
+    so nothing is forgotten, rather than holding up the rest. The stage's files share one
+    palette, in the order animations.json lists them."""
     cell = manifest['cell']
-    rows_def = manifest['animations']['egg' if stage == 'egg' else 'creature']
-    path = ART / 'creatures' / species / f'{species}_{stage}.png'
-    where = f'art/creatures/{species}/{path.name}'
-    if not path.exists():
-        problems.add(where, 'missing')
+    names = [a['name'] for a in manifest['animations']['egg' if stage == 'egg' else 'creature']]
+    folder = ART / 'creatures' / species / stage
+    here = f'art/creatures/{species}/{stage}'
+    prefix = f'{species}_{stage}_'
+    if not folder.is_dir():
+        problems.add(here, f'missing: a folder with {prefix}idle.png in it, at least')
         return None
-    try:
-        w, h, px = read_png(path)
-    except (ValueError, zlib.error, struct.error) as e:
-        problems.add(where, str(e))
-        return None
-    if w % cell or h % cell or w == 0 or h == 0:
-        problems.add(where, f'is {w}x{h}; a sheet is a grid of {cell}x{cell} cells, so both are a multiple of {cell}')
-        return None
-    if h > len(rows_def) * cell:
-        problems.add(where, f'has {h // cell} rows, but animations.json lists {len(rows_def)} '
-                            f'({", ".join(a["name"] for a in rows_def)}); add the new one there')
-        return None
+    for f in sorted(folder.iterdir()):
+        if f.name.startswith('.') or f.suffix.lower() in WORKING_FILES:
+            continue
+        animation = f.stem[len(prefix):] if f.stem.startswith(prefix) else None
+        if f.suffix != '.png' or animation not in names:
+            problems.add(f'{here}/{f.name}', f'is not a drawing this reads: they are named {prefix}<animation>.png, for '
+                                             f'the animations in animations.json ({", ".join(names)}) — a new animation '
+                                             f'is added there first')
     palette, index, animations = [], {}, []
-
-    def cell_rows(r, f):
-        """A cell as rows of palette characters, and whether anything is drawn in it."""
-        rows, drawn = [], False
-        for y in range(cell):
-            line = []
-            for x in range(cell):
-                sx, sy = f * cell + x, r * cell + y
-                red, green, blue, alpha = px[sy][sx]
-                if alpha == 0:
-                    line.append('.')
-                    continue
-                drawn = True
-                if alpha != 255:
-                    problems.add(where, f'the pixel at {sx},{sy} ({rows_def[r]["name"]}, frame {f + 1}) is partly '
-                                        f'transparent; every pixel is either solid or clear')
-                colour = f'#{red:02X}{green:02X}{blue:02X}'
-                if colour not in index:
-                    index[colour] = len(palette)
-                    palette.append(colour)
-                line.append(ALPHABET[index[colour]] if index[colour] < len(ALPHABET) else '?')
-            rows.append(''.join(line))
-        return rows, drawn
-
-    for r, a in enumerate(rows_def):
-        if r * cell >= h:
-            undrawn.append((where, a['name']))
+    for name in names:
+        path = folder / f'{prefix}{name}.png'
+        where = f'{here}/{path.name}'
+        if not path.exists():
+            undrawn.append((where, name))
             continue
-        cells = [cell_rows(r, f) for f in range(w // cell)]
-        if not any(drawn for _, drawn in cells):
-            undrawn.append((where, a['name']))
+        try:
+            w, h, px = read_png(path)
+        except (ValueError, zlib.error, struct.error) as e:
+            problems.add(where, str(e))
             continue
-        n = a['frames']
-        if n > len(cells):
-            problems.add(where, f'{a["name"]} has {n} frame{"s" if n > 1 else ""}, so the sheet needs to be '
-                                f'at least {n * cell} wide; it is {w}')
+        if h != cell or w % cell or w == 0:
+            problems.add(where, f'is {w}x{h}; frames are {cell}x{cell}, side by side, so it is {cell} high and '
+                                f'{cell} wide for each frame')
             continue
-        for f, (_, drawn) in enumerate(cells):
-            if f < n and not drawn:
-                problems.add(where, f'{a["name"]} frame {f + 1} is empty')
-            if f >= n and drawn:
-                problems.add(where, f'{a["name"]} has a drawing in frame {f + 1}, but animations.json gives it '
-                                    f'{n} frame{"s" if n > 1 else ""}')
-        animations.append((a['name'], [rows for rows, _ in cells[:n]]))
+        frames = []
+        for f in range(w // cell):
+            rows, drawn = [], False
+            for y in range(cell):
+                line = []
+                for x in range(cell):
+                    red, green, blue, alpha = px[y][f * cell + x]
+                    if alpha == 0:
+                        line.append('.')
+                        continue
+                    drawn = True
+                    if alpha != 255:
+                        problems.add(where, f'the pixel at {f * cell + x},{y} (frame {f + 1}) is partly transparent; '
+                                            f'every pixel is either solid or clear')
+                    colour = f'#{red:02X}{green:02X}{blue:02X}'
+                    if colour not in index:
+                        index[colour] = len(palette)
+                        palette.append(colour)
+                    line.append(ALPHABET[index[colour]] if index[colour] < len(ALPHABET) else '?')
+                rows.append(''.join(line))
+            if not drawn:
+                problems.add(where, f'frame {f + 1} is empty')
+            frames.append(rows)
+        animations.append((name, frames))
     if not animations or animations[0][0] != 'idle':
-        problems.add(where, 'the first row, idle, is the one drawing every creature needs')
+        if not any(w.endswith(f'{prefix}idle.png') for w in problems):
+            problems.add(here, f'needs {prefix}idle.png: the one drawing every creature has')
         return None
     if len(palette) > len(ALPHABET):
-        problems.add(where, f'uses {len(palette)} colours; a stage can use at most {len(ALPHABET)}')
+        problems.add(here, f'uses {len(palette)} colours across its files; a stage can use at most {len(ALPHABET)}')
     if all(ch == '.' for ch in animations[0][1][0][-1]):
-        problems.add(where, 'the idle frame should stand on the bottom row, so every creature stands on the floor')
+        problems.add(f'{here}/{prefix}idle.png', 'should stand on the bottom row, so every creature stands on the floor')
     return {'w': cell, 'h': cell, 'palette': palette, 'animations': animations}
 
 
@@ -267,14 +259,13 @@ def read_creatures(manifest, problems, undrawn):
         if not entry.is_dir() or entry.name not in manifest['species']:
             problems.add(f'art/creatures/{entry.name}', 'is not one of the species in animations.json')
             continue
-        expected = {f'{entry.name}_{stage}.png' for stage in manifest['stages']}
         for f in sorted(entry.iterdir()):
             if f.name.startswith('.') or f.suffix.lower() in WORKING_FILES:
                 continue
-            if f.name not in expected:
+            if not f.is_dir() or f.name not in manifest['stages']:
                 problems.add(f'art/creatures/{entry.name}/{f.name}',
-                             f'is not a sheet this reads; they are named {entry.name}_<stage>.png, '
-                             f'for the stages {", ".join(manifest["stages"])}')
+                             f'is not a stage: the drawings go in a folder per stage — '
+                             f'{", ".join(manifest["stages"])}')
     return {(s, t): read_creature(manifest, s, t, problems, undrawn)
             for s in manifest['species'] for t in manifest['stages']}
 
@@ -317,8 +308,8 @@ def fingerprint(manifest, creatures):
 
 def swift_creatures(manifest, creatures, mark):
     out = [
-        '// The creatures, generated by scripts/make-sprites.py from the sheets in art/creatures.',
-        '// Do not edit this file: change a sheet, and run the script again.',
+        '// The creatures, generated by scripts/make-sprites.py from the drawings in art/creatures.',
+        '// Do not edit this file: change a drawing, and run the script again.',
         f'// Art {mark}: the same art as the Android app\'s CreatureArt.kt when that says the same.',
         '',
         'extension Sprites {',
@@ -352,8 +343,8 @@ def kotlin_creatures(manifest, creatures, mark):
     out = [
         'package io.github.dh4618.hatchery.core',
         '',
-        '// The creatures, generated by scripts/make-sprites.py in the iOS repository, from the sheets',
-        '// in its art/creatures. Do not edit this file: change a sheet there, and run the script again.',
+        '// The creatures, generated by scripts/make-sprites.py in the iOS repository, from the drawings',
+        '// in its art/creatures. Do not edit this file: change a drawing there, and run the script again.',
         f'// Art {mark}: the same art as the iOS app\'s Sprites+Creatures.swift when that says the same.',
         '',
         'internal object CreatureArt {',
@@ -468,8 +459,8 @@ def main():
     if undrawn:
         print('Not drawn yet, so left out for now:')
         for name in dict.fromkeys(a for _, a in undrawn):
-            sheets = [w.rsplit('/', 1)[1] for w, a in undrawn if a == name]
-            print(f'  {name}: {len(sheets)} sheet{"s" if len(sheets) > 1 else ""} — {", ".join(sheets)}')
+            files = [w.rsplit('/', 1)[1] for w, a in undrawn if a == name]
+            print(f'  {name}: {len(files)} file{"s" if len(files) > 1 else ""} — {", ".join(files)}')
 
     files, mark = plan(manifest, creatures, pictures, android)
     stale = [p for p, data in files.items() if differs(p, data)]
@@ -495,7 +486,7 @@ def main():
             p.write_bytes(data)
             print(f'wrote    {shown(p)}')
     count = sum(len(f) for c in creatures.values() for _, f in c['animations'])
-    print(f'{"Nothing to change" if not stale else "Done"}: {len(creatures)} creature sheets, {count} frames, '
+    print(f'{"Nothing to change" if not stale else "Done"}: {len(creatures)} creatures at a stage, {count} frames, '
           f'{len(pictures)} pictures — art {mark}.')
     if not android:
         print('The Android app was left alone; add --android <its folder> to bring it up to date too.')

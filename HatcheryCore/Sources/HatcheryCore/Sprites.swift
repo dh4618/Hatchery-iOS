@@ -1,8 +1,8 @@
 // Pixel art as data: a palette plus one string per row, where a character indexes the
 // palette and "." is transparent, in frames that all share that one palette.
 //
-// A creature's frames come in named animations, laid out as its sheet in art/creatures lays
-// them out (art/creatures/animations.json lists them):
+// A creature's frames come in named animations, each drawn as a file of its own in
+// art/creatures — fox/adult/fox_adult_blink.png — that animations.json lists:
 //
 //   egg       idle     still
 //             wobble   nudged a pixel one way, then the other
@@ -60,7 +60,7 @@ public enum Sprites {
     /// The characters a row may use, each naming its index in the palette.
     public static let alphabet = Array("0123456789abcdefghijklmnopqrstuvwxyz")
 
-    /// In sprite-sheet order, which is also the album's order.
+    /// In the order art/creatures/animations.json lists them, which is also the album's order.
     public static let speciesIds = ["fox", "frog", "cat", "inky"]
 
     /// The sprite for a species at a stage. An unknown species gives the mystery egg.
