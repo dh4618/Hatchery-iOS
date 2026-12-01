@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "room-tile-dracula.png",
+      "filename" : "room_tile_rose_pine_dawn.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "make-sprites",
     "version" : 1
   }
 }

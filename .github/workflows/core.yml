@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: xcodebuild -version && swift --version
+      - name: The art is up to date (scripts/make-sprites.py)
+        run: python3 scripts/make-sprites.py --check
       - name: The rules (HatcheryCore)
         run: swift test
         working-directory: HatcheryCore

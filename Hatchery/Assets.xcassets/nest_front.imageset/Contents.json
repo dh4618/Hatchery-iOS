@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "room-tile-wa-iro.png",
+      "filename" : "nest_front.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "make-sprites",
     "version" : 1
   }
 }

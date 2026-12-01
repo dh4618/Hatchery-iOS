@@ -402,17 +402,20 @@ struct PlacementTests {
 
 @Suite("The art, as data")
 struct ArtTests {
-    // Cheap to check, and easy to get wrong when the set is regenerated from PNGs.
+    // Cheap to check, and easy to get wrong when the art is regenerated from the sheets.
     @Test func everySpriteIsWhole() {
         #expect(Sprites.speciesIds.count == 4)
+        #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "a sheet for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
                 let s = Sprites.sprite(species, stage)
                 let label = "\(species)/\(stage)"
-                let frames = [s.rows, s.alt ?? [], s.happy ?? []]
+                let names = stage == .egg ? ["idle", "wobble"] : ["idle", "blink", "pet"]
+                #expect(names.allSatisfy { !s.frames($0).isEmpty }, "\(label): every animation the app shows")
+                let frames = s.animations.values.flatMap { $0 }
                 #expect(s.w == 24 && s.h == 24, "\(label): one canvas")
-                #expect(frames.allSatisfy { $0.count == s.h && $0.allSatisfy { $0.count == s.w } }, "\(label): three frames, same shape")
-                #expect(Set(frames.map { $0.joined() }).count == 3, "\(label): three different drawings")
+                #expect(frames.allSatisfy { $0.count == s.h && $0.allSatisfy { $0.count == s.w } }, "\(label): every frame the same shape")
+                #expect(Set(frames.map { $0.joined() }).count == frames.count, "\(label): no two frames the same")
                 let used = Set(frames.joined().joined()).subtracting(["."])
                 #expect(used.allSatisfy { ch in Sprites.alphabet.firstIndex(of: ch).map { $0 < s.palette.count } ?? false },
                         "\(label): every palette index resolves")
