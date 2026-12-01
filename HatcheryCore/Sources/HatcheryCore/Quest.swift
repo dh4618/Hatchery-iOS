@@ -18,6 +18,8 @@ public struct Milestone: Hashable, Sendable {
     public var at: Int
     /// What it pays.
     public var stars: Int
+
+    public init(at: Int, stars: Int) { self.at = at; self.stars = stars }
 }
 
 public enum Quest {
@@ -59,6 +61,8 @@ public enum Quest {
         public var date: DateKey
         public var at: Int
         public var stars: Int
+
+        public init(date: DateKey, at: Int, stars: Int) { self.date = date; self.at = at; self.stars = stars }
     }
 
     /// Rewards waiting, oldest first: today's, and any left on an earlier day since the quest
