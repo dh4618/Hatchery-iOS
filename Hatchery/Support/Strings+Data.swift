@@ -12,6 +12,8 @@ enum Strings {
     static let en: [String: String] = [
         "account.delete": "Delete account",
         "account.deleteConfirm": "Delete your account and everything in it — goals, tasks, history and pets — on every device? This can't be undone. You'll sign in once more to confirm.",
+        "account.deleted": "Your account and everything in it are deleted.",
+        "account.deletedApple": "Your account and everything in it are deleted. Hatchery may still be listed under Sign in with Apple in your Apple Account settings, where you can remove it.",
         "account.failed": "That didn't work. {detail}",
         "account.joining": "Moving what's on this phone into your account…",
         "account.signOut": "Sign out",
@@ -247,6 +249,8 @@ enum Strings {
     static let zhCN: [String: String] = [
         "account.delete": "删除账户",
         "account.deleteConfirm": "删除你的账户及其中的一切——目标、任务、记录和宠物——所有设备上都会删除？此操作无法撤销。你需要再登录一次来确认。",
+        "account.deleted": "你的账户及其中的所有内容已删除。",
+        "account.deletedApple": "你的账户及其中的所有内容已删除。孵化屋（Hatchery）可能仍列在你的 Apple 账户设置的“通过 Apple 登录”中，你可以在那里将其移除。",
         "account.failed": "没有成功。{detail}",
         "account.joining": "正在把这台手机上的内容移入你的账户……",
         "account.signOut": "退出登录",

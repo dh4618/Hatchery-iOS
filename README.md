@@ -11,10 +11,10 @@ truth.
 | 1 | The rules, as a Swift package with tests | **done** — `HatcheryCore/` |
 | 2 | The app project, and storage on the phone — SwiftData | **done** — `HatcheryStore/` |
 | 3 | Every screen of the prototype: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `Hatchery/` |
-| 4 | Accounts and sync: sign in with Apple, Google or email, everything the same on every device | **done** in code — needs your Firebase project, below |
+| 4 | Accounts and sync: sign in with Apple, Google or email, everything the same on every device | **done** — set up as below |
 | 5 | Developer account: signing, Sign in with Apple, TestFlight | next |
-| 6 | Release: real prices, privacy details, App Store listing, submission | |
-| 7 | Android: the same app in Kotlin and Jetpack Compose, on the same accounts | |
+| 6 | Release: real prices, privacy details, App Store listing, submission | privacy policy written — [`docs/privacy.md`](docs/privacy.md) |
+| 7 | Android: the same app in Kotlin and Jetpack Compose, on the same accounts | **done** — [dh4618/Hatchery-Android](https://github.com/dh4618/Hatchery-Android) |
 
 ## What's in the app
 
@@ -68,13 +68,15 @@ Hatchery.xcodeproj   the app — open this in Xcode
 Hatchery/            the app's own code
   Model/             AppModel (every change a person can make), World (what the screens show),
                      the store the app model writes to, Demo
-  Sync/              accounts (Firebase Auth: Apple, Google) and the account's store (Firestore)
+  Sync/              accounts (Firebase Auth: Apple, Google, email) and the account's store (Firestore)
   Views/             the screens: Day, Pet, Store, Progress, Settings, the task form
   Support/           themes, the two languages and their strings, pixel art, goal icons
 Config/              what comes from your Firebase project: Google sign-in's callback URL
 HatcheryStore/       the store on the phone: SwiftData records
 HatcheryCore/        the rules, as a Swift package — no UI, no storage
 firestore.rules      who may read and write what in the cloud
+docs/                the account's data format, the screenshots, and the pages GitHub Pages
+                     publishes: the privacy policy and the support page
 scripts/             how the strings, sprites and parity fixtures were made from the prototype,
                      and the screenshot script CI runs
 ```
@@ -175,16 +177,41 @@ Firebase is free at this size. The steps:
    from `GoogleService-Info.plist`, and already has the one for this app's Firebase project.
    With a project of your own, copy yours in. If it doesn't match the settings file, the app
    hides *Sign in with Google*.
-5. **Sign in with Apple** (needs the paid developer account). In Xcode, on the
-   **Hatchery** target's **Signing & Capabilities**: **+ Capability → Sign in with Apple**.
+5. **Sign in with Apple** (needs the paid developer account).
+   - In Xcode, on the **Hatchery** target's **Signing & Capabilities**: **+ Capability →
+     Sign in with Apple**.
+   - In Apple's developer site, under **Certificates, Identifiers & Profiles**: make a
+     **Services ID** with Sign in with Apple on, and give it the return URL
+     `https://YOUR-PROJECT-ID.firebaseapp.com/__/auth/handler`. Then make a **Key** with
+     Sign in with Apple on, and download its private key file — Apple lets you download it
+     only once.
+   - In Firebase's **Apple** sign-in method, fill in the Services ID, your Team ID, and the
+     key's ID and private key.
+
+   Signing in works with just the capability, but the key is what lets the app revoke its
+   Sign in with Apple when an account is deleted, as the App Store requires: Firebase asks
+   Apple with it. Without the key the account is still deleted, and the app tells the
+   person to remove Hatchery from their Apple Account settings themselves. The same
+   Services ID and key are what Sign in with Apple on Android needs.
 
 Then sign in on two devices with the same Apple or Google account, or the same email.
 
 Before release, the store listings need to say what is collected: the email address
-Apple or Google shares, or that the person signs up with, and the tasks and pets themselves, linked to the account and used
-only to run the app. Both stores also require a privacy policy link. Deleting the account,
-which both stores require, is in Settings; it removes everything in the account and, for
-Apple, revokes the app's Sign in with Apple.
+Apple or Google shares, or that the person signs up with, and the tasks and pets themselves,
+linked to the account and used only to run the app. Both stores also require a privacy
+policy link: the policy is [`docs/privacy.md`](docs/privacy.md), one for both apps,
+published with GitHub Pages at <https://dh4618.github.io/Hatchery-iOS/privacy/> (the
+repository's **Settings → Pages**: from the `main` branch, the `/docs` folder). The page
+above it, <https://dh4618.github.io/Hatchery-iOS/>, can be the App Store's support link.
+
+Deleting the account, which both stores require, is in Settings; it removes everything in
+the account and, for Apple, revokes the app's Sign in with Apple — or, when that can't be
+done, says where the person can remove it themselves. Google Play also asks for a web page
+that explains how to ask for deletion without the app: that is the policy's
+[*Deleting your account*](https://dh4618.github.io/Hatchery-iOS/privacy/#delete-account).
+It promises a reply and deletion within 30 days, which is done by hand in the Firebase
+console: the user under **Authentication → Users**, and their data under
+`users/{their id}` in **Firestore Database**.
 
 ## `HatcheryCore`
 

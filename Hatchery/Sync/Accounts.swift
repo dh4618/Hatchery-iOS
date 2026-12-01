@@ -163,8 +163,15 @@ final class Accounts {
     /// revoke its Sign in with Apple when the account goes. An account with only an email
     /// and a password does that with `password`, which the screen asks for. `deleteData`
     /// runs in between, while the account can still reach its own records.
-    func deleteAccount(password: String? = nil, deleteData: () async throws -> Void) async throws {
-        guard let providers = Auth.auth().currentUser?.providerData.map({ $0.providerID }) else { return }
+    ///
+    /// Revoking is the one step that does not stop the rest: Firebase can only do it with
+    /// the project's Sign in with Apple key (see the README), and a deletion that stopped
+    /// there would leave an account with nothing in it. So the account goes regardless,
+    /// and this returns true when Sign in with Apple is still connected, for the person to
+    /// be told where to remove it themselves.
+    @discardableResult
+    func deleteAccount(password: String? = nil, deleteData: () async throws -> Void) async throws -> Bool {
+        guard let providers = Auth.auth().currentUser?.providerData.map({ $0.providerID }) else { return false }
         var appleCode: String?
         if providers.contains("apple.com") {
             let raw = Self.randomNonce()
@@ -179,9 +186,20 @@ final class Accounts {
             try await reauthenticate(EmailAuthProvider.credential(withEmail: email, password: password))
         }
         try await deleteData()
-        if let appleCode { try await revokeApple(appleCode) }
+        var appleStillConnected = false
+        if let appleCode {
+            do {
+                try await revokeApple(appleCode)
+            } catch {
+                appleStillConnected = true
+                #if DEBUG
+                print("Sign in with Apple was not revoked, so the account is deleted without it: \(error)")
+                #endif
+            }
+        }
         try await deleteUser()
         GIDSignIn.sharedInstance.signOut()
+        return appleStillConnected
     }
 
     // ---- Firebase, one call at a time ----

@@ -590,7 +590,8 @@ final class AppModel {
             accountBusy = true
             Task { @MainActor in
                 do {
-                    try await accounts.deleteAccount(password: password) { try await cloud.deleteEverything() }
+                    let appleStillConnected = try await accounts.deleteAccount(password: password) { try await cloud.deleteEverything() }
+                    self.accountNotice = self.lang.t(appleStillConnected ? "account.deletedApple" : "account.deleted")
                 } catch let error {
                     self.report(error)
                 }
