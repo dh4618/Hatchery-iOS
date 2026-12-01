@@ -103,12 +103,17 @@ public struct Day: Codable, Hashable, Sendable {
     public var oneOff: [OneOffTask]
     public var completed: [String: Bool]
     public var removedRecurring: [String]
+    /// The day each tick was made on, by task: the day its star counts toward under the
+    /// daily limit (DailyStars.swift). A tick saved before the limit has none.
+    public var tickedOn: [String: DateKey]
 
-    public init(oneOff: [OneOffTask] = [], completed: [String: Bool] = [:], removedRecurring: [String] = []) {
+    public init(oneOff: [OneOffTask] = [], completed: [String: Bool] = [:], removedRecurring: [String] = [],
+                tickedOn: [String: DateKey] = [:]) {
         self.oneOff = oneOff; self.completed = completed; self.removedRecurring = removedRecurring
+        self.tickedOn = tickedOn
     }
 
-    enum CodingKeys: String, CodingKey { case oneOff, completed, removedRecurring }
+    enum CodingKeys: String, CodingKey { case oneOff, completed, removedRecurring, tickedOn }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -116,6 +121,17 @@ public struct Day: Codable, Hashable, Sendable {
         let ticks = (try? c.decodeIfPresent([String: Truthy].self, forKey: .completed)) ?? nil
         completed = (ticks ?? [:]).mapValues(\.value)
         removedRecurring = c.lossy([String].self, .removedRecurring) ?? []
+        let on = (try? c.decodeIfPresent([String: Lossy<String>].self, forKey: .tickedOn)) ?? nil
+        tickedOn = (on ?? [:]).compactMapValues { $0.value.flatMap { $0.isEmpty ? nil : $0 } }
+    }
+
+    /// As it was written before the limit, with `tickedOn` only when there is something in it.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(oneOff, forKey: .oneOff)
+        try c.encode(completed, forKey: .completed)
+        try c.encode(removedRecurring, forKey: .removedRecurring)
+        if !tickedOn.isEmpty { try c.encode(tickedOn, forKey: .tickedOn) }
     }
 
     public func isDone(_ taskId: String) -> Bool { completed[taskId] == true }

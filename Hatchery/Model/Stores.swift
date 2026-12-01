@@ -10,6 +10,10 @@ import HatcheryStore
 @MainActor
 protocol RecordStore: AnyObject {
     var onChange: (() -> Void)? { get set }
+    /// Whether what it holds is everything there is: the phone's store always; the
+    /// account's once every kind of record has come from the server. Until then a sum over
+    /// the records — what has been earned against what was spent — can be short.
+    var isComplete: Bool { get }
 
     func records() throws -> Records
 
@@ -21,7 +25,8 @@ protocol RecordStore: AnyObject {
     func deletePreset(_ id: String) throws
     func save(_ task: OneOffTask, on date: DateKey) throws
     func deleteTask(_ id: String) throws
-    func setDone(_ done: Bool, task taskId: String, on date: DateKey) throws
+    /// `tickedOn` is today, for a tick: the day its star counts toward under the daily limit.
+    func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey?) throws
     func skip(_ repeatId: String, on date: DateKey) throws
     func save(_ game: Game) throws
     func restore(_ backup: Backup) throws
@@ -36,6 +41,7 @@ extension RecordStore {
 final class LocalStore: RecordStore {
     let ledger: Ledger
     var onChange: (() -> Void)?
+    var isComplete: Bool { true }
 
     init(_ ledger: Ledger) { self.ledger = ledger }
 
@@ -49,7 +55,9 @@ final class LocalStore: RecordStore {
     func deletePreset(_ id: String) throws { try ledger.deletePreset(id); changed() }
     func save(_ task: OneOffTask, on date: DateKey) throws { try ledger.save(task, on: date); changed() }
     func deleteTask(_ id: String) throws { try ledger.deleteTask(id); changed() }
-    func setDone(_ done: Bool, task taskId: String, on date: DateKey) throws { try ledger.setDone(done, task: taskId, on: date); changed() }
+    func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey?) throws {
+        try ledger.setDone(done, task: taskId, on: date, tickedOn: tickedOn); changed()
+    }
     func skip(_ repeatId: String, on date: DateKey) throws { try ledger.skip(repeatId, on: date); changed() }
     func save(_ game: Game) throws { try ledger.save(game); changed() }
     func restore(_ backup: Backup) throws { try ledger.restore(backup); changed() }

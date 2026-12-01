@@ -10,19 +10,22 @@ struct World: Sendable {
     let snapshot: Snapshot
     let today: DateKey
     let log: TaskLog
-    /// Completed ticks, counted by value: what stars are earned from.
+    /// What the ticks have earned under the daily limit: what stars are earned from.
     let total: Int
     let streak: Streak
     /// The hatchery as the rules read it, brought up to date with any old save's rules.
     let game: Game
+    /// Today's stars against today's limit, for the Day page and the star that flies.
+    let starsToday: DailyStars.Today
 
     init(snapshot: Snapshot, today: DateKey) {
         self.snapshot = snapshot
         self.today = today
         log = snapshot.log(today: today)
-        total = log.completedTotal
         streak = Streak(days: snapshot.days, today: today)
         game = snapshot.game.migrated(total: log.completedTotal)
+        total = DailyStars.counted(snapshot.days, game: game, today: today)
+        starsToday = DailyStars.today(snapshot.days, game: game, today: today)
     }
 
     static let empty = World(snapshot: .empty, today: Dates.key(for: Date()))

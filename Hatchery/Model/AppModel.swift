@@ -163,9 +163,22 @@ final class AppModel {
     func refresh() {
         do {
             snapshot = try store.snapshot()
+            try settleDebts()
         } catch {
             saveError = lang.t("error.saveFailedApp", ["detail": error.localizedDescription])
         }
+    }
+
+    /// A task unticked after its star was spent: the balance stays at zero and the star
+    /// comes off tomorrow's limit instead. Checked on every change rather than on the untick,
+    /// so it is caught however it came about — a goal's page, another device, a backup.
+    /// Saving it changes the store again, and the second look finds nothing owed. Not
+    /// while the account is still arriving: a hatchery read before its ticks would look
+    /// like stars spent that were never earned.
+    private func settleDebts() throws {
+        guard store.isComplete else { return }
+        let w = World(snapshot: snapshot, today: today)
+        if let next = w.game.settlingDebt(total: w.total, today: today) { try store.save(next) }
     }
 
     /// Only the store in use redraws the screens: the phone's store still changes while
@@ -196,6 +209,7 @@ final class AppModel {
         perform {
             let w = try world()
             if w.game != w.snapshot.game { try store.save(w.game) }
+            try settleDebts()
         }
     }
 
@@ -253,8 +267,10 @@ final class AppModel {
 
     // ---- tasks ----
 
-    /// Ticks or unticks. Only a completion flies a star: unticking is a correction, and
-    /// animating an undo would celebrate the wrong thing.
+    /// Ticks or unticks, the tick remembering today — the day its star counts toward under
+    /// the daily limit. Only a completion that earns a star flies one: unticking is a
+    /// correction, and animating an undo would celebrate the wrong thing; and once today's
+    /// limit is reached a tick earns nothing.
     func toggle(_ taskId: String, on date: DateKey, from origin: CGRect? = nil) {
         perform {
             let w = try world()
@@ -271,13 +287,14 @@ final class AppModel {
                     label: lang.t("goal.reopen"), destructive: false) { [weak self] in
                     self?.perform {
                         try self?.store.save(change)
-                        try self?.store.setDone(false, task: taskId, on: date)
+                        try self?.store.setDone(false, task: taskId, on: date, tickedOn: nil)
                     }
                 }
                 return
             }
-            try store.setDone(!wasDone, task: taskId, on: date)
-            if !wasDone, let origin { launchStar(from: origin) }
+            let earns = !wasDone && w.starsToday.earnsMore
+            try store.setDone(!wasDone, task: taskId, on: date, tickedOn: wasDone ? nil : today)
+            if earns, let origin { launchStar(from: origin) }
         }
     }
 

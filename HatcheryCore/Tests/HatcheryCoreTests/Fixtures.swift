@@ -207,6 +207,28 @@ struct GameWalk: Decodable {
     let steps: [Step]
 }
 
+struct StarsCase: Decodable {
+    struct Counts: Decodable { let untimed: Int; let byDay: [String: Int] }
+    struct Today: Decodable, Equatable {
+        let earned: Int; let ticked: Int; let limit: Int; let max: Int; let takenBack: Int; let tomorrowLimit: Int
+        init(_ t: DailyStars.Today) {
+            earned = t.earned; ticked = t.ticked; limit = t.limit; max = t.max; takenBack = t.takenBack
+            tomorrowLimit = t.tomorrowLimit
+        }
+    }
+    struct Stars: Decodable { let earned: Int; let spent: Int; let balance: Int }
+    struct Settled: Decodable, Equatable { let debts: [String: Int]; let forgiven: Int }
+    let today: String
+    let days: [String: Day]
+    let game: Game
+    let counts: Counts
+    let total: Int
+    let today_: Today
+    let limits: [String: Int]
+    let stars: Stars
+    let settled: Settled?
+}
+
 struct SpriteCase: Decodable {
     struct Box: Decodable, Equatable { let x: Int; let y: Int; let w: Int; let h: Int }
     struct Head: Decodable, Equatable { let x: Int; let y: Int }

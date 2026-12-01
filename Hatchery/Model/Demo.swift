@@ -78,15 +78,16 @@ enum Demo {
         // Nine days in a row of something done, and today under way.
         for n in -9 ... -1 {
             let date = day(n)
-            try ledger.setDone(true, task: "r-water", on: date)
-            if n % 3 != 0 { try ledger.setDone(true, task: "r-stretch", on: date) }
-            if run.repeats(on: date), n != -4 { try ledger.setDone(true, task: "r-run", on: date) }
+            try ledger.setDone(true, task: "r-water", on: date, tickedOn: date)
+            if n % 3 != 0 { try ledger.setDone(true, task: "r-stretch", on: date, tickedOn: date) }
+            if run.repeats(on: date), n != -4 { try ledger.setDone(true, task: "r-run", on: date, tickedOn: date) }
         }
-        try ledger.setDone(true, task: "t-ch1", on: day(-3))
-        try ledger.setDone(true, task: "t-laundry1", on: day(-6))
-        try ledger.setDone(true, task: "t-laundry2", on: day(-2))
-        try ledger.setDone(true, task: "r-water", on: today)
-        try ledger.setDone(true, task: "t-milk", on: today)
+        // Each ticked on its own day, as someone keeping up would have.
+        try ledger.setDone(true, task: "t-ch1", on: day(-3), tickedOn: day(-3))
+        try ledger.setDone(true, task: "t-laundry1", on: day(-6), tickedOn: day(-6))
+        try ledger.setDone(true, task: "t-laundry2", on: day(-2), tickedOn: day(-2))
+        try ledger.setDone(true, task: "r-water", on: today, tickedOn: today)
+        try ledger.setDone(true, task: "t-milk", on: today, tickedOn: today)
         try ledger.skip("r-run", on: day(-11))
 
         // A roomful: three creatures at three stages, an egg in the nest, one unopened,

@@ -111,6 +111,21 @@ struct LedgerTests {
         #expect(try l.snapshot().days["d"]?.completed["a"] == true)
     }
 
+    @Test func aTickKeepsTheDayItWasMadeAndAnUntickForgetsIt() throws {
+        let l = ledger()
+        try l.setDone(true, task: "a", on: "2026-11-30", tickedOn: "2026-12-01")
+        try l.setDone(true, task: "b", on: "2026-11-30")
+        #expect(try l.snapshot().days["2026-11-30"]?.tickedOn == ["a": "2026-12-01"], "a tick with no day, as before the limit, has none")
+        clock.tick()
+        try l.setDone(false, task: "a", on: "2026-11-30", tickedOn: "2026-12-01")
+        #expect(try l.snapshot().days["2026-11-30"]?.tickedOn == [:])
+
+        // A backup carries the days, and a restore keeps them.
+        let backup = Backup(days: ["2026-11-29": Day(completed: ["x": true, "y": true], tickedOn: ["x": "2026-11-29"])])
+        try l.restore(backup)
+        #expect(try l.snapshot().days["2026-11-29"]?.tickedOn == ["x": "2026-11-29"])
+    }
+
     @Test func deletingATaskTakesItsTickOnItsDayAndNoOther() throws {
         let l = ledger()
         try l.save(OneOffTask(id: "c", name: "Carried", carryOver: true), on: "2026-11-01")

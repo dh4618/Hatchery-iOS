@@ -117,17 +117,22 @@ public struct Game: Codable, Hashable, Sendable {
     /// Only in saves written while growth still came from completing tasks; its presence
     /// is how `migrated` tells an old save from a new one.
     public var activeFrom: Int?
+    /// The daily limit's ledger (DailyStars.swift): stars owed, by the day they start being
+    /// taken off the limit, and how many stars those debts stood in for. Written only once
+    /// there is something in them, so a save that never owed a star is written as before.
+    public var debts: [DateKey: Int]
+    public var forgiven: Int
 
     public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
                 activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
-                activeFrom: Int? = nil) {
+                activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0) {
         self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
         self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
-        self.activeFrom = activeFrom
+        self.activeFrom = activeFrom; self.debts = debts; self.forgiven = forgiven
     }
 
     enum CodingKeys: String, CodingKey {
-        case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom
+        case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom, debts, forgiven
     }
 
     /// Reading a save is normalising it: a field of the wrong shape takes its default, an
@@ -148,6 +153,16 @@ public struct Game: Codable, Hashable, Sendable {
             room = [:]
         }
         activeFrom = c.int(.activeFrom)
+        let owed = (try? c.decodeIfPresent([String: Lossy<Int>].self, forKey: .debts)) ?? nil
+        debts = (owed ?? [:]).compactMapValues { $0.value.flatMap { $0 > 0 ? $0 : nil } }
+            .filter { Game.isDateKey($0.key) }
+        forgiven = max(0, c.int(.forgiven) ?? 0)
+    }
+
+    static func isDateKey(_ s: String) -> Bool {
+        let c = Array(s.utf8)
+        guard c.count == 10, c[4] == 45, c[7] == 45 else { return false }
+        return [0, 1, 2, 3, 5, 6, 8, 9].allSatisfy { c[$0] >= 48 && c[$0] <= 57 }
     }
 
     /// Written in the shape it is read in, so a save round-trips exactly.
@@ -162,6 +177,8 @@ public struct Game: Codable, Hashable, Sendable {
         try c.encode(owned, forKey: .owned)
         try c.encode(room, forKey: .room)
         try c.encodeIfPresent(activeFrom, forKey: .activeFrom)
+        if !debts.isEmpty { try c.encode(debts, forKey: .debts) }
+        if forgiven > 0 { try c.encode(forgiven, forKey: .forgiven) }
     }
 
     // ---- stars ----
@@ -172,11 +189,13 @@ public struct Game: Codable, Hashable, Sendable {
         public var balance: Int
     }
 
-    /// Derived, never banked: anything recomputable from the log is not state. Until the
-    /// baseline is set there is nothing to earn above.
+    /// Derived, never banked: anything recomputable from the log is not state. `total` is
+    /// what the ticks have earned (`DailyStars.counted`); until the baseline is set there is
+    /// nothing to earn above. `forgiven` is what was let off when an untick had no star to
+    /// take back — paid for by the limit on a coming day (`settlingDebt`).
     public func stars(total: Int) -> Stars {
         let earned = max(0, total - (baseline ?? total))
-        return Stars(earned: earned, spent: spent, balance: max(0, earned - spent))
+        return Stars(earned: earned, spent: spent, balance: max(0, earned - spent + forgiven))
     }
 
     // ---- stages ----
