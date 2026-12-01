@@ -206,19 +206,33 @@ struct ParityTests {
     @Test("the daily star limit")
     func stars() throws {
         for (n, c) in try Fixture.load("stars", as: [StarsCase].self).enumerated() {
+            let g = c.game
             let counts = DailyStars.counts(c.days)
             #expect(counts.untimed == c.counts.untimed && counts.byDay == c.counts.byDay, "case \(n): counts")
-            let total = DailyStars.counted(c.days, game: c.game, today: c.today)
+            let total = DailyStars.counted(c.days, game: g, today: c.today)
             #expect(total == c.total, "case \(n): counted")
-            let today = DailyStars.today(c.days, game: c.game, today: c.today)
-            #expect(StarsCase.Today(today) == c.today_, "case \(n): today")
-            for (date, limit) in c.limits { #expect(c.game.dailyLimit(on: date) == limit, "case \(n): limit on \(date)") }
-            let stars = c.game.stars(total: total)
+            for (date, limit) in c.limits { #expect(g.dailyLimit(on: date) == limit, "case \(n): limit on \(date)") }
+            let stars = g.stars(total: total)
             #expect(stars.earned == c.stars.earned && stars.spent == c.stars.spent && stars.balance == c.stars.balance,
                     "case \(n): stars")
-            let settled: StarsCase.Settled? = c.game.settlingDebt(total: total, today: c.today)
-                .map { StarsCase.Settled(debts: $0.debts, forgiven: $0.forgiven) }
+            #expect(g.questStars == c.questStars, "case \(n): quest stars")
+            let settled = g.settlingDebt(total: total).map { StarsCase.Settled(forgiven: $0.forgiven) }
             #expect(settled == c.settled, "case \(n): settled")
+            for (date, quest) in c.quests {
+                #expect(StarsCase.QuestShape(Quest.day(c.days, game: g, date: date)) == quest, "case \(n): quest on \(date)")
+            }
+            let pending = Quest.pending(c.days, game: g, today: c.today).map { StarsCase.RewardShape(date: $0.date, at: $0.at, stars: $0.stars) }
+            #expect(pending == c.pending, "case \(n): pending")
+            for claim in c.claims {
+                let got = g.claimingReward(c.days, today: c.today, date: claim.date, at: claim.at)?.claims
+                #expect(got == claim.claims, "case \(n): claiming \(claim.at) on \(claim.date)")
+            }
+            let started = g.startingQuest(c.days, today: c.today).map { StarsCase.Started(questFrom: $0.questFrom!, baseline: $0.baseline!) }
+            #expect(started == c.started, "case \(n): starting the quest")
+            for b in c.bonus {
+                #expect(g.bonusState(today: c.today, allDone: b.allDone).rawValue == b.state, "case \(n): bonus state")
+                #expect(g.claimingBonus(today: c.today, allDone: b.allDone)?.bonus == b.bonus, "case \(n): bonus")
+            }
         }
     }
 }

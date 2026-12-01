@@ -10,13 +10,18 @@ struct World: Sendable {
     let snapshot: Snapshot
     let today: DateKey
     let log: TaskLog
-    /// What the ticks have earned under the daily limit: what stars are earned from.
+    /// What ticks from before the daily quest earned, under the old daily limit.
     let total: Int
     let streak: Streak
     /// The hatchery as the rules read it, brought up to date with any old save's rules.
     let game: Game
-    /// Today's stars against today's limit, for the Day page and the star that flies.
-    let starsToday: DailyStars.Today
+    /// Today's quest, every reward reached and not yet collected (oldest first), and
+    /// today's all-done bonus.
+    let quest: Quest.Day
+    let pending: [Quest.Reward]
+    /// Every task on today's page ticked: the whole day, not a goal filter's view of it.
+    let allDone: Bool
+    let bonus: BonusState
 
     init(snapshot: Snapshot, today: DateKey) {
         self.snapshot = snapshot
@@ -25,7 +30,12 @@ struct World: Sendable {
         streak = Streak(days: snapshot.days, today: today)
         game = snapshot.game.migrated(total: log.completedTotal)
         total = DailyStars.counted(snapshot.days, game: game, today: today)
-        starsToday = DailyStars.today(snapshot.days, game: game, today: today)
+        quest = Quest.day(snapshot.days, game: game, date: today)
+        pending = Quest.pending(snapshot.days, game: game, today: today)
+        let todays = log.tasks(on: today)
+        let done = log.day(today).completed
+        allDone = !todays.isEmpty && todays.allSatisfy { done[$0.id] == true }
+        bonus = game.bonusState(today: today, allDone: allDone)
     }
 
     static let empty = World(snapshot: .empty, today: Dates.key(for: Date()))

@@ -21,12 +21,13 @@ struct DayPage: View {
                     GoalPills(view: view)
                     DateRow(date: date)
                     WeekStrip(date: date)
-                    ProgressSummary(done: view.done, total: view.tasks.count, scope: filterName)
+                    // The chest is today's only: the bonus is for finishing today, gone at midnight.
+                    ProgressSummary(done: view.done, total: view.tasks.count, scope: filterName,
+                                    bonus: date == world.today ? world.bonus : nil)
                         .padding(.top, 14)
                     if date == world.today && world.streak.current > 0 {
                         StreakLine(streak: world.streak).padding(.top, 10)
                     }
-                    StarsTodayLine(today: world.starsToday).padding(.top, 8)
                     DayBody(view: view, date: date)
                 }
                 .padding(.horizontal, 20)
@@ -214,6 +215,8 @@ struct ProgressSummary: View {
     let done: Int
     let total: Int
     let scope: String?
+    /// Today's all-done bonus, shown as a chest at the bar's end.
+    var bonus: BonusState? = nil
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
 
@@ -221,29 +224,32 @@ struct ProgressSummary: View {
         if total > 0 {
             let complete = done == total
             let label = lang.t(Self.labelKey(done: done, total: total))
-            VStack(spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(scope.map { "\($0) · \(label)" } ?? label)
-                        .font(palette.ui(12, weight: .semibold))
-                        .foregroundStyle(complete ? palette.accent : palette.muted)
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text("\(done)/\(total)")
-                        .font(palette.mono(12))
-                        .foregroundStyle(palette.muted)
-                }
-                GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(palette.line)
-                        Capsule().fill(palette.accent)
-                            .frame(width: proxy.size.width * CGFloat(done) / CGFloat(total))
+            HStack(spacing: 10) {
+                VStack(spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(scope.map { "\($0) · \(label)" } ?? label)
+                            .font(palette.ui(12, weight: .semibold))
+                            .foregroundStyle(complete ? palette.accent : palette.muted)
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text("\(done)/\(total)")
+                            .font(palette.mono(12))
+                            .foregroundStyle(palette.muted)
                     }
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(palette.line)
+                            Capsule().fill(palette.accent)
+                                .frame(width: proxy.size.width * CGFloat(done) / CGFloat(total))
+                        }
+                    }
+                    .frame(height: 8)
+                    .animation(.spring(response: 0.42, dampingFraction: 0.62), value: done)
                 }
-                .frame(height: 8)
-                .animation(.spring(response: 0.42, dampingFraction: 0.62), value: done)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(lang.t("progress.aria", ["done": "\(done)", "total": "\(total)"]))
+                if let bonus { BonusChest(state: bonus) }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(lang.t("progress.aria", ["done": "\(done)", "total": "\(total)"]))
         }
     }
 
@@ -277,57 +283,6 @@ private struct StreakLine: View {
         }
         .font(palette.ui(12, weight: .medium))
         .foregroundStyle(palette.accent)
-    }
-}
-
-/// Today's stars against today's limit: a slot per star a day can earn — filled as they are
-/// earned, open while there are more to earn, struck through when one is taken back for a
-/// task unticked after its star was spent. On every day you look at, not only today's,
-/// because ticking last week's tasks still earns today's stars.
-private struct StarsTodayLine: View {
-    let today: DailyStars.Today
-    @Environment(\.palette) private var palette
-    @Environment(\.lang) private var lang
-
-    var body: some View {
-        // Wraps like the web's line: the slots and the count, then any note, on as many
-        // lines as the width needs.
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                HStack(spacing: 3) {
-                    ForEach(0..<today.max, id: \.self) { i in slot(i) }
-                }
-                .accessibilityHidden(true)
-                Text(lang.t("stars.today", ["n": String(today.earned), "max": String(today.limit)]))
-                    .foregroundStyle(today.isFull ? palette.accent : palette.ink)
-            }
-            ForEach(notes, id: \.self) { note in
-                Text(note).foregroundStyle(palette.muted).fontWeight(.regular)
-            }
-        }
-        .font(palette.ui(12, weight: .medium))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var notes: [String] {
-        var out: [String] = []
-        if today.takenBack > 0 { out.append(lang.t("stars.takenToday", n: today.takenBack)) }
-        else if today.isFull { out.append(lang.t("stars.full")) }
-        if today.tomorrowLimit < today.max { out.append(lang.t("stars.takenTomorrow", n: today.max - today.tomorrowLimit)) }
-        return out
-    }
-
-    @ViewBuilder private func slot(_ i: Int) -> some View {
-        if i < today.earned {
-            PixelView(sprite: Sprites.starSmall, size: 12, tint: palette.accentHex)
-        } else if i < today.limit {
-            PixelView(sprite: Sprites.starSmall, size: 12, tint: palette.mutedHex).opacity(0.45)
-        } else {
-            PixelView(sprite: Sprites.starSmall, size: 12, tint: palette.mutedHex).opacity(0.25)
-                .overlay {
-                    Rectangle().fill(palette.muted).frame(height: 2).rotationEffect(.degrees(-35))
-                }
-        }
     }
 }
 

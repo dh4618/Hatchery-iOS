@@ -125,17 +125,26 @@ public struct Game: Codable, Hashable, Sendable {
     /// there is something in them, so a save that never owed a star is written as before.
     public var debts: [DateKey: Int]
     public var forgiven: Int
+    /// The daily quest (Quest.swift): the day it began for this save, the rewards collected
+    /// by day (milestones, in order), and the days whose all-done bonus was collected. Each
+    /// written only once there is something in it.
+    public var questFrom: DateKey?
+    public var claims: [DateKey: [Int]]
+    public var bonus: [DateKey]
 
     public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
                 activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
-                activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0) {
+                activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0,
+                questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = []) {
         self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
         self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
         self.activeFrom = activeFrom; self.debts = debts; self.forgiven = forgiven
+        self.questFrom = questFrom; self.claims = claims; self.bonus = bonus
     }
 
     enum CodingKeys: String, CodingKey {
         case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom, debts, forgiven
+        case questFrom, claims, bonus
     }
 
     /// Reading a save is normalising it: a field of the wrong shape takes its default, an
@@ -160,6 +169,15 @@ public struct Game: Codable, Hashable, Sendable {
         debts = (owed ?? [:]).compactMapValues { $0.value.flatMap { $0 > 0 ? $0 : nil } }
             .filter { Game.isDateKey($0.key) }
         forgiven = max(0, c.int(.forgiven) ?? 0)
+        questFrom = c.nonEmptyString(.questFrom).flatMap { Game.isDateKey($0) ? $0 : nil }
+        let rawClaims = (try? c.decodeIfPresent([String: Lossy<[Lossy<Int>]>].self, forKey: .claims)) ?? nil
+        claims = (rawClaims ?? [:]).reduce(into: [:]) { out, entry in
+            let ats = (entry.value.value ?? []).compactMap(\.value)
+            let kept = Quest.milestones.map(\.at).filter { ats.contains($0) }
+            if Game.isDateKey(entry.key) && !kept.isEmpty { out[entry.key] = kept }
+        }
+        let rawBonus = c.lossy([String].self, .bonus) ?? []
+        bonus = Array(Set(rawBonus.filter(Game.isDateKey))).sorted()
     }
 
     static func isDateKey(_ s: String) -> Bool {
@@ -182,6 +200,9 @@ public struct Game: Codable, Hashable, Sendable {
         try c.encodeIfPresent(activeFrom, forKey: .activeFrom)
         if !debts.isEmpty { try c.encode(debts, forKey: .debts) }
         if forgiven > 0 { try c.encode(forgiven, forKey: .forgiven) }
+        try c.encodeIfPresent(questFrom, forKey: .questFrom)
+        if !claims.isEmpty { try c.encode(claims, forKey: .claims) }
+        if !bonus.isEmpty { try c.encode(bonus, forKey: .bonus) }
     }
 
     // ---- stars ----
@@ -193,11 +214,11 @@ public struct Game: Codable, Hashable, Sendable {
     }
 
     /// Derived, never banked: anything recomputable from the log is not state. `total` is
-    /// what the ticks have earned (`DailyStars.counted`); until the baseline is set there is
-    /// nothing to earn above. `forgiven` is what was let off when an untick had no star to
-    /// take back — paid for by the limit on a coming day (`settlingDebt`).
+    /// what ticks from before the quest earned (`DailyStars.counted`), above the baseline;
+    /// the quest's collected rewards are added to it (`questStars`). `forgiven` is what was
+    /// let off when an untick had no star to take back (`settlingDebt`).
     public func stars(total: Int) -> Stars {
-        let earned = max(0, total - (baseline ?? total))
+        let earned = max(0, total - (baseline ?? total)) + questStars
         return Stars(earned: earned, spent: spent, balance: max(0, earned - spent + forgiven))
     }
 

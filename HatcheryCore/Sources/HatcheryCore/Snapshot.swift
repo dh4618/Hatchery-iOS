@@ -172,6 +172,10 @@ extension Game {
             all.merge(copy.game.debts) { Swift.max($0, $1) }
         }
         next.forgiven = copies.map(\.game.forgiven).max()!
+        // The quest: from its earliest start, every reward and bonus any copy collected.
+        next.questFrom = copies.compactMap(\.game.questFrom).min()
+        next.claims = Game.unionOfClaims(copies.map(\.game.claims))
+        next.bonus = Array(Set(copies.flatMap(\.game.bonus))).sorted()
         var owned: [String] = []
         for id in byRecency.flatMap(\.game.owned) where !owned.contains(id) { owned.append(id) }
         next.owned = owned

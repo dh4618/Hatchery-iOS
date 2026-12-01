@@ -89,6 +89,11 @@ final class AppModel {
     var selectedDate: DateKey
     var goalFilter: GoalFilter?
     var showCalendar = false
+    /// The daily quest, opened from the star counter.
+    var showQuest = false
+    /// Whether the account has fully arrived: until it has, a reward that looks waiting may
+    /// only be one whose claim hasn't been read yet.
+    var isStoreComplete: Bool { store.isComplete }
     private var settingsOpen = false
     var showSettings: Bool {
         get { settingsOpen }
@@ -163,22 +168,23 @@ final class AppModel {
     func refresh() {
         do {
             snapshot = try store.snapshot()
-            try settleDebts()
+            try settleStars()
         } catch {
             saveError = lang.t("error.saveFailedApp", ["detail": error.localizedDescription])
         }
     }
 
-    /// A task unticked after its star was spent: the balance stays at zero and the star
-    /// comes off tomorrow's limit instead. Checked on every change rather than on the untick,
-    /// so it is caught however it came about — a goal's page, another device, a backup.
-    /// Saving it changes the store again, and the second look finds nothing owed. Not
-    /// while the account is still arriving: a hatchery read before its ticks would look
-    /// like stars spent that were never earned.
-    private func settleDebts() throws {
+    /// Starting the daily quest (and, on a new account, the baseline), and letting off a
+    /// task from before the quest unticked after its star was spent. Checked on every change
+    /// rather than on the untick, so it is caught however it came about — a goal's page,
+    /// another device, a backup. Saving changes the store again, and the second look finds
+    /// nothing to do. Not while the account is still arriving: a hatchery read before its
+    /// ticks would start from the wrong history.
+    private func settleStars() throws {
         guard store.isComplete else { return }
         let w = World(snapshot: snapshot, today: today)
-        if let next = w.game.settlingDebt(total: w.total, today: today) { try store.save(next) }
+        if let next = w.game.startingQuest(snapshot.days, today: today) { try store.save(next); return }
+        if let next = w.game.settlingDebt(total: w.total) { try store.save(next) }
     }
 
     /// Only the store in use redraws the screens: the phone's store still changes while
@@ -209,7 +215,7 @@ final class AppModel {
         perform {
             let w = try world()
             if w.game != w.snapshot.game { try store.save(w.game) }
-            try settleDebts()
+            try settleStars()
         }
     }
 
@@ -292,9 +298,9 @@ final class AppModel {
                 }
                 return
             }
-            let earns = !wasDone && w.starsToday.earnsMore
+            // A tick earns no star of its own: it moves the daily quest on, and a milestone it
+            // reaches pops up a reward to collect.
             try store.setDone(!wasDone, task: taskId, on: date, tickedOn: wasDone ? nil : today)
-            if earns, let origin { launchStar(from: origin) }
         }
     }
 
@@ -415,6 +421,24 @@ final class AppModel {
             let w = try world()
             if let next = move(w.game, w.total) { try store.save(next) }
         }
+    }
+
+    // ---- the daily quest ----
+
+    /// Collect a reward: its stars are thrown from the Collect button to the counter, one
+    /// after another, and the claim is written at once — the counter holds the stars in the
+    /// air back, so the number still goes up as each lands.
+    func collect(_ reward: Quest.Reward, from origin: CGRect?) {
+        let days = snapshot.days
+        play { [today] game, _ in game.claimingReward(days, today: today, date: reward.date, at: reward.at) }
+        if let origin { for i in 0..<reward.stars { launchStar(from: origin, delay: Double(i) * 0.14) } }
+    }
+
+    /// Today's all-done bonus.
+    func collectBonus(from origin: CGRect?) {
+        let allDone = (try? world().allDone) ?? false
+        play { [today] game, _ in game.claimingBonus(today: today, allDone: allDone) }
+        if let origin { for i in 0..<Quest.bonusStars { launchStar(from: origin, delay: Double(i) * 0.14) } }
     }
 
     func buyEgg() { play { [self] game, total in game.buyingEgg(total: total, id: newId()) } }
@@ -624,19 +648,19 @@ final class AppModel {
 
     // ---- stars in flight ----
 
-    private func launchStar(from origin: CGRect) {
+    private func launchStar(from origin: CGRect, delay: TimeInterval = 0) {
         // The count still goes up; it just arrives without the journey.
         guard !UIAccessibility.isReduceMotionEnabled, counterFrame != .zero else { return }
         let from = CGPoint(x: origin.midX, y: origin.midY)
         let to = CGPoint(x: counterFrame.midX, y: counterFrame.midY)
         let span = hypot(to.x - from.x, to.y - from.y)
-        let flight = StarFlight(from: from, to: to, start: Date(),
+        let flight = StarFlight(from: from, to: to, start: Date().addingTimeInterval(delay),
                                 steps: min(26, max(9, Int((span / 14).rounded()))),
                                 lift: min(130, 36 + span * 0.24).rounded())
         flights.append(flight)
         let id = flight.id
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(StarFlight.duration))
+            try? await Task.sleep(for: .seconds(StarFlight.duration + delay))
             self?.land(id)
         }
     }

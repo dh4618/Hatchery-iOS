@@ -25,7 +25,19 @@ struct AppShell: View {
                 .tag(AppTab.progress)
         }
         .tint(palette.accent)
+        // A reached milestone covers everything until it is collected — over the tabs and
+        // under the stars it throws. Not while the account is still arriving.
+        .overlay {
+            if model.isStoreComplete, let reward = world.pending.first {
+                RewardPopup(reward: reward)
+            }
+        }
         .overlay { StarFlightLayer().allowsHitTesting(false).ignoresSafeArea() }
+        .sheet(isPresented: $model.showQuest) {
+            QuestSheet()
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+                .presentationDetents([.medium, .large])
+        }
         .sheet(isPresented: $model.showCalendar) {
             CalendarSheet()
                 .ambient(model: model, world: world, palette: palette, lang: lang)
@@ -87,8 +99,8 @@ struct HeaderBar: View {
     }
 }
 
-/// The stars, in the header so a flying star always has somewhere to land. Tapping it
-/// goes to the store, which is the only thing stars are for.
+/// The stars, in the header so a flying star always has somewhere to land. The ring round
+/// the star is today's quest; tapping it opens the quest, which is where stars come from.
 struct StarCounter: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
@@ -98,24 +110,26 @@ struct StarCounter: View {
 
     var body: some View {
         Button {
-            model.tab = .store
+            model.showQuest = true
         } label: {
             HStack(spacing: 4) {
-                PixelView(sprite: Sprites.starSmall, size: 14)
+                QuestRing(ticked: world.quest.ticked) {
+                    PixelView(sprite: Sprites.starSmall, size: 14)
+                }
                 // Holds back the stars still in the air, so the number goes up as each one
                 // lands rather than before it arrives.
                 Text("\(max(0, world.balance - model.flights.count))")
                     .font(palette.mono(13))
                     .foregroundStyle(palette.accent)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 8)
-            .padding(.vertical, 4)
+            .padding(.leading, 1)
+            .padding(.trailing, 9)
+            .padding(.vertical, 1)
             .background(palette.accentSoft, in: Capsule())
             .scaleEffect(squeeze)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(lang.t("tab.store"))
+        .accessibilityLabel("\(lang.t("quest.title")): \(lang.t(world.quest.ticked == 1 ? "quest.tickedOne" : "quest.ticked", n: world.quest.ticked))")
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
             if model.tab == .day || model.counterFrame == .zero { model.counterFrame = frame }
         }

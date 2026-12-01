@@ -42,11 +42,14 @@ The prototype's every screen, natively:
   the collection, and the album, where you pin a picture as the app's face. A ta-da when
   something grows.
 
-Ticking a task flies a star to the counter in the header — **at most five a day**, counted by
-the day you tick, not the day the task is on, and the Day page shows where today stands.
-Unticking a task whose star you have already spent doesn't take the balance below zero: the
-star comes off tomorrow's five instead. The rules are in `DailyStars.swift`, held to the web
-app's by the parity cases. Both languages and all four themes are the prototype's, word for
+Stars come from a **daily quest**: ticking 1, 3 and 5 tasks in a day pays 1, 2 and 2 stars,
+each collected from a popup that stays until you tap Collect, and the stars fly to the counter
+in the header. The ring round the counter's star is today's progress; tapping it opens the
+quest. Finish every task on today's page and a chest at the end of the progress bar shakes —
+tap it for a bonus star, before midnight. A task counts on the day you tick it, collected
+rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
+are in `Quest.swift` (and `DailyStars.swift` for the stars from before it), held to the web
+app's by the parity cases. Settings → Language opens a page listing every language. Both languages and all four themes are the prototype's, word for
 word and colour for colour.
 
 Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the

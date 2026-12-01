@@ -385,14 +385,14 @@ write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stag
   return { species, stage, box: pixels.contentBox(s.rows, s.w, s.h), head: pixels.headAnchor(s) };
 })));
 
-// ---- the daily star limit ----
+// ---- stars: the daily quest, the bonus, and the old daily limit ----
 // Day logs whose ticks carry the day they were made on — or none, for ticks saved before
-// the limit — with debts and spending, and what the rules make of them. After every other
-// section, so adding it left the cases above exactly as they were.
+// the limit — over games from before the quest (with the old limit's debts) and after it
+// (with rewards and bonuses collected), and what the rules make of them.
 {
   const addDaysTo = (ds, n) => dates.toDateStr(dates.addDays(dates.fromDateStr(ds), n));
   const cases = [];
-  for (let c = 0; c < 200; c += 1) {
+  for (let c = 0; c < 240; c += 1) {
     const today = addDaysTo('2026-12-10', int(-20, 20));
     const days = {};
     const taskDays = int(0, 6);
@@ -412,25 +412,52 @@ write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stag
     }
     const sorted = Object.fromEntries(Object.keys(days).sort().map((k) => [k, days[k]]));
     const g = { ...game.emptyGame(), baseline: chance(0.1) ? null : int(0, 6), spent: int(0, 25) };
-    if (chance(0.6)) {
+    if (chance(0.4)) {
       g.debts = {};
       for (let k = int(1, 3); k > 0; k -= 1) g.debts[addDaysTo(today, int(-6, 3))] = int(1, 9);
       g.forgiven = int(0, 12);
     }
-    const total = game.countedTicks(sorted, g, today);
-    const settled = game.settleDebt(g, total, today);
+    if (chance(0.7)) {
+      g.questFrom = addDaysTo(today, -int(0, 5));
+      if (chance(0.7)) {
+        g.claims = {};
+        for (let k = int(1, 3); k > 0; k -= 1) g.claims[addDaysTo(today, -int(0, 5))] = some(game.QUEST.map((m) => m.at), 0.5);
+      }
+      if (chance(0.5)) g.bonus = Array.from({ length: int(1, 3) }, () => addDaysTo(today, -int(0, 4)));
+    }
+    const ng = game.normalizeGame(g);
+    const total = game.countedTicks(sorted, ng, today);
+    const settled = game.settleDebt(ng, total);
     const limits = {};
-    for (let k = -7; k <= 4; k += 1) limits[addDaysTo(today, k)] = game.dailyLimit(g, addDaysTo(today, k));
+    for (let k = -7; k <= 4; k += 1) limits[addDaysTo(today, k)] = game.dailyLimit(ng, addDaysTo(today, k));
+    const pending = game.pendingRewards(sorted, ng, today);
+    const started = game.startQuest(ng, sorted, today);
+    const quests = {};
+    for (const k of [0, -1, -3]) quests[addDaysTo(today, k)] = game.questDay(sorted, ng, addDaysTo(today, k));
+    // Every claim worth trying: each reward waiting, and each milestone on a few days.
+    const tries = [];
+    for (const k of [0, -1, -6, 1]) for (const m of game.QUEST) tries.push({ date: addDaysTo(today, k), at: m.at });
     cases.push({
       today,
       days: sorted,
       game: g,
       counts: game.tickCounts(sorted),
       total,
-      today_: game.starsToday(sorted, g, today),
       limits,
-      stars: game.stars(g, total),
-      settled: settled ? { debts: settled.debts, forgiven: settled.forgiven } : null,
+      stars: game.stars(ng, total),
+      settled: settled ? { forgiven: settled.forgiven } : null,
+      quests,
+      pending,
+      claims: tries.map((t) => {
+        const next = game.claimReward(ng, sorted, today, t.date, t.at);
+        return { ...t, claims: next ? next.claims : null };
+      }),
+      started: started ? { questFrom: started.questFrom, baseline: started.baseline } : null,
+      bonus: [false, true].map((allDone) => {
+        const next = game.claimBonus(ng, today, allDone);
+        return { allDone, state: game.bonusState(ng, today, allDone), bonus: next ? next.bonus : null };
+      }),
+      questStars: game.questStars(ng),
     });
   }
   write('stars', cases);
