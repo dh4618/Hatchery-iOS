@@ -402,10 +402,10 @@ struct PlacementTests {
 
 @Suite("The art, as data")
 struct ArtTests {
-    // Cheap to check, and easy to get wrong when the art is regenerated from the sheets.
+    // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test func everySpriteIsWhole() {
         #expect(Sprites.speciesIds.count == 4)
-        #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "a sheet for every species, and no more")
+        #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "drawings for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
                 let s = Sprites.sprite(species, stage)
