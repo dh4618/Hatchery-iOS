@@ -25,7 +25,7 @@ enum ThemeId: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The room's plain wall has a tile drawn for each theme.
-    var roomTile: String { "room-tile-\(rawValue)" }
+    var roomTile: String { "room_tile_\(rawValue.replacingOccurrences(of: "-", with: "_"))" }
 
     var palette: Palette {
         switch self {

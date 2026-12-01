@@ -100,8 +100,8 @@ public enum Catalogue {
         Item(
             id: "nest-woven", slot: "nest", price: 0, at: 0.25,
             pieces: [
-                ItemPiece(art: "nestBack", w: 38, h: 15, y: 51, layer: Layer.furnitureBack),
-                ItemPiece(art: "nestFront", w: 38, h: 15, y: 51, layer: Layer.furnitureFront, overNested: true),
+                ItemPiece(art: "nest_back", w: 38, h: 15, y: 51, layer: Layer.furnitureBack),
+                ItemPiece(art: "nest_front", w: 38, h: 15, y: 51, layer: Layer.furnitureFront, overNested: true),
             ],
             seatY: 37,
             // The opening in the near rim is 22 base pixels across and an egg is 12, so

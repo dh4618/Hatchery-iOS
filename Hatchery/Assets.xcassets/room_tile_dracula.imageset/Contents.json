@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "room-tile-swiss.png",
+      "filename" : "room_tile_dracula.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "make-sprites",
     "version" : 1
   }
 }

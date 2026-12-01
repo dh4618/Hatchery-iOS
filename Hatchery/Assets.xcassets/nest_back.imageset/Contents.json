@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "nestBack.png",
+      "filename" : "nest_back.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "make-sprites",
     "version" : 1
   }
 }

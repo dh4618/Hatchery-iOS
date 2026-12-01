@@ -1,13 +1,13 @@
 {
   "images" : [
     {
-      "filename" : "room-tile-rose-pine-dawn.png",
+      "filename" : "room_tile_swiss.png",
       "idiom" : "universal",
       "scale" : "1x"
     }
   ],
   "info" : {
-    "author" : "xcode",
+    "author" : "make-sprites",
     "version" : 1
   }
 }

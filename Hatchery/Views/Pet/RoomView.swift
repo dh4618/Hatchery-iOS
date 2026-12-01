@@ -64,7 +64,7 @@ struct RoomView: View {
             .sorted { $0.piece.layer < $1.piece.layer }
 
         return ZStack(alignment: .topLeading) {
-            Wallpaper(name: wall?.themed == false ? wall!.id : model.theme.roomTile, s: s)
+            Wallpaper(name: wall?.themed == false ? wall!.id.replacingOccurrences(of: "-", with: "_") : model.theme.roomTile, s: s)
 
             ForEach(Array(pieces.enumerated()), id: \.offset) { _, entry in
                 ArtView(name: entry.piece.art, w: entry.piece.w, h: entry.piece.h, scale: s)

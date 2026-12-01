@@ -1,26 +1,48 @@
 // Pixel art as data: a palette plus one string per row, where a character indexes the
-// palette and "." is transparent, in three frames against that one palette.
+// palette and "." is transparent, in frames that all share that one palette.
 //
-//   rows   open      · an egg: still
-//   alt    blink     · an egg: nudged a pixel one way
-//   happy  ^^ and a blush, for when you pet it · an egg: nudged the other way
+// A creature's frames come in named animations, laid out as its sheet in art/creatures lays
+// them out (art/creatures/animations.json lists them):
 //
-// The drawings themselves are in Sprites+Data.swift — first generated from the web
-// prototype's pixels.js, and now the one place the art lives.
+//   egg       idle     still
+//             wobble   nudged a pixel one way, then the other
+//   creature  idle     eyes open — where it stands and where the heart goes are measured on this
+//             blink    eyes shut
+//             pet      ^^ and a blush, for when you pet it
+//
+// The creatures are drawn in art/ and turned into Sprites+Creatures.swift by
+// scripts/make-sprites.py; the star and the "+1" are small enough to write by hand, in
+// Sprites+Glyphs.swift.
 
 public struct Sprite: Hashable, Sendable {
     public var w: Int
     public var h: Int
-    /// "#RRGGBB" for creatures. Furniture uses "currentColor": the colour of whatever it
-    /// is drawn in, so one star serves every theme.
+    /// "#RRGGBB" for creatures. The glyphs use "currentColor": the colour of whatever they
+    /// are drawn in, so one star serves every theme.
     public var palette: [String]
-    public var rows: [String]
-    public var alt: [String]?
-    public var happy: [String]?
+    /// Each animation's frames, by name; a frame is one string per row.
+    public var animations: [String: [[String]]]
 
-    public init(w: Int, h: Int, palette: [String], rows: [String], alt: [String]? = nil, happy: [String]? = nil) {
-        self.w = w; self.h = h; self.palette = palette; self.rows = rows; self.alt = alt; self.happy = happy
+    public init(w: Int, h: Int, palette: [String], animations: [String: [[String]]]) {
+        self.w = w; self.h = h; self.palette = palette; self.animations = animations
     }
+
+    /// A single drawing: a glyph.
+    public init(w: Int, h: Int, palette: [String], rows: [String]) {
+        self.init(w: w, h: h, palette: palette, animations: ["idle": [rows]])
+    }
+
+    /// An animation's frames, in order; none for an animation it doesn't have.
+    public func frames(_ name: String) -> [[String]] { animations[name] ?? [] }
+
+    /// The still drawing: the idle frame.
+    public var rows: [String] { animations["idle"]?.first ?? [] }
+
+    /// The frame shown now and then, to look alive: a creature's blink, an egg's wobble.
+    public var alt: [String]? { (animations["blink"] ?? animations["wobble"])?.first }
+
+    /// The petted face. An egg has none: it is shaken instead.
+    public var happy: [String]? { animations["pet"]?.first }
 
     public var hasAltFrame: Bool { alt != nil }
 }

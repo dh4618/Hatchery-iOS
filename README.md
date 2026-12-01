@@ -77,8 +77,9 @@ HatcheryCore/        the rules, as a Swift package — no UI, no storage
 firestore.rules      who may read and write what in the cloud
 docs/                the account's data format, the screenshots, and the pages GitHub Pages
                      publishes: the privacy policy and the support page
-scripts/             how the strings, sprites and parity fixtures were made from the prototype,
-                     and the screenshot script CI runs
+art/                 every drawing — the creatures' sheets, the room, the heart — see art/README.md
+scripts/             make-sprites.py, which turns art/ into what the apps draw; how the strings
+                     and parity fixtures were made from the prototype; the screenshot script CI runs
 ```
 
 Each layer only knows the one below it. The rules decide, the store saves, the screens show
@@ -120,6 +121,17 @@ run, as the **screenshots** artifact on the run's page. To refresh the ones in
 `docs/screenshots/`, run **Build and test** by hand from the Actions tab with *commit the
 screenshots* ticked: it commits them, made smaller, to the branch it ran on.
 `scripts/screenshots.sh` does the same on a Mac.
+
+## The art
+
+Every drawing is in [`art/`](art): a PNG sheet per creature per stage — a row per
+animation, a 24×24 cell per frame — and the room's pictures and the heart.
+`scripts/make-sprites.py` turns them into what both apps draw: the creatures become data
+(`Sprites+Creatures.swift` here, `CreatureArt.kt` in the Android app), and the pictures are
+copied into the asset catalogue here and the drawables there. Draw, run the script, commit
+both repositories — [`art/README.md`](art/README.md) has the rules and the steps, including
+how to work from Aseprite and how to add an animation. CI fails if a sheet changed and the
+script wasn't run.
 
 ## Storage and sync
 
@@ -233,7 +245,7 @@ Mac, in CI, and on Linux — without the app.
 | `Report.swift` | `src/report.js` — the Progress tab |
 | `Items.swift` | `src/items.js` — the room's catalogue and placement |
 | `Game.swift` | `src/game.js` — eggs, feeding, the album, the room |
-| `Sprites.swift`, `Sprites+Data.swift` | `src/pixels.js` — the art (the data file is generated) |
+| `Sprites.swift`, `Sprites+Glyphs.swift`, `Sprites+Creatures.swift` | `src/pixels.js` — the art; the creatures are now drawn in `art/` and generated (see *The art*) |
 | `Records.swift`, `Lenient.swift` | the stored shapes, read as forgivingly as the prototype read them |
 | `TaskForm.swift` | `src/TaskForm.jsx` and `saveTask` — what the form starts with and what saving it means |
 | `Summaries.swift` | `summarizeRepeat` — "Weekdays", "Monthly · 1st, month end" |
@@ -275,8 +287,8 @@ prototype's hand-written suites, ported: the rules said on purpose, with the rea
 
 They are a snapshot of the prototype at MyLedger commit
 [`0a6a7aa`](https://github.com/dh4618/MyLedger/commit/0a6a7aabb0fca45a440a79f9a4ef8ed18f854e46),
-and the art in `Sprites+Data.swift` was generated from the same commit. Both generators
-are seeded, so either can be run again against that commit and writes the same files:
+and the art came from the same commit. The fixture generator is seeded, so it can be run
+again against that commit and writes the same files:
 
 ```bash
 # with MyLedger cloned beside this repo (or HATCHERY_WEB pointing at a clone)
@@ -286,8 +298,7 @@ node scripts/make-fixtures.mjs
 
 They are not a live link. The app leads now: when it changes a rule on purpose — the
 real egg price, say — the parity cases that rule decides fail, and that is when to update
-them, on purpose too. `Sprites+Data.swift` is now where the drawings live; don't
-regenerate it over changes made there.
+them, on purpose too. The drawings live in `art/` now — see *The art*.
 
 ### Where it differs from the prototype, on purpose
 
