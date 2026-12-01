@@ -15,6 +15,8 @@ struct StorePage: View {
     var body: some View {
         let balance = world.balance
         let spaces = world.game.eggsLeft
+        // An egg is only sold while there is a new pet for it to hold.
+        let block = world.game.eggBlock()
         TabScaffold {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -44,12 +46,15 @@ struct StorePage: View {
                         Spacer(minLength: 0)
                         Button { model.buyEgg() } label: { StarPrice(amount: Game.eggPrice, tint: palette.onAccentHex) }
                             .buttonStyle(FilledButtonStyle())
-                            .disabled(spaces == 0 || balance < Game.eggPrice)
+                            .disabled(block != nil || spaces == 0 || balance < Game.eggPrice)
                     }
                     .card()
-                    // Two reasons the button can be off, and they want different words. Full
-                    // comes first: stars will not help.
-                    if spaces == 0 {
+                    // Three reasons the button can be off, and they want different words: no new
+                    // pet for an egg to hold, a full shelf, or too few stars — in that order,
+                    // since neither room nor stars help the first. It says how to find more.
+                    if let block {
+                        Hint(text: blockText(block)).padding(.top, 6)
+                    } else if spaces == 0 {
                         Hint(text: lang.t("game.eggsFull", ["max": "\(Game.maxEggs)"])).padding(.top, 6)
                     } else if balance < Game.eggPrice {
                         Hint(text: lang.t("game.needMore", n: Game.eggPrice - balance)).padding(.top, 6)
@@ -68,6 +73,17 @@ struct StorePage: View {
                 .padding(.top, 2)
                 .padding(.bottom, 30)
             }
+        }
+    }
+}
+
+extension StorePage {
+    func blockText(_ block: EggBlock) -> String {
+        switch block {
+        case .held: lang.t("game.eggHeld")
+        case .rare(let need): need == 1 ? lang.t("game.eggRareOne") : lang.t("game.eggRare", n: need)
+        case .legendary: lang.t("game.eggLegendary")
+        case .all: lang.t("game.eggAll")
         }
     }
 }

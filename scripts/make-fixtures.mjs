@@ -311,15 +311,17 @@ const canonical = (raw) => {
 };
 const derived = (g, total) => ({
   stars: game.stars(g, total),
-  collection: game.collection(g).map((r) => ({ id: r.id, species: nullish(r.species), progress: r.progress, isCreature: r.kind === 'creature', stage: r.stage })),
+  collection: game.collection(g).map((r) => ({ id: r.id, species: nullish(r.species), progress: r.progress, isCreature: r.kind === 'creature', stage: r.stage, tier: r.tier })),
   album: game.album(g),
   known: [...game.knownSpecies(g)].sort(),
   residents: game.residents(g),
   room: game.roomOf(g),
   face: game.iconFor(g),
   eggsLeft: game.eggsLeft(g),
+  eggsWaiting: game.eggsWaiting(g),
+  eggBlock: game.eggBlock(g),
   active: game.activeEntry(g) ? game.activeEntry(g).id : null,
-  next: game.activeEntry(g) ? game.nextStage(game.progressOf(game.activeEntry(g))) : null,
+  next: game.activeEntry(g) ? game.nextStage(game.progressOf(game.activeEntry(g)), game.tierOf(game.activeEntry(g).species)) : null,
 });
 const starts = [
   () => ({ ...game.emptyGame(), baseline: 0 }),
@@ -432,4 +434,51 @@ write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stag
     });
   }
   write('stars', cases);
+}
+
+// ---- rarity ----
+// Tier maps of every shape — including none, and nonsense — over games with pets at every
+// stage, repeats and all, and what the rules make of them: what is unlocked, what an egg
+// could hold, what the store says, what each roll opens, and stages by tier. Last, like
+// the stars, so the sections above are unchanged by adding it.
+{
+  const tierNames = [...game.TIERS, 'mythic'];
+  const cases = [];
+  const ids = pixels.SPECIES_IDS;
+  for (let c = 0; c < 300; c += 1) {
+    const tiers = {};
+    for (const s of ids) if (!chance(0.15)) tiers[s] = c % 5 === 0 ? 'common' : pick(tierNames);
+    const entry = (species) => ({ id: newId(), species, progress: int(0, 8) });
+    const g = {
+      ...game.emptyGame(), baseline: 0,
+      creatures: Array.from({ length: int(0, 4) }, () => ({ ...entry(pick(ids)), progress: chance(0.5) ? int(1, 8) : 1 })),
+      eggs: Array.from({ length: int(0, 3) }, () => entry(chance(0.5) ? null : pick(ids))),
+    };
+    g.eggs.forEach((e) => { if (!e.species) e.progress = 0; });
+    const unopened = g.eggs.filter((e) => !e.species).map((e) => e.id);
+    const picks = [0, 1, 5, 6, 9, 11, 12, 14, 15, 17, -3, int(-1000, 1000)];
+    cases.push({
+      tiers,
+      game: canonical(g),
+      tierOf: Object.fromEntries([...ids, 'nobody'].map((s) => [s, game.tierOf(s, tiers)])),
+      unlocks: game.unlocks(g, tiers),
+      pool: game.eggPool(g, tiers),
+      waiting: game.eggsWaiting(g, tiers),
+      block: game.eggBlock(g, tiers),
+      buys: game.buyEgg(g, 100, 'new', tiers) !== null,
+      opens: unopened.map((id) => ({ id, species: picks.map((p) => game.openEgg(g, id, p, tiers).eggs.find((e) => e.id === id).species) })),
+      picks,
+      collection: game.collection(g, tiers).map((r) => ({ id: r.id, tier: r.tier, stage: r.stage })),
+      fed: [...g.eggs, ...g.creatures].map((x) => {
+        const next = game.feed(g, 100, x.id, tiers);
+        return next ? canonical(next) : null;
+      }),
+    });
+  }
+  const stages = game.TIERS.map((tier) => ({
+    tier,
+    steps: game.TIER_STEPS[tier],
+    at: Array.from({ length: 40 }, (_, p) => ({ stage: game.stageOf(p, tier), grown: game.isFullyGrown(p, tier), next: game.nextStage(p, tier) })),
+  }));
+  write('rarity', { cases, stages, weights: game.TIER_WEIGHT, rareAfterAdults: game.RARE_AFTER_ADULTS });
 }

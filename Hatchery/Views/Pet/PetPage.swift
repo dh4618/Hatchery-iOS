@@ -67,15 +67,19 @@ private struct FeedingCard: View {
     var body: some View {
         let game = world.game
         if let active = game.activeEntry, let species = active.species {
-            let stage = Game.stage(active.progress)
-            let step = Game.nextStage(active.progress)
+            let tier = Tier.of(species)
+            let stage = Game.stage(active.progress, tier: tier)
+            let step = Game.nextStage(active.progress, tier: tier)
             let balance = world.balance
             let canFeed = step != nil && balance >= Game.feedCost
             HStack(spacing: 14) {
                 LivePet(sprite: Sprites.sprite(species, stage), size: 96, seed: Seeds.fromId(active.id), isEgg: stage == .egg)
                     .accessibilityLabel(world.creatureName(species, lang))
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(world.creatureName(species, lang)).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                    HStack(spacing: 6) {
+                        Text(world.creatureName(species, lang)).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                        TierBadge(tier: tier, size: 14)
+                    }
                     Text(lang.t("stage.\(stage.rawValue)")).font(palette.ui(12)).foregroundStyle(palette.accent).padding(.top, 1)
                     if let step {
                         GeometryReader { proxy in
@@ -138,7 +142,9 @@ private struct CollectionGrid: View {
                     Button { model.select(row.id) } label: {
                         VStack(spacing: 5) {
                             PixelView(sprite: Sprites.sprite(species, row.stage), size: 72, fit: .canvas)
-                            if Game.isFullyGrown(row.progress) {
+                            // Rarity shows as soon as the egg is opened, before the name does.
+                            if let tier = row.tier { TierBadge(tier: tier) }
+                            if Game.isFullyGrown(row.progress, tier: row.tier ?? .common) {
                                 Text(lang.t("game.fullyGrown")).font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
                             }
                         }
@@ -150,7 +156,7 @@ private struct CollectionGrid: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(world.creatureName(species, lang)) · \(lang.t("stage.\(row.stage.rawValue)"))")
+                    .accessibilityLabel("\(world.creatureName(species, lang)) · \(lang.t("tier.\((row.tier ?? .common).rawValue)")) · \(lang.t("stage.\(row.stage.rawValue)"))")
                     .accessibilityAddTraits(on ? .isSelected : [])
                 } else {
                     // Holds the Open button, so it is a plain card: a button inside a button
@@ -192,7 +198,10 @@ private struct AlbumList: View {
             Hint(text: lang.t(game.icon != nil ? "game.pinHint" : "game.following"))
             ForEach(album, id: \.species) { row in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(world.creatureName(row.species, lang)).font(palette.ui(12, weight: .semibold)).foregroundStyle(palette.muted)
+                    HStack(spacing: 6) {
+                        Text(world.creatureName(row.species, lang)).font(palette.ui(12, weight: .semibold)).foregroundStyle(palette.muted)
+                        TierBadge(tier: row.tier, size: 14)
+                    }
                     HStack(spacing: 8) {
                         ForEach(row.stages, id: \.self) { stage in
                             let pinned = game.isPinned(row.species, stage)
@@ -256,6 +265,7 @@ private struct TadaView: View {
                     .scaleEffect(Self.word(e).scale)
                     .opacity(Self.word(e).opacity)
                 Text(world.creatureName(tada.species, lang)).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink).padding(.top, 2)
+                TierBadge(tier: Tier.of(tada.species), size: 14, withName: true).padding(.top, 4)
                 Text(lang.t("stage.\(tada.stage.rawValue)")).font(palette.ui(13)).foregroundStyle(palette.muted).padding(.top, 1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -291,5 +301,31 @@ private struct TadaView: View {
         if p < 0.70 { return (-80, 1, 1) }
         if p < 1 { return (-98, 0.5, 1) }
         return (-110, 0.5, 0)
+    }
+}
+
+/// A pet's rarity: one sparkle for Common, two for Rare, three for Legendary. Common is
+/// quiet, in the muted ink; the rarer ones take the accent. The word is the accessibility
+/// label, and `withName` writes it out too, for the hatch card.
+struct TierBadge: View {
+    let tier: Tier
+    var size: CGFloat = 7
+    var withName = false
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let tint = tier == .common ? palette.mutedHex : palette.accentHex
+        HStack(spacing: 2) {
+            ForEach(0..<tier.sparkles, id: \.self) { _ in PixelView(sprite: Sprites.sparkle, size: size, tint: tint) }
+            if withName {
+                Text(lang.t("tier.\(tier.rawValue)"))
+                    .font(palette.ui(12, weight: .semibold))
+                    .foregroundStyle(tier == .common ? palette.muted : palette.accent)
+                    .padding(.leading, 3)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lang.t("tier.\(tier.rawValue)"))
     }
 }

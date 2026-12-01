@@ -45,6 +45,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'art'
 ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
 NAME = re.compile(r'^[a-z][a-z0-9_]*$')
+TIERS = ('common', 'rare', 'legendary')
 WORKING_FILES = {'.aseprite', '.ase'}  # kept beside the drawings if you like; never read
 
 IOS_CREATURES = 'HatcheryCore/Sources/HatcheryCore/Sprites+Creatures.swift'
@@ -163,6 +164,16 @@ def read_manifest(problems):
     for key in ('cell', 'species', 'stages', 'animations'):
         if key not in m:
             problems.add(where, f'needs "{key}"')
+    # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary" };
+    # with no tier it is common.
+    ids, tiers = [], {}
+    for entry in m.get('species', []):
+        sid, tier = (entry, 'common') if isinstance(entry, str) else (entry.get('id', ''), entry.get('tier', 'common'))
+        if tier not in TIERS:
+            problems.add(where, f'"{sid}": a tier is one of {", ".join(TIERS)}')
+        ids.append(sid)
+        tiers[sid] = tier
+    m['species'], m['tiers'] = ids, tiers
     for word in m.get('species', []) + m.get('stages', []):
         if not NAME.match(word):
             problems.add(where, f'"{word}": use lowercase letters, digits and underscores')
@@ -309,6 +320,7 @@ def camel(*words):
 
 def fingerprint(manifest, creatures):
     model = [[s, t, creatures[(s, t)]] for s in manifest['species'] for t in manifest['stages']]
+    model.append(manifest['tiers'])
     return hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -319,9 +331,13 @@ def swift_creatures(manifest, creatures, mark):
         f'// Art {mark}: the same art as the Android app\'s CreatureArt.kt when that says the same.',
         '',
         'extension Sprites {',
-        '    /// Every creature at every stage.',
-        '    public static let creatures: [String: [Stage: Sprite]] = [',
+        '    /// Each species\' rarity: "common", "rare" or "legendary".',
+        '    public static let tiers: [String: String] = [',
     ]
+    out += [f'        "{s}": "{manifest["tiers"][s]}",' for s in manifest['species']]
+    out += ['    ]', '',
+            '    /// Every creature at every stage.',
+            '    public static let creatures: [String: [Stage: Sprite]] = [']
     for s in manifest['species']:
         stages = ', '.join(f'.{t}: {camel(s, t)}' for t in manifest['stages'])
         out.append(f'        "{s}": [{stages}],')
@@ -354,6 +370,11 @@ def kotlin_creatures(manifest, creatures, mark):
         f'// Art {mark}: the same art as the iOS app\'s Sprites+Creatures.swift when that says the same.',
         '',
         'internal object CreatureArt {',
+        '    /** Each species\' rarity: "common", "rare" or "legendary". */',
+        '    val tiers: Map<String, String> = mapOf(',
+    ]
+    out += [f'        "{s}" to "{manifest["tiers"][s]}",' for s in manifest['species']]
+    out += ['    )', '',
         '    /** Every creature at every stage. */',
         '    val creatures: Map<String, Map<Stage, Sprite>> = mapOf(',
     ]
@@ -412,6 +433,11 @@ def js_creatures(manifest, creatures, mark):
         f'// Art {mark}: the same art as the iOS and Android apps when they say the same.',
         '',
         f"export const ART_MARK = '{mark}';",
+        '',
+        "// Each species' rarity: 'common', 'rare' or 'legendary'.",
+        'export const SPECIES_TIERS = {',
+        *[f"  {s}: '{manifest['tiers'][s]}'," for s in manifest['species']],
+        '};',
         '',
         '// species -> stage -> { w, h, palette, animations: { name: [frame, ...] } }, a frame being',
         '// one string per row.',

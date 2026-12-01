@@ -37,6 +37,23 @@ extension Sprites {
         ]
     )
 
+    /// A pet's rarity, as one to three of these: one for Common, two for Rare, three for
+    /// Legendary. A twinkle rather than the star, which already means "a task done".
+    public static let sparkle = Sprite(
+        w: 7,
+        h: 7,
+        palette: ["currentColor"],
+        rows: [
+            "...0...",
+            "...0...",
+            "..000..",
+            "0000000",
+            "..000..",
+            "...0...",
+            "...0...",
+        ]
+    )
+
     /// "+1", drawn rather than typeset, to ride with a flying star.
     public static let plusOne = Sprite(
         w: 7,

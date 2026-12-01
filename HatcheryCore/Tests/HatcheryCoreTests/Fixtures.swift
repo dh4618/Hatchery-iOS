@@ -160,8 +160,8 @@ struct GameShape: Decodable, Equatable {
 
 struct DerivedShape: Decodable, Equatable {
     struct Stars: Decodable, Equatable { let earned: Int; let spent: Int; let balance: Int }
-    struct Row: Decodable, Equatable { let id: String; let species: String?; let progress: Int; let isCreature: Bool; let stage: String }
-    struct AlbumRow: Decodable, Equatable { let species: String; let stages: [String] }
+    struct Row: Decodable, Equatable { let id: String; let species: String?; let progress: Int; let isCreature: Bool; let stage: String; let tier: String? }
+    struct AlbumRow: Decodable, Equatable { let species: String; let tier: String; let stages: [String] }
     struct Resident: Decodable, Equatable { let id: String; let species: String; let stage: String; let walks: Bool; let isActive: Bool; let seed: UInt32 }
     struct Room: Decodable, Equatable { let wallpaper: String?; let nest: String?; let carpet: String?; let accessories: [String] }
     struct Face: Decodable, Equatable { let species: String; let stage: String }
@@ -174,23 +174,71 @@ struct DerivedShape: Decodable, Equatable {
     let room: Room
     let face: Face?
     let eggsLeft: Int
+    let eggsWaiting: Int
+    let eggBlock: BlockShape?
     let active: String?
     let next: Next?
 
     init(_ g: Game, total: Int) {
         let s = g.stars(total: total)
         stars = Stars(earned: s.earned, spent: s.spent, balance: s.balance)
-        collection = g.collection.map { Row(id: $0.id, species: $0.species, progress: $0.progress, isCreature: $0.isCreature, stage: $0.stage.rawValue) }
-        album = g.album.map { AlbumRow(species: $0.species, stages: $0.stages.map(\.rawValue)) }
+        collection = g.collection.map { Row(id: $0.id, species: $0.species, progress: $0.progress, isCreature: $0.isCreature, stage: $0.stage.rawValue, tier: $0.tier?.rawValue) }
+        album = g.album.map { AlbumRow(species: $0.species, tier: $0.tier.rawValue, stages: $0.stages.map(\.rawValue)) }
         known = g.knownSpecies.sorted()
         residents = g.residents.map { Resident(id: $0.id, species: $0.species, stage: $0.stage.rawValue, walks: $0.walks, isActive: $0.isActive, seed: $0.seed) }
         let f = g.furnishing
         room = Room(wallpaper: f.slots["wallpaper"], nest: f.slots["nest"], carpet: f.slots["carpet"], accessories: f.accessories)
         face = g.face.map { Face(species: $0.species, stage: $0.stage.rawValue) }
         eggsLeft = g.eggsLeft
+        eggsWaiting = g.eggsWaiting()
+        eggBlock = g.eggBlock().map(BlockShape.init)
         active = g.activeEntry?.id
-        next = g.activeEntry.flatMap { Game.nextStage($0.progress) }
+        next = g.activeEntry.flatMap { Game.nextStage($0.progress, tier: Tier.of($0.species)) }
             .map { Next(into: $0.into.rawValue, from: $0.from, to: $0.to, done: $0.done, need: $0.need) }
+    }
+}
+
+/// An egg block as the web writes one: `{ reason, need? }`.
+struct BlockShape: Decodable, Equatable {
+    let reason: String
+    let need: Int?
+    init(_ b: EggBlock) {
+        reason = b.reason
+        if case .rare(let n) = b { need = n } else { need = nil }
+    }
+}
+
+struct RarityFixture: Decodable {
+    struct UnlocksShape: Decodable, Equatable { let common: Bool; let rare: Bool; let legendary: Bool; let adults: Int }
+    struct Open: Decodable { let id: String; let species: [String] }
+    struct Row: Decodable, Equatable { let id: String; let tier: String?; let stage: String }
+    struct Case: Decodable {
+        let tiers: [String: String]
+        let game: GameShape
+        let tierOf: [String: String]
+        let unlocks: UnlocksShape
+        let pool: [String]
+        let waiting: Int
+        let block: BlockShape?
+        let buys: Bool
+        let opens: [Open]
+        let picks: [Int]
+        let collection: [Row]
+        let fed: [GameShape?]
+    }
+    struct At: Decodable { let stage: String; let grown: Bool; let next: DerivedShape.Next? }
+    struct Stages: Decodable { let tier: String; let steps: [Int]; let at: [At] }
+    let cases: [Case]
+    let stages: [Stages]
+    let weights: [String: Int]
+    let rareAfterAdults: Int
+}
+
+extension GameShape {
+    /// The game a rarity case describes. Its pets are all there is to it: no icon, no room.
+    var game: Game {
+        let entry = { (e: EntryShape) in Entry(id: e.id, species: e.species, progress: e.progress) }
+        return Game(baseline: baseline, spent: spent, eggs: eggs.map(entry), creatures: creatures.map(entry), activeId: activeId)
     }
 }
 

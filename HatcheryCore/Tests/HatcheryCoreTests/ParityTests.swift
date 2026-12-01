@@ -156,6 +156,42 @@ struct ParityTests {
         }
     }
 
+    @Test("rarity: unlocks, the egg pool, the store's reasons, rolls and growth by tier")
+    func rarity() throws {
+        let f = try Fixture.load("rarity", as: RarityFixture.self)
+        #expect(f.rareAfterAdults == Game.rareAfterAdults)
+        for tier in Tier.allCases { #expect(f.weights[tier.rawValue] == tier.weight, "\(tier) weight") }
+        for s in f.stages {
+            let tier = try #require(Tier(rawValue: s.tier))
+            #expect(s.steps == tier.steps, "\(tier) steps")
+            for (p, at) in s.at.enumerated() {
+                #expect(Game.stage(p, tier: tier).rawValue == at.stage, "\(tier) at \(p): stage")
+                #expect(Game.isFullyGrown(p, tier: tier) == at.grown, "\(tier) at \(p): grown")
+                let next = Game.nextStage(p, tier: tier).map { DerivedShape.Next(into: $0.into.rawValue, from: $0.from, to: $0.to, done: $0.done, need: $0.need) }
+                #expect(next == at.next, "\(tier) at \(p): next")
+            }
+        }
+        for (n, c) in f.cases.enumerated() {
+            let g = c.game.game
+            let t = c.tiers
+            for (species, tier) in c.tierOf { #expect(Tier.of(species, tiers: t).rawValue == tier, "case \(n): tier of \(species)") }
+            let u = g.unlocks(tiers: t)
+            #expect(RarityFixture.UnlocksShape(common: u.common, rare: u.rare, legendary: u.legendary, adults: u.adults) == c.unlocks, "case \(n): unlocks")
+            #expect(g.eggPool(tiers: t) == c.pool, "case \(n): pool")
+            #expect(g.eggsWaiting(tiers: t) == c.waiting, "case \(n): waiting")
+            #expect(g.eggBlock(tiers: t).map(BlockShape.init) == c.block, "case \(n): block")
+            #expect((g.buyingEgg(total: 100, id: "new", tiers: t) != nil) == c.buys, "case \(n): buys")
+            for open in c.opens {
+                let got = c.picks.map { g.openingEgg(open.id, pick: $0, tiers: t)?.eggs.first { $0.id == open.id }?.species ?? "-" }
+                #expect(got == open.species, "case \(n): opening \(open.id)")
+            }
+            let rows = g.collection(tiers: t).map { RarityFixture.Row(id: $0.id, tier: $0.tier?.rawValue, stage: $0.stage.rawValue) }
+            #expect(rows == c.collection, "case \(n): collection")
+            let fed = (g.eggs + g.creatures).map { g.feeding(total: 100, id: $0.id, tiers: t).map(GameShape.init) }
+            #expect(fed == c.fed, "case \(n): feeding")
+        }
+    }
+
     @Test("where a heart goes")
     func sprites() throws {
         for c in try Fixture.load("sprites", as: [SpriteCase].self) {
