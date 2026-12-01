@@ -2,9 +2,10 @@ import Foundation
 import Testing
 @testable import HatcheryCore
 
-// The daily limit, beyond what the parity cases cover: how a tick's day is saved and read
-// back — on the phone, in the account, in a backup — and how two devices' hatcheries agree
-// about what is owed. The rules themselves are held to the web app's by ParityTests.
+// Stars — the daily quest, its bonus, and the limit from before it — beyond what the parity
+// cases cover: how a tick's day is saved and read back — on the phone, in the account, in a
+// backup — and how two devices' hatcheries agree. The rules themselves are held to the web
+// app's by ParityTests.
 
 private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 private let T = "2026-12-01"
@@ -18,48 +19,63 @@ private func day(ticked n: Int, on: DateKey?) -> Day {
     return d
 }
 
-@Suite("The daily star limit")
+@Suite("Stars: the daily quest")
 struct DailyStarsTests {
-    @Test func aDayEarnsAtMostFive() {
+    @Test func beforeTheQuestADayEarnedAtMostFive() {
         let g = Game(baseline: 0)
         #expect(Game.dailyStars == 5)
         #expect(DailyStars.counted([T: day(ticked: 3, on: T)], game: g, today: T) == 3)
         #expect(DailyStars.counted([T: day(ticked: 8, on: T)], game: g, today: T) == 5)
-        let today = DailyStars.today([T: day(ticked: 8, on: T)], game: g, today: T)
-        #expect(today.ticked == 8 && today.earned == 5 && today.isFull && !today.earnsMore)
-    }
-
-    @Test func starsCountTowardTheDayOfTheTickNotTheTask() {
-        let g = Game(baseline: 0)
-        let catchingUp = ["2026-11-24": day(ticked: 4, on: T), "2026-11-25": day(ticked: 4, on: T)]
-        #expect(DailyStars.counted(catchingUp, game: g, today: T) == 5)
-        let onTheDay = ["2026-11-24": day(ticked: 4, on: "2026-11-24"), "2026-11-25": day(ticked: 4, on: "2026-11-25")]
-        #expect(DailyStars.counted(onTheDay, game: g, today: T) == 8)
-    }
-
-    @Test func ticksFromBeforeTheLimitKeepEveryStar() {
         let old = [T: day(ticked: 9, on: nil)]
-        #expect(DailyStars.counted(old, game: Game(baseline: 0), today: T) == 9)
-        #expect(DailyStars.today(old, game: Game(baseline: 0), today: T).ticked == 0)
+        #expect(DailyStars.counted(old, game: g, today: T) == 9, "ticks with no day have no limit")
+        #expect(DailyStars.counted([T: day(ticked: 3, on: T)], game: Game(baseline: 0, questFrom: T), today: T) == 0,
+                "from the quest's first day, ticks count toward the quest instead")
     }
 
-    @Test func untickingWithNoStarsLeftOwesTomorrow() {
+    @Test func untickingAnOldTaskAfterSpendingIsLetOff() {
+        let days = [T: day(ticked: 3, on: T)]
         let spentAll = Game(baseline: 0, spent: 3)
-        var days = [T: day(ticked: 3, on: T)]
-        #expect(spentAll.settlingDebt(total: DailyStars.counted(days, game: spentAll, today: T), today: T) == nil)
-        days[T]!.completed["t0"] = false
-        days[T]!.tickedOn["t0"] = nil
-        let total = DailyStars.counted(days, game: spentAll, today: T)
-        let settled = spentAll.settlingDebt(total: total, today: T)!
-        #expect(settled.debts == ["2026-12-02": 1] && settled.forgiven == 1)
-        #expect(settled.stars(total: total).balance == 0)
-        #expect(settled.settlingDebt(total: total, today: T) == nil, "settled once")
-        #expect(settled.dailyLimit(on: T) == 5 && settled.dailyLimit(on: "2026-12-02") == 4 && settled.dailyLimit(on: "2026-12-03") == 5)
+        #expect(spentAll.settlingDebt(total: DailyStars.counted(days, game: spentAll, today: T)) == nil)
+        let after = [T: day(ticked: 2, on: T)]
+        let total = DailyStars.counted(after, game: spentAll, today: T)
+        let settled = spentAll.settlingDebt(total: total)!
+        #expect(settled.forgiven == 1 && settled.debts.isEmpty && settled.stars(total: total).balance == 0)
+        #expect(settled.settlingDebt(total: total) == nil, "settled once")
     }
 
-    @Test func moreThanADaysWorthCarriesOn() {
-        let g = Game(baseline: 0, debts: ["2026-12-02": 7], forgiven: 7)
-        #expect(g.dailyLimit(on: "2026-12-02") == 0 && g.dailyLimit(on: "2026-12-03") == 3 && g.dailyLimit(on: "2026-12-04") == 5)
+    @Test func questRewardsArePaidOnceAndKept() throws {
+        var g = Game(baseline: 0).startingQuest([:], today: T)!
+        #expect(g.questFrom == T)
+        var days = [T: day(ticked: 1, on: T)]
+        #expect(g.stars(total: 0).balance == 0, "a tick pays nothing of its own")
+        #expect(Quest.pending(days, game: g, today: T) == [Quest.Reward(date: T, at: 1, stars: 1)])
+        g = try #require(g.claimingReward(days, today: T, date: T, at: 1))
+        #expect(g.stars(total: 0).balance == 1 && g.claims == [T: [1]])
+        #expect(g.claimingReward(days, today: T, date: T, at: 1) == nil, "once")
+        days = [T: day(ticked: 9, on: T)]
+        g = try #require(g.claimingReward(days, today: T, date: T, at: 5)?.claimingReward(days, today: T, date: T, at: 3))
+        #expect(g.claims == [T: [1, 3, 5]] && g.stars(total: 0).balance == Quest.max)
+        #expect(Quest.pending([T: day(ticked: 0, on: T)], game: g, today: T).isEmpty, "unticking takes nothing back")
+    }
+
+    @Test func theAllDoneBonusIsTodaysOnly() throws {
+        let g = Game(baseline: 0, questFrom: T)
+        #expect(g.bonusState(today: T, allDone: false) == .locked)
+        let got = try #require(g.claimingBonus(today: T, allDone: true))
+        #expect(got.bonus == [T] && got.stars(total: 0).balance == Quest.bonusStars)
+        #expect(got.bonusState(today: T, allDone: true) == .claimed && got.claimingBonus(today: T, allDone: true) == nil)
+        #expect(got.bonusState(today: "2026-12-02", allDone: true) == .ready, "tomorrow is a new chest")
+        #expect(Game(baseline: 0).bonusState(today: T, allDone: true) == .locked, "not before the quest")
+    }
+
+    @Test func aGameRoundTripsItsQuestAndWritesNoneWhenThereIsNone() throws {
+        let g = Game(baseline: 0, questFrom: T, claims: [T: [1, 3]], bonus: [T])
+        #expect(try JSONDecoder().decode(Game.self, from: JSONEncoder().encode(g)) == g)
+        let clear = String(decoding: try JSONEncoder().encode(Game(baseline: 0)), as: UTF8.self)
+        #expect(!clear.contains("questFrom") && !clear.contains("claims") && !clear.contains("bonus"))
+        let odd = try JSONDecoder().decode(Game.self, from: Data(
+            #"{"questFrom":"soon","claims":{"2026-12-01":[5,1,1,2,"x"],"nonsense":[1],"2026-12-02":[]},"bonus":["2026-12-01","2026-12-01","x",3]}"#.utf8))
+        #expect(odd.questFrom == nil && odd.claims == [T: [1, 5]] && odd.bonus == [T])
     }
 
     // ---- saving the tick's day ----
@@ -109,6 +125,23 @@ struct DailyStarsTests {
         let b = Game(baseline: 0, spent: 3, debts: ["2026-12-02": 1, "2026-12-05": 2], forgiven: 3)
         let merged = Game.merging([SavedGame(a, at: t0), SavedGame(b, at: t0.addingTimeInterval(5))])
         #expect(merged.debts == ["2026-12-02": 1, "2026-12-05": 2] && merged.forgiven == 3)
+    }
+
+    @Test func twoCopiesKeepEveryRewardEitherCollected() {
+        let a = Game(baseline: 0, questFrom: "2026-11-30", claims: [T: [1]], bonus: ["2026-11-30"])
+        let b = Game(baseline: 0, questFrom: T, claims: [T: [3], "2026-12-02": [1]], bonus: [T])
+        let merged = Game.merging([SavedGame(a, at: t0), SavedGame(b, at: t0.addingTimeInterval(5))])
+        #expect(merged.questFrom == "2026-11-30")
+        #expect(merged.claims == [T: [1, 3], "2026-12-02": [1]] && merged.bonus == ["2026-11-30", T])
+    }
+
+    @Test func joiningKeepsBothSidesQuestStars() {
+        let account = Game(baseline: 0, spent: 1, questFrom: T, claims: [T: [1, 3]], bonus: [T])
+        let phone = Game(baseline: 0, questFrom: "2026-11-30", claims: [T: [1]], bonus: [T])
+        let joined = account.combining(phone)
+        #expect(joined.claims == [T: [1, 3]] && joined.bonus == [T] && joined.questFrom == "2026-11-30")
+        let before = account.stars(total: 0).balance + phone.stars(total: 0).balance
+        #expect(joined.stars(total: 0).balance == before, "the same reward on both sides still pays both")
     }
 
     @Test func joiningAnAccountKeepsWhatBothSidesOwe() {

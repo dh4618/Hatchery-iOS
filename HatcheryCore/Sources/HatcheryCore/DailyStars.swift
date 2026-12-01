@@ -1,14 +1,11 @@
-// The daily limit, as the web app's game.js has it.
+// Stars before the daily quest, as the web app's game.js has them.
 //
-// A day can earn at most `Game.dailyStars`. A tick earns its star on the day it was ticked —
-// not the day its task is on — so catching up on last week, or ticking tomorrow's tasks
-// today, still earns no more than the limit today. `Day.tickedOn` says which day that was.
-// A tick saved before that was recorded has no day, and counts as it always did, with no
-// limit: nobody's stars drop because the limit arrived.
-//
-// Unticking takes the star back. When there is no star to take — they have been spent —
-// the debt comes off a coming day's limit instead (`Game.settlingDebt`), so a tick, a spend
-// and an untick can't make a star out of nothing, and the balance never goes below zero.
+// Before the quest (Quest.swift), every tick earned a star of its own, at most
+// `Game.dailyStars` a day, counted on the day it was ticked (`Day.tickedOn`); a tick saved
+// before that was recorded has no day and no limit. Unticks after spending were owed back
+// from coming days' limits (`debts`). Those stars are kept: ticks from before `questFrom`
+// still count under these rules, and nothing from that day on does, because the quest pays
+// for those.
 
 public enum DailyStars {
     /// How many completed ticks were ticked on each day, and how many have no day.
@@ -28,40 +25,15 @@ public enum DailyStars {
         return Counts(untimed: untimed, byDay: byDay)
     }
 
-    /// What the ticks have earned before the baseline: the ticks with no day, all of them,
-    /// and each day's up to its limit. A day still to come earns nothing yet.
+    /// What ticks earned under the old rules, before the baseline: the ticks with no day,
+    /// all of them, and each day's up to its limit, for days before the quest began. A day
+    /// still to come earns nothing yet.
     public static func counted(_ days: [DateKey: Day], game: Game, today: DateKey) -> Int {
         let c = counts(days)
         return c.untimed + c.byDay.reduce(0) { n, entry in
-            entry.key <= today ? n + min(entry.value, game.dailyLimit(on: entry.key)) : n
+            let questDay = game.questFrom.map { entry.key >= $0 } ?? false
+            return entry.key <= today && !questDay ? n + min(entry.value, game.dailyLimit(on: entry.key)) : n
         }
-    }
-
-    /// Where today stands: stars earned against today's limit, how many were ticked (more
-    /// than the limit earns nothing more), and what is taken back today and tomorrow.
-    public struct Today: Hashable, Sendable {
-        public var earned: Int
-        public var ticked: Int
-        public var limit: Int
-        public var max: Int
-        public var takenBack: Int
-        public var tomorrowLimit: Int
-
-        public init(earned: Int, ticked: Int, limit: Int, max: Int, takenBack: Int, tomorrowLimit: Int) {
-            self.earned = earned; self.ticked = ticked; self.limit = limit; self.max = max
-            self.takenBack = takenBack; self.tomorrowLimit = tomorrowLimit
-        }
-
-        /// Whether the next tick today earns a star.
-        public var earnsMore: Bool { ticked < limit }
-        public var isFull: Bool { limit > 0 && earned >= limit }
-    }
-
-    public static func today(_ days: [DateKey: Day], game: Game, today: DateKey) -> Today {
-        let ticked = counts(days).byDay[today] ?? 0
-        let limit = game.dailyLimit(on: today)
-        return Today(earned: min(ticked, limit), ticked: ticked, limit: limit, max: Game.dailyStars,
-                     takenBack: game.takenBack(on: today), tomorrowLimit: game.dailyLimit(on: Dates.addDays(today, 1)))
     }
 }
 
@@ -87,17 +59,17 @@ extension Game {
 
     public func dailyLimit(on date: DateKey) -> Int { Game.dailyStars - takenBack(on: date) }
 
-    /// When the ticks have earned less than was spent — a task unticked after its star was
-    /// spent — the balance stays at zero and the shortfall comes off tomorrow's limit
-    /// instead, carrying on past tomorrow if it is more than a day's worth. Nil when nothing
-    /// is owed, and before the hatchery has started.
-    public func settlingDebt(total: Int, today: DateKey) -> Game? {
-        guard let baseline else { return nil }
-        let owed = spent - forgiven - Swift.max(0, total - baseline)
+    /// Unticking a task from before the quest, after its star was spent, leaves the ticks
+    /// having earned less than was spent. The balance stays at zero and the shortfall is let
+    /// off. (It used to come off coming days' limits as a debt; the quest has no limit to take
+    /// it from, and its own rewards are never taken back.) Nil when nothing is owed, and
+    /// before the hatchery has started.
+    public func settlingDebt(total: Int) -> Game? {
+        guard baseline != nil else { return nil }
+        let owed = spent - forgiven - stars(total: total).earned
         guard owed > 0 else { return nil }
         var next = self
         next.forgiven += owed
-        next.debts[Dates.addDays(today, 1), default: 0] += owed
         return next
     }
 }

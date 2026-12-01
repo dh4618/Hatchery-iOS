@@ -257,24 +257,34 @@ struct GameWalk: Decodable {
 
 struct StarsCase: Decodable {
     struct Counts: Decodable { let untimed: Int; let byDay: [String: Int] }
-    struct Today: Decodable, Equatable {
-        let earned: Int; let ticked: Int; let limit: Int; let max: Int; let takenBack: Int; let tomorrowLimit: Int
-        init(_ t: DailyStars.Today) {
-            earned = t.earned; ticked = t.ticked; limit = t.limit; max = t.max; takenBack = t.takenBack
-            tomorrowLimit = t.tomorrowLimit
+    struct Stars: Decodable { let earned: Int; let spent: Int; let balance: Int }
+    struct Settled: Decodable, Equatable { let forgiven: Int }
+    struct QuestShape: Decodable, Equatable {
+        struct M: Decodable, Equatable { let at: Int; let stars: Int; let reached: Bool; let claimed: Bool }
+        let date: String; let ticked: Int; let milestones: [M]; let collected: Int; let max: Int
+        init(_ q: Quest.Day) {
+            date = q.date; ticked = q.ticked; collected = q.collected; max = q.max
+            milestones = q.steps.map { M(at: $0.at, stars: $0.stars, reached: $0.reached, claimed: $0.claimed) }
         }
     }
-    struct Stars: Decodable { let earned: Int; let spent: Int; let balance: Int }
-    struct Settled: Decodable, Equatable { let debts: [String: Int]; let forgiven: Int }
+    struct RewardShape: Decodable, Equatable { let date: String; let at: Int; let stars: Int }
+    struct Claim: Decodable { let date: String; let at: Int; let claims: [String: [Int]]? }
+    struct Started: Decodable, Equatable { let questFrom: String; let baseline: Int }
+    struct Bonus: Decodable { let allDone: Bool; let state: String; let bonus: [String]? }
     let today: String
     let days: [String: Day]
     let game: Game
     let counts: Counts
     let total: Int
-    let today_: Today
     let limits: [String: Int]
     let stars: Stars
     let settled: Settled?
+    let quests: [String: QuestShape]
+    let pending: [RewardShape]
+    let claims: [Claim]
+    let started: Started?
+    let bonus: [Bonus]
+    let questStars: Int
 }
 
 struct SpriteCase: Decodable {

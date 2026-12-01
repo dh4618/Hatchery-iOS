@@ -103,7 +103,11 @@ enum Demo {
             ],
             activeId: "c-frog",
             icon: Icon(species: "fox", stage: .adult),
-            owned: ["cushion"]
+            owned: ["cushion"],
+            // The quest began today and today's first reward is collected, so the screens
+            // open on the week rather than on a reward waiting to be collected.
+            questFrom: today,
+            claims: [today: [1]]
         ))
     }
 }

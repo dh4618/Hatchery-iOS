@@ -115,6 +115,15 @@ extension Game {
         // What each side owed it still owes, and what each was let off counts together too.
         next.debts = debts.merging(other.debts, uniquingKeysWith: +)
         next.forgiven = forgiven + other.forgiven
+        // The quest's rewards are kept per day, so the same reward collected on both sides is
+        // one entry once they are joined. Each side earned it on its own ticks, so the star
+        // the union drops is let off instead, and neither side's balance shrinks.
+        next.questFrom = [questFrom, other.questFrom].compactMap { $0 }.min()
+        next.claims = Game.unionOfClaims([claims, other.claims])
+        next.bonus = Array(Set(bonus + other.bonus)).sorted()
+        var joined = next
+        joined.forgiven = 0
+        next.forgiven += questStars + other.questStars - joined.questStars
 
         var order: [String] = []
         var entries: [String: Entry] = [:]

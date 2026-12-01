@@ -54,6 +54,44 @@ extension Sprites {
         ]
     )
 
+    /// The all-done bonus: a chest, shut until it is collected, then open. One colour, like
+    /// the star: a gap for the seam under the lid and a notch for the lock.
+    public static let chest = Sprite(
+        w: 12,
+        h: 10,
+        palette: ["currentColor"],
+        rows: [
+            "..00000000..",
+            ".0000000000.",
+            "000000000000",
+            "000000000000",
+            "............",
+            "00000..00000",
+            "00000..00000",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+        ]
+    )
+
+    public static let chestOpen = Sprite(
+        w: 12,
+        h: 10,
+        palette: ["currentColor"],
+        rows: [
+            ".0000000000.",
+            "000000000000",
+            "............",
+            "............",
+            "000000000000",
+            "0..........0",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+            "000000000000",
+        ]
+    )
+
     /// "+1", drawn rather than typeset, to ride with a flying star.
     public static let plusOne = Sprite(
         w: 7,

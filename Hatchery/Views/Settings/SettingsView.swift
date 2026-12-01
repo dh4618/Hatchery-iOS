@@ -12,8 +12,8 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack(path: $model.settingsPath) {
             SettingsList()
-                .navigationDestination(for: String.self) { goalId in
-                    GoalDetailView(goalId: goalId)
+                .navigationDestination(for: String.self) { route in
+                    if route == LanguagePage.route { LanguagePage() } else { GoalDetailView(goalId: route) }
                 }
         }
         .tint(palette.accent)
@@ -46,9 +46,22 @@ private struct SettingsList: View {
                 othersRow.padding(.top, 8)
                 addGoal.padding(.top, 12)
                 achieved
+                // A row that opens a page of every language, rather than a button each: a
+                // row of buttons held two; a list holds however many there come to be.
                 section(lang.t("manage.language")) {
-                    Segmented(options: Language.allCases.map { (value: $0, label: lang.t("lang.\($0.rawValue)")) },
-                              selection: Binding(get: { model.language }, set: { model.language = $0 }))
+                    NavigationLink(value: LanguagePage.route) {
+                        HStack {
+                            Text(lang.t("manage.language")).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                            Spacer()
+                            Text(model.language.nativeName).font(palette.ui(14)).foregroundStyle(palette.muted)
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                        }
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 14)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
                 }
                 section(lang.t("manage.appearance")) {
                     Text(lang.t("manage.colourTheme"))
@@ -353,5 +366,49 @@ private struct ThemeCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? palette.accent : palette.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Every language, each in its own name, the current one ticked. Choosing one switches to it
+/// and goes back, so the Settings you return to is already in the new language.
+struct LanguagePage: View {
+    static let route = "~language"
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(Language.allCases) { language in
+                    Button {
+                        model.language = language
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(language.nativeName)
+                                .font(palette.ui(15, weight: language == model.language ? .semibold : .regular))
+                                .foregroundStyle(palette.ink)
+                            Spacer()
+                            if language == model.language {
+                                Image(systemName: "checkmark").foregroundStyle(palette.accent)
+                            }
+                        }
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(language == model.language ? .isSelected : [])
+                    Rectangle().fill(palette.line).frame(height: 1)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+        }
+        .background(palette.surface)
+        .navigationTitle(lang.t("manage.language"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

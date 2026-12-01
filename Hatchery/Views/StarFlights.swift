@@ -1,8 +1,8 @@
 import SwiftUI
 import HatcheryStore
 
-/// Ticking a task earns a star, and the star flies from the checkbox to the counter so you
-/// can see where it went. Nothing about a flight is stored; it is gone when it lands.
+/// Collecting a quest reward earns stars, and each flies from the Collect button to the
+/// counter so you can see where it went. Nothing about a flight is stored; it is gone when it lands.
 ///
 /// Thrown, not dragged: it travels the straight line between the two points in whole-
 /// point hops, while a rise and fall bends that line into an arc, and it pops on launch

@@ -15,6 +15,12 @@ enum Language: String, CaseIterable, Identifiable, Sendable {
         Locale.preferredLanguages.first?.hasPrefix("zh") == true ? .zhCN : .en
     }
 
+    /// Its name in its own language, never translated: a language you can't read is exactly
+    /// the one you're looking for.
+    var nativeName: String {
+        switch self { case .en: "English"; case .zhCN: "简体中文" }
+    }
+
     /// British English for the month and weekday names, as the prototype's dates read.
     var locale: Locale { Locale(identifier: self == .en ? "en_GB" : "zh_CN") }
 }
