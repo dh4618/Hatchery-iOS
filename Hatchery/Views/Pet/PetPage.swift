@@ -77,10 +77,16 @@ private struct FeedingCard: View {
                     .accessibilityLabel(world.creatureName(species, lang))
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
-                        Text(world.creatureName(species, lang)).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                        Text(world.creatureName(species, lang)).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
                         TierBadge(tier: tier, size: 14)
                     }
-                    Text(lang.t("stage.\(stage.rawValue)")).font(palette.ui(12)).foregroundStyle(palette.accent).padding(.top, 1)
+                    Text(lang.t("stage.\(stage.rawValue)")).font(palette.pixel(12)).foregroundStyle(palette.accent).padding(.top, 1)
+                    // A line about the pet, once it has hatched: an opened egg is not named
+                    // yet, and this would name it. A pet drawn without one has none.
+                    if stage != .egg, let about = lang.maybe("about.\(species)") {
+                        Text(about).font(palette.ui(12)).foregroundStyle(palette.muted)
+                            .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                    }
                     if let step {
                         GeometryReader { proxy in
                             ZStack(alignment: .leading) {
@@ -100,7 +106,7 @@ private struct FeedingCard: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(FilledButtonStyle(size: 12))
+                        .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
                         .disabled(!canFeed)
                         .padding(.top, 10)
                         if !canFeed {
@@ -113,7 +119,7 @@ private struct FeedingCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .card()
+            .pixelCard(padding: 14)
         } else {
             EmptyNote(text: lang.t("game.nothingRaising"))
         }
@@ -148,7 +154,7 @@ private struct CollectionGrid: View {
                 .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12))
                 .padding(.bottom, 10)
         }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(rows) { row in
                 if let species = row.species {
                     // The card is the button: tapping a pet puts it on show.
@@ -159,14 +165,13 @@ private struct CollectionGrid: View {
                             // Rarity shows as soon as the egg is opened, before the name does.
                             if let tier = row.tier { TierBadge(tier: tier) }
                             if Game.isFullyGrown(row.progress, tier: row.tier ?? .common) {
-                                Text(lang.t("game.fullyGrown")).font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
+                                Text(lang.t("game.fullyGrown")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 8)
-                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? palette.accent : palette.line, lineWidth: on ? 2 : 1))
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 10)
+                        .pixelCard(on: on)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -183,10 +188,9 @@ private struct CollectionGrid: View {
                         .buttonStyle(QuietButtonStyle())
                     }
                     .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                    .padding(.vertical, 12)
-                    .padding(.horizontal, 8)
-                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(palette.line, lineWidth: 1))
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .pixelCard()
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(lang.t("game.unopened"))
                 }
@@ -198,10 +202,9 @@ private struct CollectionGrid: View {
                     PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 72, fit: .canvas, tint: palette.mutedHex)
                         .opacity(0.45)
                         .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 8)
-                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(palette.line, lineWidth: 1))
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 10)
+                        .pixelCard()
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -251,10 +254,10 @@ private struct AlbumList: View {
             ForEach(album, id: \.species) { row in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Text(world.creatureName(row.species, lang)).font(palette.ui(12, weight: .semibold)).foregroundStyle(palette.muted)
+                        Text(world.creatureName(row.species, lang)).font(palette.pixel(13, weight: .semibold)).foregroundStyle(palette.muted)
                         TierBadge(tier: row.tier, size: 14)
                     }
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         ForEach(row.stages, id: \.self) { stage in
                             let pinned = game.isPinned(row.species, stage)
                             // Tapping the pinned picture again clears it, or the plain egg
@@ -263,9 +266,7 @@ private struct AlbumList: View {
                                 if pinned { model.unpin() } else { model.pin(row.species, stage) }
                             } label: {
                                 PixelView(sprite: Sprites.sprite(row.species, stage), size: 48, fit: .canvas)
-                                    .padding(6)
-                                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 8))
-                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(pinned ? palette.accent : palette.line, lineWidth: pinned ? 2 : 1))
+                                    .pixelCard(on: pinned, padding: 8)
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(world.creatureName(row.species, lang)) · \(lang.t("stage.\(stage.rawValue)"))")
@@ -311,14 +312,14 @@ private struct TadaView: View {
                 .frame(width: 120, height: 120)
                 .scaleEffect(Self.pop(e))
                 Text(lang.t("game.tada"))
-                    .font(palette.display(30))
+                    .font(palette.pixel(32, weight: .bold))
                     .foregroundStyle(palette.accent)
                     .padding(.top, 12)
                     .scaleEffect(Self.word(e).scale)
                     .opacity(Self.word(e).opacity)
-                Text(world.creatureName(tada.species, lang)).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink).padding(.top, 2)
-                TierBadge(tier: Tier.of(tada.species), size: 14, withName: true).padding(.top, 4)
-                Text(lang.t("stage.\(tada.stage.rawValue)")).font(palette.ui(13)).foregroundStyle(palette.muted).padding(.top, 1)
+                // Just the name: the moment is meeting it, not reading its stage or tier, which
+                // the Feeding card and the collection already say.
+                Text(world.creatureName(tada.species, lang)).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink).padding(.top, 2)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.bg.opacity(0.76))

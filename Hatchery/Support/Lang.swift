@@ -42,6 +42,12 @@ struct Lang: Equatable, Sendable {
 
     func t(_ key: String, n: Int) -> String { t(key, ["n": String(n)]) }
 
+    /// A string only if there is one: for text that is simply left out when it doesn't
+    /// exist, such as a line about a pet drawn without one.
+    func maybe(_ key: String) -> String? {
+        (language == .en ? Strings.en : Strings.zhCN)[key] ?? Strings.en[key]
+    }
+
     /// For the rules that need words: the repeat summaries.
     var translate: Translate { { key, vars in self.t(key, vars) } }
 

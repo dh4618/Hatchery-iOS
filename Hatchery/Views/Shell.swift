@@ -122,7 +122,7 @@ struct StarCounter: View {
                 // Holds back the stars still in the air, so the number goes up as each one
                 // lands rather than before it arrives.
                 Text("\(max(0, world.balance - model.flights.count))")
-                    .font(palette.mono(13))
+                    .font(palette.pixel(15, weight: .semibold))
                     .foregroundStyle(palette.accent)
             }
             .padding(.leading, 1)

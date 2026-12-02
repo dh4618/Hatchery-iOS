@@ -62,11 +62,11 @@ struct QuestSheet: View {
                 .padding(.bottom, 10)
                 HStack(spacing: 14) {
                     QuestRing(ticked: quest.ticked, size: 44, lineWidth: 4) {
-                        Text("\(min(quest.ticked, goal))").font(palette.mono(15)).foregroundStyle(palette.ink)
+                        Text("\(min(quest.ticked, goal))").font(palette.pixel(16)).foregroundStyle(palette.ink)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(lang.t(quest.ticked == 1 ? "quest.tickedOne" : "quest.ticked", n: quest.ticked))
-                            .font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                            .font(palette.pixel(15, weight: .semibold)).foregroundStyle(palette.ink)
                         Text(lang.t("quest.collected", ["n": "\(quest.collected)", "max": "\(quest.max)"]))
                             .font(palette.ui(12)).foregroundStyle(palette.muted)
                     }
@@ -97,10 +97,10 @@ struct QuestSheet: View {
                 PixelView(sprite: state == .claimed ? Sprites.chestOpen : Sprites.chest, size: 24, tint: palette.accentHex)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(palette.ui(14, weight: .semibold)).foregroundStyle(palette.ink)
+                Text(name).font(palette.pixel(14, weight: .semibold)).foregroundStyle(palette.ink)
                 HStack(spacing: 3) {
                     ForEach(0..<stars, id: \.self) { _ in PixelView(sprite: Sprites.starSmall, size: 14) }
-                    Text("+\(stars)").font(palette.mono(12)).foregroundStyle(palette.accent).padding(.leading, 3)
+                    Text("+\(stars)").font(palette.pixel(12)).foregroundStyle(palette.accent).padding(.leading, 3)
                     if let note { Text("· \(note)").font(palette.ui(12)).foregroundStyle(palette.muted) }
                 }
             }
@@ -116,8 +116,7 @@ struct QuestSheet: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(state == .ready ? palette.accent : palette.line, lineWidth: state == .ready ? 2 : 1))
+        .pixelCard(on: state == .ready)
         .opacity(state == .claimed ? 0.6 : 1)
     }
 }
@@ -133,7 +132,9 @@ private struct CollectButton: View {
     var body: some View {
         Button { action(frame == .zero ? nil : frame) } label: {
             Text(label)
-                .font(palette.ui(large ? 15 : 13, weight: .semibold))
+                // The big one closes a popup, in the reading face; the small one sits in a quest
+                // row, a game button like a price.
+                .font(large ? palette.ui(15, weight: .semibold) : palette.pixel(14, weight: .semibold))
                 .foregroundStyle(palette.onAccent)
                 .padding(.vertical, large ? 13 : 8)
                 .padding(.horizontal, large ? 48 : 12)
@@ -175,12 +176,12 @@ struct RewardPopup: View {
                 }
                 .frame(height: 120)
                 Text(lang.t("quest.complete"))
-                    .font(palette.display(30, weight: .bold))
+                    .font(palette.pixel(32, weight: .bold))
                     .foregroundStyle(palette.accent)
                     .padding(.top, 12)
-                Text(when).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
+                Text(when).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
                 Text(lang.t(reward.stars == 1 ? "quest.rewardOne" : "quest.reward", n: reward.stars))
-                    .font(palette.mono(15)).foregroundStyle(palette.accent).padding(.top, 4)
+                    .font(palette.pixel(15, weight: .semibold)).foregroundStyle(palette.accent).padding(.top, 4)
                 CollectButton(label: lang.t("quest.collect"), large: true) { origin in
                     model.collect(reward, from: origin)
                 }
@@ -279,10 +280,10 @@ struct GiftPopup: View {
                 }
                 .frame(height: 130)
                 Text(lang.t("gift.title"))
-                    .font(palette.display(30, weight: .bold))
+                    .font(palette.pixel(32, weight: .bold))
                     .foregroundStyle(palette.accent)
                     .padding(.top, 12)
-                Text(lang.t("gift.body")).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
+                Text(lang.t("gift.body")).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
                 Button { model.acceptGift(gift.id) } label: {
                     Text(lang.t("gift.accept"))
                         .font(palette.ui(15, weight: .semibold))

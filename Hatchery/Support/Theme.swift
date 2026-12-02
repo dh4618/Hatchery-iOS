@@ -111,6 +111,14 @@ struct Palette: Equatable, Sendable {
         .system(size: size, weight: weight)
     }
 
+    /// The game's own type — stars, the quest, rewards, prices, pet names: the parts made of
+    /// pixels, and nothing read all day. Pixelify Sans is bundled (Hatchery/Fonts) and is
+    /// Latin-only, so Chinese falls through to the system face glyph by glyph. The same in
+    /// every theme.
+    func pixel(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom("Pixelify Sans", size: size).weight(weight).monospacedDigit()
+    }
+
     /// Tracking for headings: Swiss is set tight.
     var displayTracking: CGFloat { serifDisplay ? 0 : -0.4 }
 }

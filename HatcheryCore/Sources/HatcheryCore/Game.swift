@@ -347,10 +347,10 @@ public struct Game: Codable, Hashable, Sendable {
             .stableSorted { $0.progress > $1.progress }
     }
 
-    /// Which species you can put a name to: one of them has been out of its shell. The
-    /// name is the payoff for hatching, so until then the app shows ??? instead.
+    /// Which species you can put a name to: one of them is fully grown. The name is the
+    /// payoff for raising it, so until then — egg, kid, young adult — the app shows ???.
     public var knownSpecies: Set<String> {
-        Set(collection.compactMap { $0.stage != .egg ? $0.species : nil })
+        Set(collection.compactMap { $0.stage == .adult ? $0.species : nil })
     }
 
     /// Every picture collected, by species in sprite order, stages in growth order. Needs
