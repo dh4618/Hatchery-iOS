@@ -18,7 +18,7 @@ art/
       young/  adult/           the same
     frog/  cat/  inky/         the same
   room/                        furniture and wallpaper, used as they are
-  effects/                     drawn over a pet: the heart
+  effects/                     drawn over a pet: the heart, and the zzz of one asleep
 ```
 
 ## Names
@@ -90,6 +90,18 @@ the room's floor. A pet drawn floating on purpose says so, and skips that check:
 ```json
 { "id": "cloudlet", "tier": "rare", "floats": true }
 ```
+
+### Pets that sleep by day
+
+With **Pets can sleep** on (Preferences, in each app), a pet sleeps through its sleeping hours:
+21:00 to 7:00 for most, 9:00 to 17:00 for one that is nocturnal:
+
+```json
+{ "id": "moonmoth", "tier": "common", "from": "daily-30", "nocturnal": true }
+```
+
+Asleep, a pet shows its `blink` drawing, keeps still, and wears `effects/zzz.png` above its head,
+where the heart goes; a tap does nothing. Moonmoth is nocturnal.
 
 ### Adding a pet
 

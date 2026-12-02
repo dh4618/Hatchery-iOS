@@ -6,7 +6,7 @@
     {"id": "pebble", "tier": "common"},
     {"id": "ember", "tier": "common", "from": "streak-5"},
     {"id": "sprig", "tier": "common"},
-    {"id": "moonmoth", "tier": "common", "from": "daily-30"},
+    {"id": "moonmoth", "tier": "common", "from": "daily-30", "nocturnal": true},
     {"id": "puddi", "tier": "common"},
     {"id": "inky", "tier": "common"},
     {"id": "fox", "tier": "common", "archived": true},

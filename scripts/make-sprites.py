@@ -168,12 +168,13 @@ def read_manifest(problems):
         if key not in m:
             problems.add(where, f'needs "{key}"')
     # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary",
-    # "from": achievement, "floats": true, "archived": true }; with no tier it is common, and
+    # "from": achievement, "floats": true, "archived": true, "nocturnal": true }; with no tier
+    # it is common, and
     # with no "from" it comes out of the store's eggs. A pet with "from" comes only from that
     # hidden achievement. One that "floats" may hover above the floor. An "archived" pet is
     # found no more — no egg holds one and it is not among the pets still to meet — but one
-    # already had is kept, so its drawings stay.
-    ids, tiers, sources, floats, archived = [], {}, {}, set(), []
+    # already had is kept, so its drawings stay. A "nocturnal" pet sleeps by day, not by night.
+    ids, tiers, sources, floats, archived, nocturnal = [], {}, {}, set(), [], []
     for entry in m.get('species', []):
         sid, tier = (entry, 'common') if isinstance(entry, str) else (entry.get('id', ''), entry.get('tier', 'common'))
         if tier not in TIERS:
@@ -189,6 +190,8 @@ def read_manifest(problems):
         if not isinstance(entry, str):
             if entry.get('floats') is True:
                 floats.add(sid)
+            if entry.get('nocturnal') is True:
+                nocturnal.append(sid)
             if entry.get('archived') is True:
                 if source is not None:
                     problems.add(where, f'"{sid}": an archived pet is found no more, so it comes from nothing; drop its "from"')
@@ -196,6 +199,7 @@ def read_manifest(problems):
         ids.append(sid)
         tiers[sid] = tier
     m['species'], m['tiers'], m['from'], m['floats'], m['archived'] = ids, tiers, sources, floats, archived
+    m['nocturnal'] = nocturnal
     for word in m.get('species', []) + m.get('stages', []):
         if not NAME.match(word):
             problems.add(where, f'"{word}": use lowercase letters, digits and underscores')
@@ -348,6 +352,8 @@ def fingerprint(manifest, creatures):
         model.append(manifest['from'])
     if manifest['archived']:
         model.append(manifest['archived'])
+    if manifest['nocturnal']:
+        model.append({'nocturnal': manifest['nocturnal']})
     return hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -369,6 +375,9 @@ def swift_creatures(manifest, creatures, mark):
             '    /// Pets found no more: no egg holds one, and they are not among the pets still to meet. One',
             '    /// already had is kept.',
             '    public static let archived: [String] = [' + ', '.join(f'"{s}"' for s in manifest['archived']) + ']',
+            '',
+            '    /// Pets that sleep by day rather than by night.',
+            '    public static let nocturnal: [String] = [' + ', '.join(f'"{s}"' for s in manifest['nocturnal']) + ']',
             '',
             '    /// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.',
             '    public static let from: [String: String] = [' + ('' if manifest['from'] else ':]')]
@@ -420,6 +429,9 @@ def kotlin_creatures(manifest, creatures, mark):
         '    /** Pets found no more: no egg holds one, and they are not among the pets still to meet. One',
         '     *  already had is kept. */',
         '    val archived: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['archived']) + ')',
+        '',
+        '    /** Pets that sleep by day rather than by night. */',
+        '    val nocturnal: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['nocturnal']) + ')',
         '',
         '    /** The hidden achievement a pet comes from, for a pet that never comes out of a store egg. */',
         '    val from: Map<String, String> = mapOf(',
@@ -492,6 +504,9 @@ def js_creatures(manifest, creatures, mark):
         "// Pets found no more: no egg holds one, and they are not among the pets still to meet. One",
         "// already had is kept.",
         'export const SPECIES_ARCHIVED = [' + ', '.join(f"'{s}'" for s in manifest['archived']) + '];',
+        '',
+        "// Pets that sleep by day rather than by night.",
+        'export const SPECIES_NOCTURNAL = [' + ', '.join(f"'{s}'" for s in manifest['nocturnal']) + '];',
         '',
         "// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.",
         'export const SPECIES_FROM = {',
