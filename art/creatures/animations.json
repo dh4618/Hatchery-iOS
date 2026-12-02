@@ -1,10 +1,17 @@
 {
   "cell": 24,
   "species": [
-    { "id": "fox", "tier": "common" },
-    { "id": "frog", "tier": "common" },
-    { "id": "cat", "tier": "common" },
-    { "id": "inky", "tier": "common" }
+    {"id": "dumpling", "tier": "common"},
+    {"id": "cloudlet", "tier": "rare", "floats": true},
+    {"id": "pebble", "tier": "common"},
+    {"id": "ember", "tier": "common", "from": "streak-5"},
+    {"id": "sprig", "tier": "common"},
+    {"id": "moonmoth", "tier": "common", "from": "daily-30"},
+    {"id": "puddi", "tier": "common"},
+    {"id": "inky", "tier": "common"},
+    {"id": "fox", "tier": "common", "archived": true},
+    {"id": "frog", "tier": "common", "archived": true},
+    {"id": "cat", "tier": "common", "archived": true}
   ],
   "stages": ["egg", "kid", "young", "adult"],
   "animations": {

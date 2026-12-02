@@ -84,9 +84,10 @@ extension Game {
 
     /// The pets an egg could hold: unlocked, and not one you have, counting opened eggs.
     /// Only the store's pets: one that comes from a hidden achievement (Achievements.swift)
-    /// never comes out of an egg you buy.
-    public static func storePets(from: [String: String] = Sprites.from) -> [String] {
-        Sprites.speciesIds.filter { from[$0] == nil }
+    /// never comes out of an egg you buy, and nor does one archived — found no more, though
+    /// one already had stays.
+    public static func storePets(from: [String: String] = Sprites.from, archived: [String] = Sprites.archived) -> [String] {
+        Sprites.speciesIds.filter { from[$0] == nil && !archived.contains($0) }
     }
 
     public func eggPool(tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> [String] {

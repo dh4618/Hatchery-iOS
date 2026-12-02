@@ -168,9 +168,12 @@ def read_manifest(problems):
         if key not in m:
             problems.add(where, f'needs "{key}"')
     # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary",
-    # "from": achievement }; with no tier it is common, and with no "from" it comes out of
-    # the store's eggs. A pet with "from" comes only from that hidden achievement.
-    ids, tiers, sources = [], {}, {}
+    # "from": achievement, "floats": true, "archived": true }; with no tier it is common, and
+    # with no "from" it comes out of the store's eggs. A pet with "from" comes only from that
+    # hidden achievement. One that "floats" may hover above the floor. An "archived" pet is
+    # found no more — no egg holds one and it is not among the pets still to meet — but one
+    # already had is kept, so its drawings stay.
+    ids, tiers, sources, floats, archived = [], {}, {}, set(), []
     for entry in m.get('species', []):
         sid, tier = (entry, 'common') if isinstance(entry, str) else (entry.get('id', ''), entry.get('tier', 'common'))
         if tier not in TIERS:
@@ -183,9 +186,16 @@ def read_manifest(problems):
                 problems.add(where, f'"{sid}": another pet already comes from "{source}"; one pet per achievement')
             else:
                 sources[sid] = source
+        if not isinstance(entry, str):
+            if entry.get('floats') is True:
+                floats.add(sid)
+            if entry.get('archived') is True:
+                if source is not None:
+                    problems.add(where, f'"{sid}": an archived pet is found no more, so it comes from nothing; drop its "from"')
+                archived.append(sid)
         ids.append(sid)
         tiers[sid] = tier
-    m['species'], m['tiers'], m['from'] = ids, tiers, sources
+    m['species'], m['tiers'], m['from'], m['floats'], m['archived'] = ids, tiers, sources, floats, archived
     for word in m.get('species', []) + m.get('stages', []):
         if not NAME.match(word):
             problems.add(where, f'"{word}": use lowercase letters, digits and underscores')
@@ -275,7 +285,7 @@ def read_creature(manifest, species, stage, problems, undrawn):
         return None
     if len(palette) > len(ALPHABET):
         problems.add(here, f'uses {len(palette)} colours across its files; a stage can use at most {len(ALPHABET)}')
-    if all(ch == '.' for ch in animations[0][1][0][-1]):
+    if species not in manifest['floats'] and all(ch == '.' for ch in animations[0][1][0][-1]):
         problems.add(f'{here}/{prefix}idle.png', 'should stand on the bottom row, so every creature stands on the floor')
     return {'w': cell, 'h': cell, 'palette': palette, 'animations': animations}
 
@@ -336,6 +346,8 @@ def fingerprint(manifest, creatures):
     # Only once a pet comes from an achievement, so the art's mark stayed as it was until then.
     if manifest['from']:
         model.append(manifest['from'])
+    if manifest['archived']:
+        model.append(manifest['archived'])
     return hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -351,6 +363,13 @@ def swift_creatures(manifest, creatures, mark):
     ]
     out += [f'        "{s}": "{manifest["tiers"][s]}",' for s in manifest['species']]
     out += ['    ]', '',
+            '    /// Every pet, in the album\'s order: animations.json\'s.',
+            '    public static let speciesOrder: [String] = [' + ', '.join(f'"{s}"' for s in manifest['species']) + ']',
+            '',
+            '    /// Pets found no more: no egg holds one, and they are not among the pets still to meet. One',
+            '    /// already had is kept.',
+            '    public static let archived: [String] = [' + ', '.join(f'"{s}"' for s in manifest['archived']) + ']',
+            '',
             '    /// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.',
             '    public static let from: [String: String] = [' + ('' if manifest['from'] else ':]')]
     if manifest['from']:
@@ -395,6 +414,13 @@ def kotlin_creatures(manifest, creatures, mark):
     ]
     out += [f'        "{s}" to "{manifest["tiers"][s]}",' for s in manifest['species']]
     out += ['    )', '',
+        '    /** Every pet, in the album\'s order: animations.json\'s. */',
+        '    val speciesOrder: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['species']) + ')',
+        '',
+        '    /** Pets found no more: no egg holds one, and they are not among the pets still to meet. One',
+        '     *  already had is kept. */',
+        '    val archived: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['archived']) + ')',
+        '',
         '    /** The hidden achievement a pet comes from, for a pet that never comes out of a store egg. */',
         '    val from: Map<String, String> = mapOf(',
         *[f'        "{s}" to "{a}",' for s, a in manifest['from'].items()],
@@ -462,6 +488,10 @@ def js_creatures(manifest, creatures, mark):
         'export const SPECIES_TIERS = {',
         *[f"  {s}: '{manifest['tiers'][s]}'," for s in manifest['species']],
         '};',
+        '',
+        "// Pets found no more: no egg holds one, and they are not among the pets still to meet. One",
+        "// already had is kept.",
+        'export const SPECIES_ARCHIVED = [' + ', '.join(f"'{s}'" for s in manifest['archived']) + '];',
         '',
         "// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.",
         'export const SPECIES_FROM = {',

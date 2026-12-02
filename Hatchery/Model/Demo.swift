@@ -91,23 +91,25 @@ enum Demo {
         try ledger.skip("r-run", on: day(-11))
 
         // A roomful: three creatures at three stages, an egg in the nest, one unopened,
-        // a cushion bought, and the fox pinned as the app's face.
+        // a cushion bought, and the dumpling pinned as the app's face. The streak above earned
+        // Ember's egg, long since taken in and hatched, so no visitor covers the screens.
         try ledger.save(Game(
             baseline: 0,
             spent: 14,
             eggs: [Entry(id: "e-inky", species: "inky", progress: 0), Entry(id: "e-new")],
             creatures: [
-                Entry(id: "c-fox", species: "fox", progress: 3),
-                Entry(id: "c-frog", species: "frog", progress: 2),
-                Entry(id: "c-cat", species: "cat", progress: 1),
+                Entry(id: "c-dumpling", species: "dumpling", progress: 3),
+                Entry(id: "c-sprig", species: "sprig", progress: 2),
+                Entry(id: "c-ember", species: "ember", progress: 1),
             ],
-            activeId: "c-frog",
-            icon: Icon(species: "fox", stage: .adult),
+            activeId: "c-sprig",
+            icon: Icon(species: "dumpling", stage: .adult),
             owned: ["cushion"],
             // The quest began today and today's first reward is collected, so the screens
             // open on the week rather than on a reward waiting to be collected.
             questFrom: today,
-            claims: [today: [1]]
+            claims: [today: [1]],
+            gifts: ["streak-5"]
         ))
     }
 }

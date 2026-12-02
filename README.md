@@ -59,7 +59,9 @@ word and colour for colour.
 
 Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the
 collection, the album, the feeding card and on hatch. The tier is set beside the drawings
-(see [art/README.md](art/README.md#rarity)); all four pets are Common for now. Rarer pets are
+(see [art/README.md](art/README.md#rarity)); Cloudlet is Rare and the rest Common for now. Ember
+and Moonmoth come from hidden achievements instead of the store, and Fox, Frog and Tabby Cat are
+archived: found no more, though one already had stays. Rarer pets are
 earned: an egg only ever holds a pet you don't have yet, Rare pets join the draw once two
 pets are adults and Legendary ones once a Rare pet is, and within that each pet is weighted
 6 / 3 / 1 on its own. So the store sells an egg only while there is a new pet for it, and
