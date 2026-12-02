@@ -154,23 +154,26 @@ private struct CollectionGrid: View {
                 .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12))
                 .padding(.bottom, 10)
         }
+        // Every card is a square, whatever is under its picture — a tier, "Fully grown", an Open
+        // button or nothing — so the grid reads as a grid; the picture and what is under it sit
+        // together in the middle.
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(rows) { row in
                 if let species = row.species {
                     // The card is the button: tapping a pet puts it on show.
                     let on = game.activeId == row.id
                     Button { model.select(row.id) } label: {
-                        VStack(spacing: 5) {
-                            PixelView(sprite: Sprites.sprite(species, row.stage), size: 72, fit: .canvas)
+                        VStack(spacing: 3) {
+                            PixelView(sprite: Sprites.sprite(species, row.stage), size: 56, fit: .canvas)
                             // Rarity shows as soon as the egg is opened, before the name does.
                             if let tier = row.tier { TierBadge(tier: tier) }
                             if Game.isFullyGrown(row.progress, tier: row.tier ?? .common) {
                                 Text(lang.t("game.fullyGrown")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                        .padding(.vertical, 14)
-                        .padding(.horizontal, 10)
+                        .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .aspectRatio(1, contentMode: .fit)
                         .pixelCard(on: on)
                         .contentShape(Rectangle())
                     }
@@ -180,16 +183,16 @@ private struct CollectionGrid: View {
                 } else {
                     // Holds the Open button, so it is a plain card: a button inside a button
                     // is not a thing.
-                    VStack(spacing: 5) {
-                        PixelView(sprite: Sprites.mysteryEgg, size: 72, fit: .canvas)
+                    VStack(spacing: 3) {
+                        PixelView(sprite: Sprites.mysteryEgg, size: 56, fit: .canvas)
                         Button { model.open(row.id) } label: {
                             Label(lang.t("game.open"), systemImage: "sparkles").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(QuietButtonStyle())
                     }
-                    .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 10)
+                    .padding(6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .aspectRatio(1, contentMode: .fit)
                     .pixelCard()
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(lang.t("game.unopened"))
@@ -199,11 +202,11 @@ private struct CollectionGrid: View {
             // only what it would take to meet it — for a pet from a hidden achievement, a hint.
             ForEach(world.dex, id: \.species) { unmet in
                 Button { peek = unmet } label: {
-                    PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 72, fit: .canvas, tint: palette.mutedHex)
+                    PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 56, fit: .canvas, tint: palette.mutedHex)
                         .opacity(0.45)
-                        .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
-                        .padding(.vertical, 14)
-                        .padding(.horizontal, 10)
+                        .padding(6)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .aspectRatio(1, contentMode: .fit)
                         .pixelCard()
                         .contentShape(Rectangle())
                 }
