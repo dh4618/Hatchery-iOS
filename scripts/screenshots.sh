@@ -91,11 +91,9 @@ shot day
 # Nothing else will start if the first did not, and each try takes a while.
 if [ "$failed" = 1 ]; then cat "$OUT/why.txt" "$OUT/day.log" 2>/dev/null; exit 1; fi
 shot day-zh -language zh-CN
-shot day-dracula -theme dracula
-shot day-wa-iro -theme wa-iro
-shot day-swiss -theme swiss
+shot day-dark -theme dark
 shot pet -tab pet
-shot pet-dracula -tab pet -theme dracula
+shot pet-dark -tab pet -theme dark
 shot store -tab store
 shot progress -tab progress
 shot settings -settings 1

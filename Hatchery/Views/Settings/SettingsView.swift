@@ -1,7 +1,8 @@
 import SwiftUI
 import HatcheryStore
 
-/// Settings, behind the header gear: the goals, then language, appearance and backup.
+/// Settings, behind the header gear: the goals, then language, preferences, notifications
+/// and backup.
 /// Opening a goal pushes that goal's page.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -13,7 +14,12 @@ struct SettingsView: View {
         NavigationStack(path: $model.settingsPath) {
             SettingsList()
                 .navigationDestination(for: String.self) { route in
-                    if route == LanguagePage.route { LanguagePage() } else { GoalDetailView(goalId: route) }
+                    switch route {
+                    case LanguagePage.route: LanguagePage()
+                    case PreferencesPage.route: PreferencesPage()
+                    case NotificationsPage.route: NotificationsPage()
+                    default: GoalDetailView(goalId: route)
+                    }
                 }
         }
         .tint(palette.accent)
@@ -49,28 +55,15 @@ private struct SettingsList: View {
                 // A row that opens a page of every language, rather than a button each: a
                 // row of buttons held two; a list holds however many there come to be.
                 section(lang.t("manage.language")) {
-                    NavigationLink(value: LanguagePage.route) {
-                        HStack {
-                            Text(lang.t("manage.language")).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
-                            Spacer()
-                            Text(model.language.nativeName).font(palette.ui(14)).foregroundStyle(palette.muted)
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                        }
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 14)
-                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
+                    PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
                 }
-                section(lang.t("manage.appearance")) {
-                    Text(lang.t("manage.colourTheme"))
-                        .font(palette.ui(11, weight: .semibold))
-                        .foregroundStyle(palette.muted)
-                        .padding(.bottom, 8)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(ThemeId.allCases) { theme in ThemeCard(theme: theme) }
-                    }
+                // Each a page of its own, as the language is: room for more as they come.
+                section(lang.t("manage.preferences")) {
+                    PageRow(title: lang.t("manage.preferences"), value: lang.t(model.theme.nameKey), route: PreferencesPage.route)
+                }
+                section(lang.t("manage.notifications")) {
+                    PageRow(title: lang.t("manage.notifications"),
+                            value: lang.t(model.streakReminder ? "notify.on" : "notify.off"), route: NotificationsPage.route)
                 }
                 section(lang.t("manage.backup")) {
                     HStack(spacing: 8) {
@@ -323,7 +316,117 @@ struct ReadyChip: View {
     }
 }
 
-/// A theme, drawn in its own colours.
+/// A row that opens a page of Settings, with what is set there beside it.
+private struct PageRow: View {
+    let title: String
+    let value: String
+    let route: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        NavigationLink(value: route) {
+            HStack {
+                Text(title).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+                Spacer()
+                Text(value).font(palette.ui(14)).foregroundStyle(palette.muted)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A switch with its words, and a line saying what it does.
+private struct SwitchRow: View {
+    let title: String
+    let hint: String
+    let isOn: Bool
+    let set: (Bool) -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(get: { isOn }, set: set)) {
+                Text(title).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
+            }
+            .tint(palette.accent)
+            Text(hint).font(palette.ui(12)).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 14)
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+    }
+}
+
+/// The theme, and whether the time of day chooses it.
+struct PreferencesPage: View {
+    static let route = "~preferences"
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(lang.t("prefs.theme").uppercased())
+                    .font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
+                HStack(spacing: 10) {
+                    ForEach(ThemeId.allCases) { theme in ThemeCard(theme: theme) }
+                }
+                SwitchRow(title: lang.t("prefs.byTime"), hint: lang.t("prefs.byTimeHint"), isOn: model.themeByTime) { model.themeByTime = $0 }
+                    .padding(.top, 8)
+            }
+            .padding(20)
+        }
+        .background(palette.surface)
+        .navigationTitle(lang.t("manage.preferences"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What the app may tell you about, each on or off. The streak reminder, for now.
+struct NotificationsPage: View {
+    static let route = "~notifications"
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                SwitchRow(title: lang.t("notify.streak"), hint: lang.t("notify.streakHint"), isOn: model.streakReminder) {
+                    model.setStreakReminder($0)
+                }
+                if model.notificationsDenied {
+                    // The phone said no, and only its own Settings can change that.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(lang.t("notify.denied")).font(palette.ui(13)).foregroundStyle(palette.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button(lang.t("notify.openSettings")) {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                        .buttonStyle(QuietButtonStyle())
+                    }
+                    .padding(.top, 4)
+                }
+            }
+            .padding(20)
+        }
+        .background(palette.surface)
+        .navigationTitle(lang.t("manage.notifications"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { model.checkNotificationPermission() }
+    }
+}
+
+/// A theme, drawn in its own colours. With the time of day choosing, the cards show which
+/// it has chosen and can't be picked.
 private struct ThemeCard: View {
     let theme: ThemeId
     @Environment(AppModel.self) private var model
@@ -334,7 +437,7 @@ private struct ThemeCard: View {
         let own = theme.palette
         let on = model.theme == theme
         Button {
-            model.theme = theme
+            model.chosenTheme = theme
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -366,6 +469,8 @@ private struct ThemeCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(on ? palette.accent : palette.line, lineWidth: on ? 2 : 1))
         }
         .buttonStyle(.plain)
+        .disabled(model.themeByTime)
+        .opacity(model.themeByTime && !on ? 0.55 : 1)
     }
 }
 

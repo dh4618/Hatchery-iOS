@@ -9,7 +9,7 @@ import HatcheryStore
 ///
 ///     -demo 1                 the made-up week, in memory
 ///     -tab pet                day · pet · store · progress
-///     -theme dracula          any theme id
+///     -theme dark             light · dark
 ///     -language zh-CN         en · zh-CN
 ///     -settings 1             Settings open
 ///     -goal g-fitness         Settings open on a goal (or __no_goal__)
