@@ -100,8 +100,12 @@ With **Pets can sleep** on (Preferences, in each app), a pet sleeps through its 
 { "id": "moonmoth", "tier": "common", "from": "daily-30", "nocturnal": true }
 ```
 
-Asleep, a pet shows its `blink` drawing, keeps still, and wears `effects/zzz.png` above its head,
-where the heart goes; a tap does nothing. Moonmoth is nocturnal.
+Asleep, a pet shows its `blink` drawing, stops walking (a slow one-pixel breath every 2.5s is all
+that moves), and a tap does nothing. Above its head, from the same anchor as the heart, it wears
+`effects/zzz.png`: **64×16, four frames of 16×16** side by side — z, z z, z z Z, then the first z
+gone — played at 0.5s a frame, stepped, looping. The frame's top-left sits at the head's centre
+plus one, fourteen above the top of the head. With reduced motion, frame 2 (z z Z) is held still.
+It's one colour with no outline, so it reads on Light and Dark alike. Moonmoth is nocturnal.
 
 ### Adding a pet
 
