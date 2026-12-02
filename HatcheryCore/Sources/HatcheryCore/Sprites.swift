@@ -60,8 +60,9 @@ public enum Sprites {
     /// The characters a row may use, each naming its index in the palette.
     public static let alphabet = Array("0123456789abcdefghijklmnopqrstuvwxyz")
 
-    /// In the order art/creatures/animations.json lists them, which is also the album's order.
-    public static let speciesIds = ["fox", "frog", "cat", "inky"]
+    /// In the order art/creatures/animations.json lists them, which is also the album's order:
+    /// `speciesOrder`, generated from it, archived pets included.
+    public static var speciesIds: [String] { speciesOrder }
 
     /// The sprite for a species at a stage. An unknown species gives the mystery egg.
     public static func sprite(_ species: String?, _ stage: Stage) -> Sprite {

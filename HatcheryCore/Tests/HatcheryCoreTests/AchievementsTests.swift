@@ -2,10 +2,10 @@ import Foundation
 import Testing
 @testable import HatcheryCore
 
-// The walk the web suite takes, with a `from` map of the test's own: the cat comes from a
-// 5-day streak. The drawn pets all come from store eggs.
+// The walk the web suite takes, with a `from` map of the test's own — the same as the shipped
+// one today: Ember from a 5-day streak, Moonmoth from 30 days running of an every-day task.
 @Suite struct AchievementsTests {
-    let from = ["cat": "streak-5", "inky": "daily-30"]
+    let from = ["ember": "streak-5", "moonmoth": "daily-30"]
     let T = "2026-12-01"
 
     func run(_ n: Int, endingDaysAgo end: Int = 0, id: String = "x") -> [DateKey: Day] {
@@ -16,15 +16,15 @@ import Testing
         let facts = Achievements.facts(days: run(12, endingDaysAgo: 40), recurring: [], goals: [], today: T)
         #expect(Achievements.earned(facts) == ["streak-5", "streak-10"], "a best run of 12 long ago earns both")
         var g = Game(baseline: 0)
-        #expect(g.giftsWaiting(facts, from: from) == [Achievements.Gift(id: "streak-5", species: "cat")])
+        #expect(g.giftsWaiting(facts, from: from) == [Achievements.Gift(id: "streak-5", species: "ember")])
         g = try #require(g.acceptingGift("streak-5", eggId: "gift", facts: facts, from: from))
-        #expect(g.eggs == [Entry(id: "gift", species: "cat", progress: 0)] && g.gifts == ["streak-5"])
+        #expect(g.eggs == [Entry(id: "gift", species: "ember", progress: 0)] && g.gifts == ["streak-5"])
         #expect(g.giftsWaiting(facts, from: from).isEmpty, "never again")
     }
 
     @Test func aFullShelfLeavesItOnTheDoorstep() {
         let facts = Achievements.facts(days: run(6), recurring: [], goals: [], today: T)
-        let full = Game(baseline: 0, eggs: ["a", "b", "c"].map { Entry(id: $0, species: "fox", progress: 0) })
+        let full = Game(baseline: 0, eggs: ["a", "b", "c"].map { Entry(id: $0, species: "dumpling", progress: 0) })
         #expect(full.acceptingGift("streak-5", eggId: "g", facts: facts, from: from) == nil)
         #expect(full.giftsWaiting(facts, from: from).count == 1)
         var room = full
@@ -41,8 +41,31 @@ import Testing
     }
 
     @Test func achievementPetsNeverComeFromTheStore() {
-        #expect(Game.storePets(from: from) == ["fox", "frog"])
-        #expect(Game(baseline: 0).eggPool(tiers: [:], from: from) == ["fox", "frog"])
+        let store = ["dumpling", "cloudlet", "pebble", "sprig", "puddi", "inky"]
+        #expect(Game.storePets(from: from) == store)
+        #expect(Game(baseline: 0).eggPool(tiers: [:], from: from) == store)
+    }
+
+    // Fox, Frog and Tabby Cat are archived: none is found any more, but one you have stays.
+    @Test func archivedPetsAreFoundNoMore() throws {
+        #expect(Sprites.archived == ["fox", "frog", "cat"])
+        #expect(Sprites.archived.allSatisfy { Sprites.from[$0] == nil }, "an archived pet comes from no achievement")
+        #expect(Sprites.archived.allSatisfy { s in Stage.allCases.allSatisfy { Sprites.creatures[s]?[$0] != nil } }, "still drawn")
+        #expect(Game.storePets().allSatisfy { !Sprites.archived.contains($0) })
+        #expect(Game.storePets(from: [:], archived: []) == Sprites.speciesIds)
+        let shelf = Game(baseline: 0, eggs: [Entry(id: "e")])
+        for pick in 0..<40 {
+            let species = try #require(shelf.openingEgg("e", pick: pick)?.eggs[0].species)
+            #expect(!Sprites.archived.contains(species), "roll \(pick)")
+        }
+        let every = Game(baseline: 0, eggs: [Entry(id: "z")],
+                         creatures: Game.storePets().enumerated().map { Entry(id: "c\($0.offset)", species: $0.element) })
+        #expect(!Sprites.archived.contains(try #require(every.openingEgg("z", pick: 7)?.eggs[0].species)), "nor with nothing new left")
+        #expect(Game(baseline: 0, creatures: every.creatures).eggBlock() == .all, "and none of them is needed to have found every pet")
+        #expect(Game(baseline: 0).undiscovered().allSatisfy { !Sprites.archived.contains($0.species) }, "not greyed out")
+        let kept = Game(baseline: 0, creatures: [Entry(id: "f", species: "fox")], activeId: "f")
+        #expect(kept.collection(tiers: Sprites.tiers).contains { $0.species == "fox" } && kept.album.contains { $0.species == "fox" })
+        #expect(kept.feeding(total: 1000, id: "f")?.creatures[0].progress == 1, "and grows")
     }
 
     @Test func giftsRoundTripAndMerge() throws {

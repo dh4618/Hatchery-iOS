@@ -27,8 +27,8 @@ Lowercase letters, digits and underscores, like `nest_back.png` — Android's ru
 pictures, used everywhere so that a name is the same in both apps and in the code.
 
 - A creature's drawings are `<species>_<stage>_<animation>.png`, in a folder per species
-  and a folder per stage inside it. The species are `fox`, `frog`, `cat` and `inky`; the
-  stages `egg`, `kid`, `young` and `adult`. The name says it all on its own, so a tab in
+  and a folder per stage inside it. The species are the ids listed in
+  `creatures/animations.json` (`dumpling`, `cloudlet`, …); the stages `egg`, `kid`, `young` and `adult`. The name says it all on its own, so a tab in
   Aseprite reads `fox_adult_walk.png`, not just `walk.png`.
 - An animation's name follows the same rule: `idle`, `blink`, `walk`, `wheel_run`.
 - A room picture is named for what it is; the catalogue (`Items.swift`, `Items.kt`) asks for
@@ -66,6 +66,37 @@ running). The numbers can change in the rules without changing these names. One 
 achievement — the script says if two share one — and a pet with `"from"` never comes out of an
 egg bought in the store. Its hint, shown on its greyed-out card in the collection, is the
 `hint.<achievement>` string in each app.
+
+Today Ember comes from `streak-5` and Moonmoth from `daily-30`.
+
+### Archived pets
+
+A pet can be retired without taking it from anyone who has one:
+
+```json
+{ "id": "fox", "tier": "common", "archived": true }
+```
+
+An archived pet is never found again — no store egg holds it, and it isn't among the greyed-out
+pets in the collection — but one already had stays, drawn, named and growing, so its drawings
+stay here. An archived pet can't also have `"from"`; the script says so. Fox, Frog and Tabby Cat
+(`cat`) are archived.
+
+### Pets that float
+
+Every pet is checked to stand on the bottom row of its canvas, which is what puts its feet on
+the room's floor. A pet drawn floating on purpose says so, and skips that check:
+
+```json
+{ "id": "cloudlet", "tier": "rare", "floats": true }
+```
+
+### Adding a pet
+
+Draw its four stages into `creatures/<id>/<stage>/`, add it to `animations.json` where it
+should sit in the album, and run `make-sprites.py`: the list of pets in all three apps comes
+from that file, so there is no code to change. Its name goes into each app's strings as
+`species.<id>`.
 
 ## An animation's file
 

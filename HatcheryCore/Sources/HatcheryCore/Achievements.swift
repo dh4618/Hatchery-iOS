@@ -132,10 +132,12 @@ extension Game {
     }
 
     /// The pets not yet had — no egg of one, no creature — for the collection to show greyed
-    /// out, each with the achievement it comes from, if any.
-    public func undiscovered(from: [String: String] = Sprites.from) -> [Achievements.Unmet] {
+    /// out, each with the achievement it comes from, if any. An archived pet is not among
+    /// them: there is no meeting one any more.
+    public func undiscovered(from: [String: String] = Sprites.from, archived: [String] = Sprites.archived) -> [Achievements.Unmet] {
         let had = Set((eggs + creatures).compactMap(\.species))
-        return Sprites.speciesIds.filter { !had.contains($0) }.map { Achievements.Unmet(species: $0, from: from[$0]) }
+        return Sprites.speciesIds.filter { !had.contains($0) && !archived.contains($0) }
+            .map { Achievements.Unmet(species: $0, from: from[$0]) }
     }
 
     /// Lists joined, each entry once, in the order first seen.
