@@ -247,16 +247,19 @@ struct AlbumAndRoom {
         #expect(Set(who.map(\.seed)).count == who.count, "and differ between pets")
     }
 
-    // The name is the payoff for hatching, so it does not appear early.
+    // The name is the payoff for raising a pet, so it waits until one is fully grown.
     @Test func whatYouCanPutANameTo() throws {
         #expect(Game(baseline: 0, eggs: [Entry(id: "e1")]).knownSpecies.isEmpty)
         #expect(Game(baseline: 0, eggs: [Entry(id: "e1", species: "fox")]).knownSpecies.isEmpty, "an opened egg names nothing")
         let nearly = Game(baseline: 0, eggs: [Entry(id: "e1", species: "fox", progress: kidAt - 1)], activeId: "e1")
-        #expect(nearly.knownSpecies.isEmpty)
-        #expect(try #require(nearly.feeding(total: 99)).knownSpecies.contains("fox"), "the meal that hatches it names it")
+        #expect(try #require(nearly.feeding(total: 99)).knownSpecies.isEmpty, "nor does hatching")
+        let young = Game(baseline: 0, creatures: [Entry(id: "c1", species: "fox", progress: adultAt - 1)], activeId: "c1")
+        #expect(young.knownSpecies.isEmpty, "nor a young adult")
+        #expect(try #require(young.feeding(total: 99)).knownSpecies.contains("fox"), "the meal that grows it up names it")
         let both = Game(baseline: 0, eggs: [Entry(id: "e1", species: "frog"), Entry(id: "e2")],
-                        creatures: [Entry(id: "c1", species: "fox", progress: adultAt), Entry(id: "c2", species: "cat", progress: kidAt)])
-        #expect(both.knownSpecies == ["fox", "cat"], "exactly the hatched ones are named")
+                        creatures: [Entry(id: "c1", species: "fox", progress: adultAt), Entry(id: "c2", species: "cat", progress: adultAt),
+                                    Entry(id: "c3", species: "inky", progress: kidAt)])
+        #expect(both.knownSpecies == ["fox", "cat"], "exactly the grown ones are named")
         #expect(both.album.contains { $0.species == "frog" }, "the album still lists the unhatched egg")
     }
 }
