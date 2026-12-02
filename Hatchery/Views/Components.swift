@@ -142,12 +142,14 @@ struct QuietButtonStyle: ButtonStyle {
 /// Filled in the accent: Save, Buy, Feed.
 struct FilledButtonStyle: ButtonStyle {
     var size: CGFloat = 13
+    /// A game button — a price, Feed, Collect — in the pixel face.
+    var pixel = false
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(palette.ui(size, weight: .semibold))
+            .font(pixel ? palette.pixel(size, weight: .semibold) : palette.ui(size, weight: .semibold))
             .foregroundStyle(palette.onAccent)
             .padding(.vertical, 8)
             .padding(.horizontal, 12)
@@ -209,9 +211,47 @@ struct CardBackground: ViewModifier {
     }
 }
 
+/// A sprite's frame: a 2pt line on each side and none at the corners, so each corner is a
+/// missing pixel — the outline every pet is drawn with. Drawn just outside the view, as the
+/// web draws it, so nothing inside moves when a card is chosen and its frame changes colour.
+struct PixelFrame: Shape {
+    var width: CGFloat = 2
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let w = width
+        p.addRect(CGRect(x: r.minX + w, y: r.minY, width: r.width - 2 * w, height: w))
+        p.addRect(CGRect(x: r.minX + w, y: r.maxY - w, width: r.width - 2 * w, height: w))
+        p.addRect(CGRect(x: r.minX, y: r.minY + w, width: w, height: r.height - 2 * w))
+        p.addRect(CGRect(x: r.maxX - w, y: r.minY + w, width: w, height: r.height - 2 * w))
+        return p
+    }
+}
+
+/// The game's cards — the collection, the Feeding card, the album, store rows, the quest —
+/// framed like a sprite, square, in the accent colour when chosen. Task lists and settings
+/// keep `card()`.
+struct PixelCard: ViewModifier {
+    var on = false
+    var padding: CGFloat?
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding ?? 0)
+            .background(palette.surface)
+            .overlay(PixelFrame().fill(on ? palette.accent : palette.line).padding(-2))
+            .padding(2)
+    }
+}
+
 extension View {
     func card(radius: CGFloat = 12, padding: CGFloat = 14) -> some View {
         modifier(CardBackground(radius: radius, padding: padding))
+    }
+
+    func pixelCard(on: Bool = false, padding: CGFloat? = nil) -> some View {
+        modifier(PixelCard(on: on, padding: padding))
     }
 
     /// A hairline under a row.

@@ -6,6 +6,11 @@
   settings cannot say. The value comes from Config/Firebase.xcconfig.
 -->
 <dict>
+	<!-- The game's pixel face (Hatchery/Fonts, SIL Open Font License beside it). -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>PixelifySans.ttf</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
