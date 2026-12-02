@@ -192,6 +192,31 @@ struct ParityTests {
         }
     }
 
+    @Test("hidden achievements: facts, eggs earned and taken in, the pets not yet met")
+    func gifts() throws {
+        let f = try Fixture.load("gifts", as: GiftsFixture.self)
+        #expect(f.achievements.map(\.id) == Achievements.all.map(\.id))
+        #expect(f.achievements.map(\.at) == Achievements.all.map(\.at))
+        #expect(f.achievements.map(\.kind) == Achievements.all.map(\.kind.rawValue))
+        for (n, c) in f.cases.enumerated() {
+            var g = c.game.game
+            g.gifts = c.gifts
+            let facts = Achievements.facts(days: c.days, recurring: c.recurring, goals: c.goals, today: c.today)
+            #expect(GiftsFixture.FactsShape(streak: facts.streak, project: facts.project, daily: facts.daily) == c.facts, "case \(n): facts")
+            #expect(Achievements.earned(facts) == c.earned, "case \(n): earned")
+            #expect(g.giftsWaiting(facts, from: c.from).map { GiftsFixture.GiftShape(id: $0.id, species: $0.species) } == c.waiting, "case \(n): waiting")
+            for a in c.accepted {
+                let next = g.acceptingGift(a.id, eggId: "gift", facts: facts, from: c.from)
+                #expect(next.map { GameShape($0).eggs } == a.eggs, "case \(n): accepting \(a.id) — eggs")
+                #expect(next?.gifts == a.gifts, "case \(n): accepting \(a.id) — gifts")
+            }
+            #expect(g.undiscovered(from: c.from).map { GiftsFixture.Unmet(species: $0.species, from: $0.from) } == c.undiscovered, "case \(n): undiscovered")
+            #expect(Game.storePets(from: c.from) == c.store, "case \(n): store pets")
+            #expect(g.eggPool(from: c.from) == c.pool, "case \(n): pool")
+            #expect(g.eggBlock(from: c.from).map(BlockShape.init) == c.block, "case \(n): block")
+        }
+    }
+
     @Test("where a heart goes")
     func sprites() throws {
         for c in try Fixture.load("sprites", as: [SpriteCase].self) {

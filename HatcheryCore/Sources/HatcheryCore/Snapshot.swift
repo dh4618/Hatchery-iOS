@@ -176,6 +176,7 @@ extension Game {
         next.questFrom = copies.compactMap(\.game.questFrom).min()
         next.claims = Game.unionOfClaims(copies.map(\.game.claims))
         next.bonus = Array(Set(copies.flatMap(\.game.bonus))).sorted()
+        next.gifts = Game.union(copies.map(\.game.gifts))
         var owned: [String] = []
         for id in byRecency.flatMap(\.game.owned) where !owned.contains(id) { owned.append(id) }
         next.owned = owned

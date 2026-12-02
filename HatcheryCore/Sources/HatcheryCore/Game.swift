@@ -131,20 +131,23 @@ public struct Game: Codable, Hashable, Sendable {
     public var questFrom: DateKey?
     public var claims: [DateKey: [Int]]
     public var bonus: [DateKey]
+    /// The hidden achievements whose egg has arrived (Achievements.swift). Any string is kept:
+    /// an achievement from a later version is still one already paid.
+    public var gifts: [String]
 
     public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
                 activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
                 activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0,
-                questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = []) {
+                questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = [], gifts: [String] = []) {
         self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
         self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
         self.activeFrom = activeFrom; self.debts = debts; self.forgiven = forgiven
-        self.questFrom = questFrom; self.claims = claims; self.bonus = bonus
+        self.questFrom = questFrom; self.claims = claims; self.bonus = bonus; self.gifts = gifts
     }
 
     enum CodingKeys: String, CodingKey {
         case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom, debts, forgiven
-        case questFrom, claims, bonus
+        case questFrom, claims, bonus, gifts
     }
 
     /// Reading a save is normalising it: a field of the wrong shape takes its default, an
@@ -178,6 +181,8 @@ public struct Game: Codable, Hashable, Sendable {
         }
         let rawBonus = c.lossy([String].self, .bonus) ?? []
         bonus = Array(Set(rawBonus.filter(Game.isDateKey))).sorted()
+        var seen = Set<String>()
+        gifts = (c.lossy([String].self, .gifts) ?? []).filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     static func isDateKey(_ s: String) -> Bool {
@@ -203,6 +208,7 @@ public struct Game: Codable, Hashable, Sendable {
         try c.encodeIfPresent(questFrom, forKey: .questFrom)
         if !claims.isEmpty { try c.encode(claims, forKey: .claims) }
         if !bonus.isEmpty { try c.encode(bonus, forKey: .bonus) }
+        if !gifts.isEmpty { try c.encode(gifts, forKey: .gifts) }
     }
 
     // ---- stars ----
@@ -256,8 +262,8 @@ public struct Game: Codable, Hashable, Sendable {
     // ---- actions ----
 
     /// Only while there is a new pet for the egg to hold (see Rarity.swift).
-    public func buyingEgg(total: Int, id: String, tiers: [String: String] = Sprites.tiers) -> Game? {
-        guard eggs.count < Game.maxEggs, eggsWaiting(tiers: tiers) > 0,
+    public func buyingEgg(total: Int, id: String, tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> Game? {
+        guard eggs.count < Game.maxEggs, eggsWaiting(tiers: tiers, from: from) > 0,
               stars(total: total).balance >= Game.eggPrice else { return nil }
         var next = self
         next.spent += Game.eggPrice
@@ -267,10 +273,10 @@ public struct Game: Codable, Hashable, Sendable {
 
     /// Rolled once and written down: `pick` is the roll, and the species is stored, never
     /// re-derived. A pet you don't have, weighted by tier (see Rarity.swift).
-    public func openingEgg(_ id: String, pick: Int, tiers: [String: String] = Sprites.tiers) -> Game? {
+    public func openingEgg(_ id: String, pick: Int, tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> Game? {
         guard let i = eggs.firstIndex(where: { $0.id == id }), eggs[i].species == nil else { return nil }
         var next = self
-        next.eggs[i].species = rolled(pick, tiers: tiers)
+        next.eggs[i].species = rolled(pick, tiers: tiers, from: from)
         return next
     }
 

@@ -11,6 +11,9 @@ extension Sprites {
         "inky": "common",
     ]
 
+    /// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.
+    public static let from: [String: String] = [:]
+
     /// Every creature at every stage.
     public static let creatures: [String: [Stage: Sprite]] = [
         "fox": [.egg: foxEgg, .kid: foxKid, .young: foxYoung, .adult: foxAdult],

@@ -125,6 +125,8 @@ private struct CollectionGrid: View {
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
+    /// The greyed-out pet whose card is open, if any.
+    @State private var peek: Achievements.Unmet?
 
     var body: some View {
         let game = world.game
@@ -133,6 +135,18 @@ private struct CollectionGrid: View {
             EmptyNote(text: lang.t("game.collectionEmpty"))
         } else {
             Hint(text: lang.t("game.collectionHint")).padding(.bottom, 8)
+        }
+        // An earned egg with no space for it yet. It arrives, with its popup, when a hatch
+        // makes room.
+        if world.gift != nil && !world.giftFits {
+            Text(lang.t("gift.doorstep"))
+                .font(palette.ui(13, weight: .semibold))
+                .foregroundStyle(palette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 12)
+                .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.bottom, 10)
         }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
             ForEach(rows) { row in
@@ -176,6 +190,44 @@ private struct CollectionGrid: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(lang.t("game.unopened"))
                 }
+            }
+            // Every pet not yet met, greyed out: its shape and nothing else. Tapping one says
+            // only what it would take to meet it — for a pet from a hidden achievement, a hint.
+            ForEach(world.dex, id: \.species) { unmet in
+                Button { peek = unmet } label: {
+                    PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 72, fit: .canvas, tint: palette.mutedHex)
+                        .opacity(0.45)
+                        .frame(maxWidth: .infinity, minHeight: 110, alignment: .top)
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 8)
+                        .background(palette.surface, in: RoundedRectangle(cornerRadius: 18))
+                        .overlay(RoundedRectangle(cornerRadius: 18).stroke(palette.line, lineWidth: 1))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(lang.t("dex.unknown"))
+            }
+        }
+        .sheet(isPresented: Binding(get: { peek != nil }, set: { if !$0 { peek = nil } })) {
+            if let unmet = peek {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 16) {
+                        PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 72, fit: .canvas, tint: palette.mutedHex)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(lang.t("game.unknownName")).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
+                            Text(lang.t(unmet.from.map { "hint.\($0)" } ?? "dex.fromEgg"))
+                                .font(palette.ui(14)).foregroundStyle(palette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Button { peek = nil } label: {
+                        Text(lang.t("common.close")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                }
+                .padding(20)
+                .presentationDetents([.height(200)])
+                .presentationBackground(palette.surface)
             }
         }
     }

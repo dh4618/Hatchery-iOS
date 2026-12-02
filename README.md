@@ -49,7 +49,12 @@ quest. Finish every task on today's page and a chest at the end of the progress 
 tap it for a bonus star, before midnight. A task counts on the day you tick it, collected
 rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
 are in `Quest.swift` (and `DailyStars.swift` for the stars from before it), held to the web
-app's by the parity cases. Settings → Language opens a page listing every language. Both languages and all four themes are the prototype's, word for
+app's by the parity cases. Settings → Language opens a page listing every language. Some pets come from **hidden achievements** instead of store eggs — a best streak of 5 and
+10 days, a project of more than 5 tasks achieved, an every-day task done 30 days running — and
+arrive as an egg of their own (or wait on the doorstep while the shelf is full). The collection
+ends with every pet not yet met, greyed out, with a hint for those. The art says which pet comes
+from which (see [art/README.md](art/README.md#pets-from-hidden-achievements)); the rules are in
+`Achievements.swift`. Both languages and all four themes are the prototype's, word for
 word and colour for colour.
 
 Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the

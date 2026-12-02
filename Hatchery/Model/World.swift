@@ -22,6 +22,11 @@ struct World: Sendable {
     /// Every task on today's page ticked: the whole day, not a goal filter's view of it.
     let allDone: Bool
     let bonus: BonusState
+    /// The hidden achievements' standing, the first egg earned and not yet taken in (it waits
+    /// on the doorstep while the shelf is full), and the pets not yet met.
+    let facts: Achievements.Facts
+    let gift: Achievements.Gift?
+    let dex: [Achievements.Unmet]
 
     init(snapshot: Snapshot, today: DateKey) {
         self.snapshot = snapshot
@@ -36,6 +41,9 @@ struct World: Sendable {
         let done = log.day(today).completed
         allDone = !todays.isEmpty && todays.allSatisfy { done[$0.id] == true }
         bonus = game.bonusState(today: today, allDone: allDone)
+        facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today)
+        gift = game.giftsWaiting(facts).first
+        dex = game.undiscovered()
     }
 
     static let empty = World(snapshot: .empty, today: Dates.key(for: Date()))
@@ -58,6 +66,9 @@ struct World: Sendable {
     }
 
     var balance: Int { game.stars(total: total).balance }
+
+    /// Whether the shelf has a space for an earned egg.
+    var giftFits: Bool { game.eggs.count < Game.maxEggs }
 
     func dayView(_ date: DateKey, filter: GoalFilter?) -> DayView {
         DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter)
