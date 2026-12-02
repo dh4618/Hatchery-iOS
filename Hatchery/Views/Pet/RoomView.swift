@@ -142,12 +142,15 @@ struct RoomView: View {
     private func resident(_ who: Resident, s: CGFloat, now: Date) -> some View {
         let sprite = Sprites.sprite(who.species, who.stage)
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
-        let walks = who.stage != .egg && !who.isActive && !reduceMotion
+        // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in HatcheryCore): it
+        // stays where it stands, and a tap does nothing.
+        let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
+        let walks = who.stage != .egg && !who.isActive && !reduceMotion && !asleep
         let wander = walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
             PetView(sprite: sprite, size: CGFloat(sprite.w) * s, seed: who.seed, isEgg: who.stage == .egg,
-                    pettedAt: petted?.id == who.id ? petted?.at : nil, now: now)
+                    pettedAt: petted?.id == who.id ? petted?.at : nil, asleep: asleep, now: now)
                 .allowsHitTesting(false)
             // What a tap lands on: the pixels it draws, not the empty corners of its
             // canvas — in the nest the eggs' boxes overlap almost completely.
@@ -155,10 +158,10 @@ struct RoomView: View {
                 .frame(width: CGFloat(box.w) * s, height: CGFloat(box.h) * s)
                 .contentShape(Rectangle())
                 .offset(x: CGFloat(box.x) * s, y: CGFloat(box.y) * s)
-                .onTapGesture { pet(who.id) }
+                .onTapGesture { if !asleep { pet(who.id) } }
                 .accessibilityElement()
-                .accessibilityLabel(lang.t("game.petAria", ["name": name]))
-                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(lang.t(asleep ? "game.asleepAria" : "game.petAria", ["name": name]))
+                .accessibilityAddTraits(asleep ? [] : .isButton)
         }
         .frame(width: CGFloat(sprite.w) * s, height: CGFloat(sprite.h) * s, alignment: .topLeading)
         .offset(x: wander.width, y: wander.height)

@@ -50,6 +50,17 @@ enum PetMotion {
         return p >= 1 ? 0 : x
     }
 
+    /// Asleep: up one sprite pixel for the second half of every 2.5 seconds — breathing.
+    static func breathe(_ seed: UInt32, at t: TimeInterval) -> CGFloat {
+        phase(t, duration: 2.5, delay: seconds(seed, 8, mod: 16)) >= 0.5 ? -1 : 0
+    }
+
+    /// The zzz of a pet asleep (art/effects/zzz.png): four 16x16 frames side by side, half a
+    /// second each; its top-left one right of the head's centre and fourteen above the top
+    /// of the head, from the same anchor as the heart. Reduced motion holds frame 2.
+    static let zzz = (frame: 16, frames: 4, seconds: 0.5, dx: 1, dy: -14, still: 2)
+    static func zzzFrame(at t: TimeInterval) -> Int { Int(t / zzz.seconds) % zzz.frames }
+
     /// The heart's rise over 1.1 seconds, in sprite pixels, and whether it is still showing.
     static func heart(_ elapsed: TimeInterval) -> (rise: CGFloat, visible: Bool) {
         let p = elapsed / 1.1
@@ -66,25 +77,41 @@ struct PetView: View {
     var isEgg = false
     /// When it was last petted, while the reaction lasts.
     var pettedAt: Date?
+    /// Asleep: its blink frame and nothing else, breathing, with the zzz; never petted.
+    var asleep = false
     let now: Date
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let u = size / CGFloat(sprite.w)
         let t = now.timeIntervalSinceReferenceDate
-        let elapsed = pettedAt.map { now.timeIntervalSince($0) }
+        let elapsed = asleep ? nil : pettedAt.map { now.timeIntervalSince($0) }
         let happy = elapsed != nil
-        let frame: Frame = happy && !isEgg && sprite.happy != nil ? .happy
+        let frame: Frame = asleep ? (sprite.hasAltFrame ? .alt : .still)
+            : happy && !isEgg && sprite.happy != nil ? .happy
             : !happy && !reduceMotion && sprite.hasAltFrame && PetMotion.blinking(seed, at: t) ? .alt
             : .still
         let dx: CGFloat = reduceMotion ? 0 : happy && isEgg ? PetMotion.shake(elapsed ?? 0) : 0
-        let dy: CGFloat = reduceMotion ? 0 : happy ? (isEgg ? 0 : PetMotion.hop(elapsed ?? 0)) : PetMotion.bob(seed, at: t)
+        let dy: CGFloat = reduceMotion ? 0
+            : asleep ? PetMotion.breathe(seed, at: t)
+            : happy ? (isEgg ? 0 : PetMotion.hop(elapsed ?? 0)) : PetMotion.bob(seed, at: t)
         let heart = reduceMotion ? (rise: CGFloat(0), visible: happy) : PetMotion.heart(elapsed ?? 0)
         let head = Sprites.headAnchor(sprite)
 
         ZStack(alignment: .topLeading) {
             PixelView(sprite: sprite, size: size, fit: .canvas, frame: frame)
                 .offset(x: dx * u, y: dy * u)
+            // Outside what breathes, so it stays put: one 16x16 frame of the four, shown
+            // through a window its own size.
+            if asleep {
+                let z = PetMotion.zzz
+                let shown = reduceMotion ? z.still : PetMotion.zzzFrame(at: t)
+                ArtView(name: "zzz", w: z.frame * z.frames, h: z.frame, scale: u)
+                    .offset(x: -CGFloat(shown * z.frame) * u)
+                    .frame(width: CGFloat(z.frame) * u, height: CGFloat(z.frame) * u, alignment: .topLeading)
+                    .clipped()
+                    .offset(x: CGFloat(head.x + z.dx) * u, y: CGFloat(head.y + z.dy) * u)
+            }
             // Outside what hops, so it rises straight up rather than hopping along.
             if happy && heart.visible {
                 ArtView(name: "heart", w: 7, h: 6, scale: u)
