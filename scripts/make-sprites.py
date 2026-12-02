@@ -46,6 +46,9 @@ ART = ROOT / 'art'
 ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
 NAME = re.compile(r'^[a-z][a-z0-9_]*$')
 TIERS = ('common', 'rare', 'legendary')
+# The hidden achievements a pet can come from instead of a store egg: the ids the game's rules
+# know (ACHIEVEMENTS in the web app's game.js, Achievements.swift, Achievements.kt).
+ACHIEVEMENTS = ('streak-5', 'streak-10', 'project', 'daily-30')
 WORKING_FILES = {'.aseprite', '.ase'}  # kept beside the drawings if you like; never read
 
 IOS_CREATURES = 'HatcheryCore/Sources/HatcheryCore/Sprites+Creatures.swift'
@@ -164,16 +167,25 @@ def read_manifest(problems):
     for key in ('cell', 'species', 'stages', 'animations'):
         if key not in m:
             problems.add(where, f'needs "{key}"')
-    # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary" };
-    # with no tier it is common.
-    ids, tiers = [], {}
+    # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary",
+    # "from": achievement }; with no tier it is common, and with no "from" it comes out of
+    # the store's eggs. A pet with "from" comes only from that hidden achievement.
+    ids, tiers, sources = [], {}, {}
     for entry in m.get('species', []):
         sid, tier = (entry, 'common') if isinstance(entry, str) else (entry.get('id', ''), entry.get('tier', 'common'))
         if tier not in TIERS:
             problems.add(where, f'"{sid}": a tier is one of {", ".join(TIERS)}')
+        source = None if isinstance(entry, str) else entry.get('from')
+        if source is not None:
+            if source not in ACHIEVEMENTS:
+                problems.add(where, f'"{sid}": "from" is one of {", ".join(ACHIEVEMENTS)}')
+            elif source in sources.values():
+                problems.add(where, f'"{sid}": another pet already comes from "{source}"; one pet per achievement')
+            else:
+                sources[sid] = source
         ids.append(sid)
         tiers[sid] = tier
-    m['species'], m['tiers'] = ids, tiers
+    m['species'], m['tiers'], m['from'] = ids, tiers, sources
     for word in m.get('species', []) + m.get('stages', []):
         if not NAME.match(word):
             problems.add(where, f'"{word}": use lowercase letters, digits and underscores')
@@ -321,6 +333,9 @@ def camel(*words):
 def fingerprint(manifest, creatures):
     model = [[s, t, creatures[(s, t)]] for s in manifest['species'] for t in manifest['stages']]
     model.append(manifest['tiers'])
+    # Only once a pet comes from an achievement, so the art's mark stayed as it was until then.
+    if manifest['from']:
+        model.append(manifest['from'])
     return hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -336,6 +351,11 @@ def swift_creatures(manifest, creatures, mark):
     ]
     out += [f'        "{s}": "{manifest["tiers"][s]}",' for s in manifest['species']]
     out += ['    ]', '',
+            '    /// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.',
+            '    public static let from: [String: String] = [' + ('' if manifest['from'] else ':]')]
+    if manifest['from']:
+        out += [f'        "{s}": "{a}",' for s, a in manifest['from'].items()] + ['    ]']
+    out += ['',
             '    /// Every creature at every stage.',
             '    public static let creatures: [String: [Stage: Sprite]] = [']
     for s in manifest['species']:
@@ -375,6 +395,10 @@ def kotlin_creatures(manifest, creatures, mark):
     ]
     out += [f'        "{s}" to "{manifest["tiers"][s]}",' for s in manifest['species']]
     out += ['    )', '',
+        '    /** The hidden achievement a pet comes from, for a pet that never comes out of a store egg. */',
+        '    val from: Map<String, String> = mapOf(',
+        *[f'        "{s}" to "{a}",' for s, a in manifest['from'].items()],
+        '    )', '',
         '    /** Every creature at every stage. */',
         '    val creatures: Map<String, Map<Stage, Sprite>> = mapOf(',
     ]
@@ -437,6 +461,11 @@ def js_creatures(manifest, creatures, mark):
         "// Each species' rarity: 'common', 'rare' or 'legendary'.",
         'export const SPECIES_TIERS = {',
         *[f"  {s}: '{manifest['tiers'][s]}'," for s in manifest['species']],
+        '};',
+        '',
+        "// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.",
+        'export const SPECIES_FROM = {',
+        *[f"  {s}: '{a}'," for s, a in manifest['from'].items()],
         '};',
         '',
         '// species -> stage -> { w, h, palette, animations: { name: [frame, ...] } }, a frame being',

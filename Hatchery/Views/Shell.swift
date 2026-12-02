@@ -30,6 +30,9 @@ struct AppShell: View {
         .overlay {
             if model.isStoreComplete, let reward = world.pending.first {
                 RewardPopup(reward: reward)
+            } else if model.isStoreComplete, let gift = world.gift, world.giftFits {
+                // A hidden achievement's egg, after any quest reward, once there is room.
+                GiftPopup(gift: gift)
             }
         }
         .overlay { StarFlightLayer().allowsHitTesting(false).ignoresSafeArea() }

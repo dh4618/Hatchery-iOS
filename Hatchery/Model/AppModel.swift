@@ -441,6 +441,14 @@ final class AppModel {
         if let origin { for i in 0..<Quest.bonusStars { launchStar(from: origin, delay: Double(i) * 0.14) } }
     }
 
+    /// Taking in a hidden achievement's egg.
+    func acceptGift(_ id: String) {
+        play { [self] game, _ in
+            let facts = (try? world().facts) ?? Achievements.Facts(streak: 0, project: 0, daily: 0)
+            return game.acceptingGift(id, eggId: newId(), facts: facts)
+        }
+    }
+
     func buyEgg() { play { [self] game, total in game.buyingEgg(total: total, id: newId()) } }
     func buyItem(_ itemId: String) { play { game, total in game.buyingItem(itemId, total: total) } }
     func open(_ eggId: String) { play { game, _ in game.openingEgg(eggId, pick: Int.random(in: 0..<100_000)) } }

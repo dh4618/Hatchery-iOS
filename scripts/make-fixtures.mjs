@@ -509,3 +509,82 @@ write('sprites', pixels.SPECIES_IDS.flatMap((species) => pixels.STAGES.map((stag
   }));
   write('rarity', { cases, stages, weights: game.TIER_WEIGHT, rareAfterAdults: game.RARE_AFTER_ADULTS });
 }
+
+// ---- hidden achievements ----
+// Logs with streaks and gaps, every-day and other repeating tasks, project goals achieved and
+// not, over games with eggs and gifts — and `from` maps naming which pets the achievements
+// bring. Last, so every section above is unchanged by adding it.
+{
+  const addDaysTo = (ds, n) => dates.toDateStr(dates.addDays(dates.fromDateStr(ds), n));
+  const goalIds = ['p1', 'p2', 'o1'];
+  const cases = [];
+  for (let c = 0; c < 200; c += 1) {
+    const today = addDaysTo('2026-12-10', int(-10, 10));
+    const goals = [
+      { id: 'p1', name: 'Move house', kind: 'project', achievedDate: chance(0.6) ? addDaysTo(today, -int(0, 20)) : null },
+      { id: 'p2', name: 'Paint', kind: 'project', achievedDate: chance(0.3) ? addDaysTo(today, -int(0, 20)) : null },
+      { id: 'o1', name: 'Home', kind: 'ongoing', achievedDate: null },
+    ];
+    const recurring = Array.from({ length: int(0, 3) }, (_, i) => {
+      const r = { id: `r${i}`, name: `Repeat ${i}`, goalId: chance(0.5) ? pick(goalIds) : null, createdDate: addDaysTo(today, -int(5, 70)) };
+      const shape = int(0, 4);
+      if (shape === 0) r.days = [0, 1, 2, 3, 4, 5, 6];
+      else if (shape === 1) r.days = [];
+      else if (shape === 2) r.days = [1, 2, 3, 4, 5];
+      else if (shape === 3) { r.freq = 'monthly'; r.monthDays = [1]; }
+      if (chance(0.25)) r.endDate = addDaysTo(today, -int(0, 30));
+      return r;
+    });
+    const days = {};
+    // Some logs keep every repeat ticked, so the long runs reach DAILY_RUN.
+    const steady = chance(0.35);
+    // Runs of days with ticks, some long, with gaps between.
+    let at = addDaysTo(today, -int(0, 3));
+    for (let k = int(0, 4); k > 0; k -= 1) {
+      const len = chance(0.4) ? int(20, 40) : int(1, 12);
+      for (let d = 0; d < len; d += 1) {
+        const ds = addDaysTo(at, -d);
+        const day = days[ds] || { oneOff: [], completed: {}, removedRecurring: [] };
+        recurring.forEach((r) => { if (steady || chance(0.9)) day.completed[r.id] = steady || chance(0.97); });
+        for (let i = int(0, 2); i > 0; i -= 1) {
+          const id = newId();
+          day.oneOff.push({ id, name: 'Step', goalId: chance(0.6) ? pick(goalIds) : null });
+          day.completed[id] = chance(0.85);
+        }
+        if (!Object.values(day.completed).some(Boolean)) day.completed.x = true;
+        days[ds] = day;
+      }
+      at = addDaysTo(at, -(len + int(1, 6)));
+    }
+    const sorted = Object.fromEntries(Object.keys(days).sort().map((k) => [k, days[k]]));
+    const from = {};
+    const ids = game.ACHIEVEMENTS.map((a) => a.id);
+    some(pixels.SPECIES_IDS, 0.5).forEach((s) => { const id = pick(ids); if (!Object.values(from).includes(id)) from[s] = id; });
+    const entry = (species) => ({ id: newId(), species, progress: int(0, 5) });
+    const g = game.normalizeGame({
+      ...game.emptyGame(), baseline: 0,
+      eggs: Array.from({ length: int(0, 3) }, () => entry(chance(0.5) ? null : pick(pixels.SPECIES_IDS))),
+      creatures: Array.from({ length: int(0, 2) }, () => entry(pick(pixels.SPECIES_IDS))),
+      gifts: chance(0.4) ? some([...ids, 'from-later'], 0.4) : undefined,
+    });
+    g.eggs.forEach((e) => { if (!e.species) e.progress = 0; });
+    const facts = game.achievementFacts({ days: sorted, recurring, goals, today });
+    cases.push({
+      today, days: sorted, recurring, goals, from,
+      game: canonical(g),
+      gifts: g.gifts || [],
+      facts,
+      earned: game.earnedAchievements(facts),
+      waiting: game.giftsWaiting(g, facts, from),
+      accepted: ids.map((id) => {
+        const next = game.acceptGift(g, id, 'gift', facts, from);
+        return next ? { id, eggs: canonical(next).eggs, gifts: next.gifts } : { id, eggs: null, gifts: null };
+      }),
+      undiscovered: game.undiscovered(g, from),
+      store: game.storePets(from),
+      pool: game.eggPool(g, undefined, from),
+      block: game.eggBlock(g, undefined, from),
+    });
+  }
+  write('gifts', { cases, achievements: game.ACHIEVEMENTS });
+}

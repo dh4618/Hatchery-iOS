@@ -51,6 +51,22 @@ isn't one of the three — the script says which. The list's order is the album'
 a tier does — when a Rare pet can come out of an egg, how many meals it takes to grow — is in
 the game's rules, not here; the README beside the code says.
 
+### Pets from hidden achievements
+
+A pet can come from a **hidden achievement** instead of the store's eggs. Name it with
+`"from"` beside the tier:
+
+```json
+{ "id": "pinky", "tier": "rare", "from": "streak-5" }
+```
+
+The achievements are `streak-5` and `streak-10` (a best streak of 5, then 10 days), `project` (a
+project goal of more than 5 tasks achieved) and `daily-30` (an every-day task done 30 days
+running). The numbers can change in the rules without changing these names. One pet per
+achievement — the script says if two share one — and a pet with `"from"` never comes out of an
+egg bought in the store. Its hint, shown on its greyed-out card in the collection, is the
+`hint.<achievement>` string in each app.
+
 ## An animation's file
 
 **One file per animation, its frames side by side**, left to right, each 24×24. The file's

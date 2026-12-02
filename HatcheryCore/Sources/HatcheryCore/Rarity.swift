@@ -83,24 +83,30 @@ extension Game {
     }
 
     /// The pets an egg could hold: unlocked, and not one you have, counting opened eggs.
-    public func eggPool(tiers: [String: String] = Sprites.tiers) -> [String] {
+    /// Only the store's pets: one that comes from a hidden achievement (Achievements.swift)
+    /// never comes out of an egg you buy.
+    public static func storePets(from: [String: String] = Sprites.from) -> [String] {
+        Sprites.speciesIds.filter { from[$0] == nil }
+    }
+
+    public func eggPool(tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> [String] {
         let had = hadSpecies
         let open = unlocks(tiers: tiers)
-        return Sprites.speciesIds.filter { !had.contains($0) && open.has(Tier.of($0, tiers: tiers)) }
+        return Game.storePets(from: from).filter { !had.contains($0) && open.has(Tier.of($0, tiers: tiers)) }
     }
 
     /// How many more eggs there are new pets for: the pool, less the unopened eggs already
     /// waiting for one. An egg is only sold while this is above zero.
-    public func eggsWaiting(tiers: [String: String] = Sprites.tiers) -> Int {
-        eggPool(tiers: tiers).count - eggs.filter { $0.species == nil }.count
+    public func eggsWaiting(tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> Int {
+        eggPool(tiers: tiers, from: from).count - eggs.filter { $0.species == nil }.count
     }
 
     /// Nil when an egg can be bought for a new pet; otherwise why not.
-    public func eggBlock(tiers: [String: String] = Sprites.tiers) -> EggBlock? {
-        if eggsWaiting(tiers: tiers) > 0 { return nil }
-        if !eggPool(tiers: tiers).isEmpty { return .held }
+    public func eggBlock(tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> EggBlock? {
+        if eggsWaiting(tiers: tiers, from: from) > 0 { return nil }
+        if !eggPool(tiers: tiers, from: from).isEmpty { return .held }
         let had = hadSpecies
-        let missing = Sprites.speciesIds.filter { !had.contains($0) }.map { Tier.of($0, tiers: tiers) }
+        let missing = Game.storePets(from: from).filter { !had.contains($0) }.map { Tier.of($0, tiers: tiers) }
         let open = unlocks(tiers: tiers)
         if !open.rare && missing.contains(.rare) { return .rare(need: Game.rareAfterAdults - open.adults) }
         if !open.legendary && missing.contains(.legendary) { return .legendary }
@@ -110,11 +116,12 @@ extension Game {
     /// Which pet a roll opens: from the pool, each weighted by its tier. An egg bought
     /// before rarity — more eggs waiting than new pets — still opens: into any pet you
     /// don't have, or, with nothing new left at all, any pet.
-    func rolled(_ pick: Int, tiers: [String: String]) -> String {
+    func rolled(_ pick: Int, tiers: [String: String], from: [String: String]) -> String {
         let had = hadSpecies
-        var pool = eggPool(tiers: tiers)
-        if pool.isEmpty { pool = Sprites.speciesIds.filter { !had.contains($0) } }
-        if pool.isEmpty { pool = Sprites.speciesIds }
+        let store = Game.storePets(from: from).isEmpty ? Sprites.speciesIds : Game.storePets(from: from)
+        var pool = eggPool(tiers: tiers, from: from)
+        if pool.isEmpty { pool = store.filter { !had.contains($0) } }
+        if pool.isEmpty { pool = store }
         let weights = pool.map { Tier.of($0, tiers: tiers).weight }
         var r = pick.magnitude % UInt(weights.reduce(0, +))
         var i = 0

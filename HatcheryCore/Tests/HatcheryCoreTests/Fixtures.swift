@@ -295,3 +295,30 @@ struct SpriteCase: Decodable {
     let box: Box
     let head: Head
 }
+
+struct GiftsFixture: Decodable {
+    struct FactsShape: Decodable, Equatable { let streak: Int; let project: Int; let daily: Int }
+    struct GiftShape: Decodable, Equatable { let id: String; let species: String }
+    struct Accepted: Decodable { let id: String; let eggs: [GameShape.EntryShape]?; let gifts: [String]? }
+    struct Unmet: Decodable, Equatable { let species: String; let from: String? }
+    struct A: Decodable { let id: String; let kind: String; let at: Int }
+    struct Case: Decodable {
+        let today: String
+        let days: [String: Day]
+        let recurring: [RepeatingTask]
+        let goals: [Goal]
+        let from: [String: String]
+        let game: GameShape
+        let gifts: [String]
+        let facts: FactsShape
+        let earned: [String]
+        let waiting: [GiftShape]
+        let accepted: [Accepted]
+        let undiscovered: [Unmet]
+        let store: [String]
+        let pool: [String]
+        let block: BlockShape?
+    }
+    let cases: [Case]
+    let achievements: [A]
+}
