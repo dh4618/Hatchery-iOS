@@ -26,5 +26,10 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                 model.refreshToday()
             }
+            // Each minute: the time-of-day theme turns over on the hour, not when the app is
+            // next opened.
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+                model.refreshToday()
+            }
     }
 }

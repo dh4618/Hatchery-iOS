@@ -29,8 +29,9 @@ The prototype's every screen, natively:
   quick add from a goal's presets, or save one as a preset.
 - **Settings** (the gear) — goals: add, rename, recolour, pick an icon, delete, and the
   achieved ones folded away; a goal's page with its kind, its repeats, its presets with
-  one-tap *add to today*, and its whole history. Then language, the four colour themes,
-  and backup: export as text or a file, restore from either. Last, the account: sign in
+  one-tap *add to today*, and its whole history. Then language; **Preferences** — Light or
+  Dark, or switch with the time of day (light 7:00–19:00); **Notifications** — the streak
+  reminder; and backup: export as text or a file, restore from either. Last, the account: sign in
   with Apple, Google, or an email address and password to sync — or make an account with
   your email, or have a reset link emailed if you've forgotten the password — sign out, or
   delete the account.
@@ -54,8 +55,20 @@ app's by the parity cases. Settings → Language opens a page listing every lang
 arrive as an egg of their own (or wait on the doorstep while the shelf is full). The collection
 ends with every pet not yet met, greyed out, with a hint for those. The art says which pet comes
 from which (see [art/README.md](art/README.md#pets-from-hidden-achievements)); the rules are in
-`Achievements.swift`. Both languages and all four themes are the prototype's, word for
-word and colour for colour.
+`Achievements.swift`. Both languages are the prototype's, word for word.
+
+**Two themes, Light and Dark**, where the prototype has four: Light grew from Swiss's whites
+and Dark from Dracula's greys, and they share the app's rose accent (brighter in the dark), the
+goal colours' order and serif headings, so they read as one app in two lights. A theme saved
+before is carried over — Dracula as Dark, the rest as Light. With **switch with the time of
+day** on, the theme is Light from 7:00 to 19:00 by the phone's clock and Dark otherwise,
+turning over while the app is open.
+
+**The streak reminder** (Notifications, off until turned on, which asks the phone's
+permission) goes off at 3pm when a streak would end at midnight because nothing is ticked yet
+today; no streak, no reminder. The phone can't decide that at 3pm itself, so the app works out
+the next one whenever the log changes — `Reminders.nextStreak` in HatcheryCore — and leaves
+just that one waiting: today's at 3pm, or, once today is ticked, tomorrow's.
 
 Every pet is **Common, Rare or Legendary**, shown as one to three sparkles in the
 collection, the album, the feeding card and on hatch. The tier is set beside the drawings
@@ -133,13 +146,13 @@ the phone, and Settings says syncing isn't set up — see *Turning on accounts a
 A debug build launched with `-demo 1` opens on a made-up week, held in memory so it never
 touches what you have saved: three goals, repeats, a streak, three creatures, an egg in
 the nest. In Xcode: **Product → Scheme → Edit Scheme… → Run → Arguments**, and add `-demo 1`.
-Other arguments open it on a particular screen — `-tab pet`, `-theme dracula`,
+Other arguments open it on a particular screen — `-tab pet`, `-theme dark`,
 `-language zh-CN`, `-settings 1`, `-goal g-fitness`, `-form add` — see `Hatchery/Model/Demo.swift`.
 
 ### Screenshots
 
 CI runs the app on the demo week in a simulator and photographs every tab, Settings, a
-goal's page and the task form, in all four themes and in Chinese. They are kept with each
+goal's page and the task form, in both themes and in Chinese. They are kept with each
 run, as the **screenshots** artifact on the run's page. To refresh the ones in
 `docs/screenshots/`, run **Build and test** by hand from the Actions tab with *commit the
 screenshots* ticked: it commits them, made smaller, to the branch it ran on.
@@ -334,7 +347,7 @@ In the app:
   reset through a link instead.
 - **Backup is a file as well as text**, shared and opened through the system's sheets.
 - **System type.** The prototype's web fonts (Fraunces, Inter, IBM Plex Mono) become the
-  system's serif, sans and monospaced faces; Swiss still swaps the serif for a bold sans.
+  system's serif, sans and monospaced faces.
 - **Native controls** for the task menu, the date and time pickers and the sheets.
 - **Whole-number pixel scales** everywhere: the pet being fed is 96 points (the prototype's
   104 is 4⅓ times the art), the collection 72 and the album 48.

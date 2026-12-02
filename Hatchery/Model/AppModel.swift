@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import SwiftUI
 import UIKit
+import UserNotifications
 import HatcheryStore
 
 enum AppTab: Hashable, Sendable {
@@ -112,14 +113,89 @@ final class AppModel {
     var saveError: String?
 
     private var themeChoice: ThemeId
+    private var themeByTimeChoice: Bool
+    private var streakReminderChoice: Bool
     private var languageChoice: Language
 
+    /// The theme on screen: the one chosen, or with the time of day if that is on.
     var theme: ThemeId {
+        get { themeByTime ? ThemeId.forHour(hour) : themeChoice }
+        set { chosenTheme = newValue }
+    }
+
+    /// The theme picked by hand, kept while the time of day decides, for when it stops.
+    var chosenTheme: ThemeId {
         get { themeChoice }
         set {
             themeChoice = newValue
             UserDefaults.standard.set(newValue.rawValue, forKey: Self.themeKey)
         }
+    }
+
+    /// Light by day and dark by night, by the phone's clock (ThemeId.forHour).
+    var themeByTime: Bool {
+        get { themeByTimeChoice }
+        set {
+            themeByTimeChoice = newValue
+            UserDefaults.standard.set(newValue, forKey: Self.themeByTimeKey)
+        }
+    }
+
+    /// The hour now, by the phone's clock: what the time-of-day theme and the reminders go by.
+    /// Kept up to date by refreshToday, which the screen calls each minute.
+    var hour: Int
+
+    // ---- notifications ----
+
+    /// The 3pm streak reminder (Reminders.nextStreak). Turning it on asks the phone for
+    /// permission first; refused, it stays off and the page says where to change that.
+    var streakReminder: Bool { streakReminderChoice }
+    /// The phone has said no to notifications from the app.
+    var notificationsDenied = false
+
+    func setStreakReminder(_ on: Bool) {
+        guard on else {
+            streakReminderChoice = false
+            UserDefaults.standard.set(false, forKey: Self.streakReminderKey)
+            scheduleReminders()
+            return
+        }
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            notificationsDenied = !granted
+            streakReminderChoice = granted
+            UserDefaults.standard.set(granted, forKey: Self.streakReminderKey)
+            scheduleReminders()
+        }
+    }
+
+    /// Whether the phone still lets the app notify, for the Notifications page to say so.
+    func checkNotificationPermission() {
+        Task { @MainActor in
+            let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            notificationsDenied = status == .denied
+        }
+    }
+
+    static let streakReminderId = "streak-reminder"
+
+    /// Leaves the one streak reminder the log calls for waiting with the phone, replacing any
+    /// left before: asked again on every change, so ticking something moves it to tomorrow.
+    func scheduleReminders() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.streakReminderId])
+        guard streakReminder, !Demo.isOn,
+              let next = Reminders.nextStreak(days: snapshot.days, today: today, hour: hour) else { return }
+        let content = UNMutableNotificationContent()
+        content.title = lang.t("notify.streakTitle")
+        content.body = next.streak == 1 ? lang.t("notify.streakBodyOne") : lang.t("notify.streakBody", n: next.streak)
+        content.sound = .default
+        let day = Dates.parse(next.day)
+        let when = DateComponents(year: day.year, month: day.month, day: day.day, hour: Reminders.streakHour, minute: 0)
+        let request = UNNotificationRequest(identifier: Self.streakReminderId, content: content,
+                                            trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+        center.add(request)
     }
 
     var language: Language {
@@ -137,6 +213,8 @@ final class AppModel {
     var landings = 0
 
     static let themeKey = "theme"
+    static let themeByTimeKey = "themeByTime"
+    static let streakReminderKey = "notify.streak"
     static let languageKey = "language"
 
     init(local: LocalStore, accounts: Accounts?, now: Date = Date()) {
@@ -148,7 +226,10 @@ final class AppModel {
         self.today = today
         selectedDate = today
         let defaults = UserDefaults.standard
-        themeChoice = defaults.string(forKey: Self.themeKey).flatMap(ThemeId.init(rawValue:)) ?? .fallback
+        themeChoice = ThemeId.of(defaults.string(forKey: Self.themeKey)) ?? .fallback
+        themeByTimeChoice = defaults.bool(forKey: Self.themeByTimeKey)
+        streakReminderChoice = defaults.bool(forKey: Self.streakReminderKey)
+        hour = Calendar.current.component(.hour, from: now)
         languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
         local.onChange = { [weak self, weak local] in if let local { self?.storeChanged(from: local) } }
         refresh()
@@ -169,6 +250,7 @@ final class AppModel {
         do {
             snapshot = try store.snapshot()
             try settleStars()
+            scheduleReminders()
         } catch {
             saveError = lang.t("error.saveFailedApp", ["detail": error.localizedDescription])
         }
@@ -202,11 +284,15 @@ final class AppModel {
 
     /// Midnight, or coming back to the app on another day. If you were looking at today,
     /// you still are.
+    /// The hour moves on too, for the time-of-day theme and the reminders.
     func refreshToday(_ now: Date = Date()) {
+        let h = Calendar.current.component(.hour, from: now)
+        if h != hour { hour = h }
         let key = Dates.key(for: now)
         guard key != today else { return }
         if selectedDate == today { selectedDate = key }
         today = key
+        scheduleReminders()
     }
 
     /// Writes down anything the rules brought up to date on reading — an old save's

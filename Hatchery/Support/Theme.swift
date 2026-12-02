@@ -1,52 +1,54 @@
 import SwiftUI
 import HatcheryStore
 
-// The four colour themes, the prototype's palettes exactly. A palette is nine colours
-// and five goal colours; everything else on screen is derived from those, so a theme is
-// one entry here and nothing anywhere else.
+// Two themes, Light and Dark: one app in two lights rather than four looks. They share the
+// accent — the app's rose, brightened for the dark — the goal colours' order and serif
+// headings, so switching between them, by hand or with the time of day, keeps everything
+// where it was. A palette is nine colours and five goal colours; everything else on screen
+// is derived from those.
 
 enum ThemeId: String, CaseIterable, Identifiable, Sendable {
-    case rosePineDawn = "rose-pine-dawn"
-    case waIro = "wa-iro"
-    case dracula
-    case swiss
+    case light
+    case dark
 
-    static let fallback = ThemeId.rosePineDawn
+    static let fallback = ThemeId.light
+
+    /// A saved theme, including one from before there were only two: Dracula was the dark
+    /// one; Rosé Pine Dawn, Wa-iro and Swiss were all light.
+    static func of(_ raw: String?) -> ThemeId? {
+        guard let raw, !raw.isEmpty else { return nil }
+        return ThemeId(rawValue: raw) ?? (raw == "dracula" ? .dark : .light)
+    }
+
+    /// With the time of day: light from 7:00 until 19:00 by the phone's clock, dark otherwise.
+    static let lightFrom = 7
+    static let darkFrom = 19
+    static func forHour(_ hour: Int) -> ThemeId { (lightFrom..<darkFrom).contains(hour) ? .light : .dark }
 
     var id: String { rawValue }
 
-    var nameKey: String {
+    var nameKey: String { "theme.\(rawValue)" }
+
+    /// The room's plain wall: the tiles drawn for Swiss and Dracula, which these grew from.
+    var roomTile: String {
         switch self {
-        case .rosePineDawn: "theme.rosePineDawn"
-        case .waIro: "theme.waIro"
-        case .dracula: "theme.dracula"
-        case .swiss: "theme.swiss"
+        case .light: "room_tile_swiss"
+        case .dark: "room_tile_dracula"
         }
     }
 
-    /// The room's plain wall has a tile drawn for each theme.
-    var roomTile: String { "room_tile_\(rawValue.replacingOccurrences(of: "-", with: "_"))" }
-
     var palette: Palette {
         switch self {
-        case .rosePineDawn:
-            Palette(bg: 0xFAF4ED, surface: 0xFFFAF3, ink: 0x575279, muted: 0x797593, line: 0xF2E9E1,
-                    accent: 0xA9536A, onAccent: 0xFFFFFF, danger: 0xB4637A,
+        case .light:
+            // Swiss's white and greys, with the rose.
+            Palette(bg: 0xFFFFFF, surface: 0xF4F2F3, ink: 0x1F1B24, muted: 0x5E5862, line: 0xE6E1E4,
+                    accent: 0xA9536A, onAccent: 0xFFFFFF, danger: 0xC2413B,
                     goals: [0x286983, 0x56949F, 0xD7827E, 0x907AA9, 0xEA9D34])
-        case .waIro:
-            Palette(bg: 0xF3EEE1, surface: 0xFBF8F0, ink: 0x2E2930, muted: 0x6E6458, line: 0xE3DBC8,
-                    accent: 0x5F7034, onAccent: 0xFFFFFF, danger: 0xB7282E,
-                    goals: [0x2B4B65, 0x6A7B3A, 0xC0702A, 0x884898, 0x9E7A3B])
-        case .dracula:
+        case .dark:
+            // Dracula's greys, with the same rose brightened to read on them.
             Palette(bg: 0x282A36, surface: 0x343746, ink: 0xF8F8F2, muted: 0xA9AECB, line: 0x44475A,
-                    accent: 0xBD93F9, onAccent: 0x282A36, danger: 0xFF5555,
-                    goals: [0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xFF79C6, 0xF1FA8C], isDark: true)
-        case .swiss:
-            // Black, white and one red. The one theme whose headings are a grotesque
-            // rather than a serif, set bold and tight the way the style wants.
-            Palette(bg: 0xFFFFFF, surface: 0xF2F2F2, ink: 0x111111, muted: 0x5C5C5C, line: 0xE3E3E3,
-                    accent: 0xE30613, onAccent: 0xFFFFFF, danger: 0xE30613,
-                    goals: [0x111111, 0x0057B8, 0xE30613, 0x8C8C8C, 0xF2A900], serifDisplay: false)
+                    accent: 0xEC8FA8, onAccent: 0x282A36, danger: 0xFF6E6E,
+                    goals: [0x8BE9FD, 0x50FA7B, 0xFFB86C, 0xBD93F9, 0xF1FA8C], isDark: true)
         }
     }
 }
@@ -63,7 +65,7 @@ struct Palette: Equatable, Sendable {
     var dangerHex: UInt32
     var goalHexes: [UInt32]
     var isDark: Bool
-    /// Headings in a serif, as the prototype's Fraunces; Swiss turns this off.
+    /// Headings in a serif, as the prototype's Fraunces. Both themes keep it on.
     var serifDisplay: Bool
 
     init(bg: UInt32, surface: UInt32, ink: UInt32, muted: UInt32, line: UInt32, accent: UInt32,
@@ -119,7 +121,7 @@ struct Palette: Equatable, Sendable {
         .custom("Pixelify Sans", size: size).weight(weight).monospacedDigit()
     }
 
-    /// Tracking for headings: Swiss is set tight.
+    /// Tracking for headings: a grotesque is set tight.
     var displayTracking: CGFloat { serifDisplay ? 0 : -0.4 }
 }
 
