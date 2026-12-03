@@ -27,7 +27,6 @@ struct StorePage: View {
                             .foregroundStyle(palette.accent)
                         Text(lang.t("game.starsLabel")).font(palette.ui(12)).foregroundStyle(palette.muted)
                     }
-                    Hint(text: lang.t("game.starsHint")).padding(.top, 4)
 
                     FieldLabel(text: lang.t("game.store")).padding(.top, 20).padding(.bottom, 6)
                     HStack(spacing: 14) {
