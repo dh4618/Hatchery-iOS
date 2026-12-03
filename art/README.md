@@ -94,6 +94,10 @@ the room's floor. A pet drawn floating on purpose says so, and skips that check:
 { "id": "cloudlet", "tier": "rare", "floats": true }
 ```
 
+In the apps a floating pet hovers instead of bobbing — 0, up one, up two, up one sprite pixel,
+a step every 0.4 seconds — and is not hopped when petted (`PetMotion.hover`). Cloudlet, Wobbly,
+Puff and Lumi float.
+
 ### Pets that sleep by day
 
 With **Pets can sleep** on (Preferences, in each app), a pet sleeps through its sleeping hours:

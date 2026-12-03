@@ -407,7 +407,7 @@ struct PlacementTests {
 struct ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test func everySpriteIsWhole() {
-        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "fox", "frog", "cat"])
+        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "fox", "frog", "cat"])
         #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "drawings for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
@@ -426,8 +426,8 @@ struct ArtTests {
                 #expect(used.allSatisfy { ch in Sprites.alphabet.firstIndex(of: ch).map { $0 < s.palette.count } ?? false },
                         "\(label): every palette index resolves")
                 #expect(s.palette.allSatisfy { $0.range(of: "^#[0-9A-F]{6}$", options: .regularExpression) != nil }, "\(label): plain hex")
-                // Except a pet the art says floats (Cloudlet), drawn a pixel or so up on purpose.
-                #expect(species == "cloudlet" || s.rows.last!.contains { $0 != "." }, "\(label): stands on the last row")
+                // Except a pet the art says floats (Cloudlet, Puff…), drawn a pixel or so up on purpose.
+                #expect(Sprites.floating.contains(species) || s.rows.last!.contains { $0 != "." }, "\(label): stands on the last row")
                 let head = Sprites.headAnchor(s)
                 #expect(s.rows[head.y].contains { $0 != "." } && s.rows[..<head.y].allSatisfy { $0.allSatisfy { $0 == "." } },
                         "\(label): the heart is on the top row it draws")

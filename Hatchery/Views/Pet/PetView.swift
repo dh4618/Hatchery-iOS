@@ -35,6 +35,13 @@ enum PetMotion {
         return p >= 0.55 && p < 0.75 ? -1 : 0
     }
 
+    /// A pet that floats (Sprites.floating) hovers instead of bobbing: 0, up one, up two, up
+    /// one, a step every 0.4 seconds. It is drawn above the floor already, and never hops.
+    static func hover(_ seed: UInt32, at t: TimeInterval) -> CGFloat {
+        let steps: [CGFloat] = [0, -1, -2, -1]
+        return steps[min(3, Int(phase(t, duration: 1.6, delay: seconds(seed, 8, mod: 16)) * 4))]
+    }
+
     /// Two hops over 0.8 seconds, in sprite pixels.
     static func hop(_ elapsed: TimeInterval) -> CGFloat {
         let p = elapsed / 0.8
@@ -75,6 +82,8 @@ struct PetView: View {
     let size: CGFloat
     let seed: UInt32
     var isEgg = false
+    /// Hovers rather than bobs, and is not hopped when petted.
+    var floats = false
     /// When it was last petted, while the reaction lasts.
     var pettedAt: Date?
     /// Asleep: its blink frame and nothing else, breathing, with the zzz; never petted.
@@ -92,8 +101,10 @@ struct PetView: View {
             : !happy && !reduceMotion && sprite.hasAltFrame && PetMotion.blinking(seed, at: t) ? .alt
             : .still
         let dx: CGFloat = reduceMotion ? 0 : happy && isEgg ? PetMotion.shake(elapsed ?? 0) : 0
+        let hovers = floats && !isEgg
         let dy: CGFloat = reduceMotion ? 0
             : asleep ? PetMotion.breathe(seed, at: t)
+            : hovers ? PetMotion.hover(seed, at: t)
             : happy ? (isEgg ? 0 : PetMotion.hop(elapsed ?? 0)) : PetMotion.bob(seed, at: t)
         let heart = reduceMotion ? (rise: CGFloat(0), visible: happy) : PetMotion.heart(elapsed ?? 0)
         let head = Sprites.headAnchor(sprite)
@@ -128,11 +139,12 @@ struct LivePet: View {
     let size: CGFloat
     let seed: UInt32
     var isEgg = false
+    var floats = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: reduceMotion ? 60 : 1.0 / 20)) { context in
-            PetView(sprite: sprite, size: size, seed: seed, isEgg: isEgg, now: context.date)
+            PetView(sprite: sprite, size: size, seed: seed, isEgg: isEgg, floats: floats, now: context.date)
         }
     }
 }

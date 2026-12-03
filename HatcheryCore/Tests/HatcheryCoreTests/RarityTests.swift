@@ -8,7 +8,8 @@ import Testing
     let tiers = ["dumpling": "common", "pebble": "common", "cloudlet": "rare", "inky": "legendary"]
     let from = ["ember": "streak-5", "moonmoth": "daily-30", "sprig": "streak-10", "puddi": "project",
                 "starling": "project", "duo": "project", "wobbly": "project", "cap": "project", "lotl": "project",
-                "pip": "project", "toast": "project"]
+                "pip": "project", "toast": "project", "blip": "project", "puff": "project", "lumi": "project",
+                "lune": "project", "eggo": "project"]
 
     func raised(_ g: Game, _ id: String) -> Game {
         var g = g.selecting(id)!
