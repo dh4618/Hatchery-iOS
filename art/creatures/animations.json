@@ -9,6 +9,13 @@
     {"id": "moonmoth", "tier": "common", "from": "daily-30", "nocturnal": true},
     {"id": "puddi", "tier": "common"},
     {"id": "inky", "tier": "common"},
+    {"id": "starling", "tier": "legendary", "nocturnal": true},
+    {"id": "duo", "tier": "rare"},
+    {"id": "wobbly", "tier": "rare", "floats": true, "nocturnal": true},
+    {"id": "cap", "tier": "rare"},
+    {"id": "lotl", "tier": "common", "nocturnal": true},
+    {"id": "pip", "tier": "common"},
+    {"id": "toast", "tier": "common"},
     {"id": "fox", "tier": "common", "archived": true},
     {"id": "frog", "tier": "common", "archived": true},
     {"id": "cat", "tier": "common", "archived": true}

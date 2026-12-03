@@ -6,7 +6,9 @@ import Testing
 // just those four, by giving every other store pet an achievement to come from.
 @Suite struct RarityTests {
     let tiers = ["dumpling": "common", "pebble": "common", "cloudlet": "rare", "inky": "legendary"]
-    let from = ["ember": "streak-5", "moonmoth": "daily-30", "sprig": "streak-10", "puddi": "project"]
+    let from = ["ember": "streak-5", "moonmoth": "daily-30", "sprig": "streak-10", "puddi": "project",
+                "starling": "project", "duo": "project", "wobbly": "project", "cap": "project", "lotl": "project",
+                "pip": "project", "toast": "project"]
 
     func raised(_ g: Game, _ id: String) -> Game {
         var g = g.selecting(id)!
