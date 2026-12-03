@@ -137,9 +137,7 @@ private struct CollectionGrid: View {
     var body: some View {
         let game = world.game
         let rows = game.collection
-        if rows.isEmpty {
-            EmptyNote(text: lang.t("game.collectionEmpty"))
-        } else {
+        if !rows.isEmpty {
             Hint(text: lang.t("game.collectionHint")).padding(.bottom, 8)
         }
         // An earned egg with no space for it yet. It arrives, with its popup, when a hatch

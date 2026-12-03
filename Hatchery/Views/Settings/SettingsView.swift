@@ -52,18 +52,16 @@ private struct SettingsList: View {
                 othersRow.padding(.top, 8)
                 addGoal.padding(.top, 12)
                 achieved
-                // A row that opens a page of every language, rather than a button each: a
-                // row of buttons held two; a list holds however many there come to be.
-                section(lang.t("manage.language")) {
-                    PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
-                }
-                // Each a page of its own, as the language is: room for more as they come.
-                section(lang.t("manage.preferences")) {
-                    PageRow(title: lang.t("manage.preferences"), value: lang.t(model.theme.nameKey), route: PreferencesPage.route)
-                }
-                section(lang.t("manage.notifications")) {
-                    PageRow(title: lang.t("manage.notifications"),
-                            value: lang.t(model.streakReminder ? "notify.on" : "notify.off"), route: NotificationsPage.route)
+                // Rows that each open a page of their own, so there is room for more settings as
+                // they come. Together under no title: each row's name already says what it is.
+                // Preferences shows no value beside it, since it holds several.
+                section(nil) {
+                    VStack(spacing: 8) {
+                        PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
+                        PageRow(title: lang.t("manage.preferences"), route: PreferencesPage.route)
+                        PageRow(title: lang.t("manage.notifications"),
+                                value: lang.t(model.streakReminder ? "notify.on" : "notify.off"), route: NotificationsPage.route)
+                    }
                 }
                 section(lang.t("manage.backup")) {
                     HStack(spacing: 8) {
@@ -258,9 +256,9 @@ private struct SettingsList: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            FieldLabel(text: title).padding(.bottom, 10)
+            if let title { FieldLabel(text: title).padding(.bottom, 10) }
             content()
         }
         .padding(.top, 16)
@@ -316,10 +314,10 @@ struct ReadyChip: View {
     }
 }
 
-/// A row that opens a page of Settings, with what is set there beside it.
+/// A row that opens a page of Settings, with what is set there beside it, if one thing is.
 private struct PageRow: View {
     let title: String
-    let value: String
+    var value: String? = nil
     let route: String
     @Environment(\.palette) private var palette
 
@@ -328,7 +326,7 @@ private struct PageRow: View {
             HStack {
                 Text(title).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
                 Spacer()
-                Text(value).font(palette.ui(14)).foregroundStyle(palette.muted)
+                if let value { Text(value).font(palette.ui(14)).foregroundStyle(palette.muted) }
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
             }
             .padding(.vertical, 12)

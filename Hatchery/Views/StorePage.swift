@@ -49,21 +49,18 @@ struct StorePage: View {
                             .disabled(block != nil || spaces == 0 || balance < Game.eggPrice)
                     }
                     .pixelCard(padding: 14)
-                    // Three reasons the button can be off, and they want different words: no new
-                    // pet for an egg to hold, a full shelf, or too few stars — in that order,
-                    // since neither room nor stars help the first. It says how to find more.
+                    // Two reasons the button can be off that need words: no new pet for an egg
+                    // to hold, or a full shelf — in that order, since room doesn't help the
+                    // first. Too few stars needs none: the greyed price says it.
                     if let block {
                         Hint(text: blockText(block)).padding(.top, 6)
                     } else if spaces == 0 {
                         Hint(text: lang.t("game.eggsFull", ["max": "\(Game.maxEggs)"])).padding(.top, 6)
-                    } else if balance < Game.eggPrice {
-                        Hint(text: lang.t("game.needMore", n: Game.eggPrice - balance)).padding(.top, 6)
                     }
                     Hint(text: lang.t("game.storeHint")).padding(.top, 14)
 
                     if !Catalogue.forSale.isEmpty {
-                        FieldLabel(text: lang.t("game.furniture")).padding(.top, 20).padding(.bottom, 6)
-                        Hint(text: lang.t("game.furnitureHint")).padding(.bottom, 10)
+                        FieldLabel(text: lang.t("game.furniture")).padding(.top, 20).padding(.bottom, 10)
                         VStack(spacing: 12) {
                             ForEach(Catalogue.forSale) { item in ItemRow(item: item, balance: balance) }
                         }

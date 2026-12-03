@@ -90,7 +90,7 @@ struct RoomView: View {
 
             if residents.isEmpty {
                 Text(lang.t("game.habitatEmpty"))
-                    .font(palette.ui(13))
+                    .font(palette.mono(12, weight: .regular))
                     .foregroundStyle(palette.ink)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 24)
