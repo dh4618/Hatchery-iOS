@@ -19,7 +19,8 @@ struct World: Sendable {
     /// today's all-done bonus.
     let quest: Quest.Day
     let pending: [Quest.Reward]
-    /// Every task on today's page ticked: the whole day, not a goal filter's view of it.
+    /// Every task on today's page ticked — the whole day, not a goal filter's view of it —
+    /// and enough of them for the bonus (`Quest.earnsBonus`).
     let allDone: Bool
     let bonus: BonusState
     /// The hidden achievements' standing, the first egg earned and not yet taken in (it waits
@@ -39,7 +40,7 @@ struct World: Sendable {
         pending = Quest.pending(snapshot.days, game: game, today: today)
         let todays = log.tasks(on: today)
         let done = log.day(today).completed
-        allDone = !todays.isEmpty && todays.allSatisfy { done[$0.id] == true }
+        allDone = Quest.earnsBonus(tasks: todays.count, done: todays.filter { done[$0.id] == true }.count)
         bonus = game.bonusState(today: today, allDone: allDone)
         facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today)
         gift = game.giftsWaiting(facts).first
