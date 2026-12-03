@@ -54,11 +54,14 @@ private struct SettingsList: View {
                 achieved
                 // Rows that each open a page of their own, so there is room for more settings as
                 // they come. Together under no title: each row's name already says what it is.
-                // Preferences shows no value beside it, since it holds several.
+                // Plain rows with a line between, as a list. Preferences shows no value beside
+                // it, since it holds several.
                 section(nil) {
-                    VStack(spacing: 8) {
+                    VStack(spacing: 0) {
                         PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
+                            .hairline()
                         PageRow(title: lang.t("manage.preferences"), route: PreferencesPage.route)
+                            .hairline()
                         PageRow(title: lang.t("manage.notifications"),
                                 value: lang.t(model.streakReminder ? "notify.on" : "notify.off"), route: NotificationsPage.route)
                     }
@@ -261,7 +264,8 @@ private struct SettingsList: View {
             if let title { FieldLabel(text: title).padding(.bottom, 10) }
             content()
         }
-        .padding(.top, 16)
+        // A list of rows under no title starts right under the line, as its rows are spaced.
+        .padding(.top, title == nil ? 0 : 16)
         .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
         .padding(.top, 22)
     }
@@ -329,19 +333,19 @@ private struct PageRow: View {
                 if let value { Text(value).font(palette.ui(14)).foregroundStyle(palette.muted) }
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
             }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 14)
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+            .padding(.vertical, 14)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 }
 
-/// A switch with its words, and a line saying what it does.
+/// A switch with its words, and a line saying what it does when it needs one: a plain row with
+/// a line under it, as the rest of Settings.
 private struct SwitchRow: View {
     let title: String
-    let hint: String
+    var hint: String? = nil
     let isOn: Bool
     let set: (Bool) -> Void
     @Environment(\.palette) private var palette
@@ -352,12 +356,13 @@ private struct SwitchRow: View {
                 Text(title).font(palette.ui(15, weight: .semibold)).foregroundStyle(palette.ink)
             }
             .tint(palette.accent)
-            Text(hint).font(palette.ui(12)).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+            if let hint {
+                Text(hint).font(palette.ui(12)).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 12)
-        .padding(.horizontal, 14)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+        .padding(.horizontal, 4)
+        .hairline()
     }
 }
 
@@ -376,9 +381,11 @@ struct PreferencesPage: View {
                 HStack(spacing: 10) {
                     ForEach(ThemeId.allCases) { theme in ThemeCard(theme: theme) }
                 }
-                SwitchRow(title: lang.t("prefs.byTime"), hint: lang.t("prefs.byTimeHint"), isOn: model.themeByTime) { model.themeByTime = $0 }
-                    .padding(.top, 8)
-                SwitchRow(title: lang.t("prefs.petsSleep"), hint: lang.t("prefs.petsSleepHint"), isOn: model.petsSleep) { model.petsSleep = $0 }
+                VStack(spacing: 0) {
+                    SwitchRow(title: lang.t("prefs.byTime"), hint: lang.t("prefs.byTimeHint"), isOn: model.themeByTime) { model.themeByTime = $0 }
+                    SwitchRow(title: lang.t("prefs.petsSleep"), hint: lang.t("prefs.petsSleepHint"), isOn: model.petsSleep) { model.petsSleep = $0 }
+                }
+                .padding(.top, 8)
             }
             .padding(20)
         }
@@ -399,7 +406,7 @@ struct NotificationsPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                SwitchRow(title: lang.t("notify.streak"), hint: lang.t("notify.streakHint"), isOn: model.streakReminder) {
+                SwitchRow(title: lang.t("notify.streak"), isOn: model.streakReminder) {
                     model.setStreakReminder($0)
                 }
                 if model.notificationsDenied {
