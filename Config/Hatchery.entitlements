@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  What the signed app is allowed to do beyond the defaults. Kept in Config/, outside the
+  Hatchery/ folder, so that Xcode doesn't copy it into the app as a resource.
+-->
+<dict>
+	<!-- Sign in with Apple, for the button in Settings → Account. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+</dict>
+</plist>
