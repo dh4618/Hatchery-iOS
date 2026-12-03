@@ -150,6 +150,7 @@ struct RoomView: View {
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
             PetView(sprite: sprite, size: CGFloat(sprite.w) * s, seed: who.seed, isEgg: who.stage == .egg,
+                    floats: Sprites.floating.contains(who.species),
                     pettedAt: petted?.id == who.id ? petted?.at : nil, asleep: asleep, now: now)
                 .allowsHitTesting(false)
             // What a tap lands on: the pixels it draws, not the empty corners of its

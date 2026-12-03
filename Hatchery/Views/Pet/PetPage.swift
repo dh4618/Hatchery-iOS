@@ -73,7 +73,8 @@ private struct FeedingCard: View {
             let balance = world.balance
             let canFeed = step != nil && balance >= Game.feedCost
             HStack(spacing: 14) {
-                LivePet(sprite: Sprites.sprite(species, stage), size: 96, seed: Seeds.fromId(active.id), isEgg: stage == .egg)
+                LivePet(sprite: Sprites.sprite(species, stage), size: 96, seed: Seeds.fromId(active.id), isEgg: stage == .egg,
+                        floats: Sprites.floating.contains(species))
                     .accessibilityLabel(world.creatureName(species, lang))
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {

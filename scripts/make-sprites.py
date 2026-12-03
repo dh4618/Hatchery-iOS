@@ -379,6 +379,9 @@ def swift_creatures(manifest, creatures, mark):
             '    /// Pets that sleep by day rather than by night.',
             '    public static let nocturnal: [String] = [' + ', '.join(f'"{s}"' for s in manifest['nocturnal']) + ']',
             '',
+            '    /// Pets that float: drawn a little above the floor, they hover rather than bob or hop.',
+            '    public static let floating: [String] = [' + ', '.join(f'"{s}"' for s in manifest['species'] if s in manifest['floats']) + ']',
+            '',
             '    /// The hidden achievement a pet comes from, for a pet that never comes out of a store egg.',
             '    public static let from: [String: String] = [' + ('' if manifest['from'] else ':]')]
     if manifest['from']:
@@ -432,6 +435,9 @@ def kotlin_creatures(manifest, creatures, mark):
         '',
         '    /** Pets that sleep by day rather than by night. */',
         '    val nocturnal: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['nocturnal']) + ')',
+        '',
+        '    /** Pets that float: drawn a little above the floor, they hover rather than bob or hop. */',
+        '    val floating: List<String> = listOf(' + ', '.join(f'"{s}"' for s in manifest['species'] if s in manifest['floats']) + ')',
         '',
         '    /** The hidden achievement a pet comes from, for a pet that never comes out of a store egg. */',
         '    val from: Map<String, String> = mapOf(',

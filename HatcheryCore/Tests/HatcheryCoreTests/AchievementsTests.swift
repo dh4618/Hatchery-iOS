@@ -41,7 +41,7 @@ import Testing
     }
 
     @Test func achievementPetsNeverComeFromTheStore() {
-        let store = ["dumpling", "cloudlet", "pebble", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast"]
+        let store = ["dumpling", "cloudlet", "pebble", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune"]
         #expect(Game.storePets(from: from) == store)
         #expect(Game(baseline: 0).eggPool(tiers: [:], from: from) == store)
     }
