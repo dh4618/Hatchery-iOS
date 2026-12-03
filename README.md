@@ -228,7 +228,9 @@ Two stores behind one door (`RecordStore`, in `Hatchery/Model/Stores.swift`):
 - **The account**, once someone is: Firestore, under `users/{their id}`, through
   `CloudStore` in `Hatchery/Sync/`. Firestore keeps a copy on the phone, so the app works
   offline and catches up when it is back online, and every device hears every change as it
-  lands.
+  lands. It reads the whole account from the server only on a phone's first sync and once a
+  week; otherwise it starts from that copy and asks only for what changed, so a long history
+  costs no more to open than a new one (see [`docs/cloud-format.md`](docs/cloud-format.md)).
 
 Signing in is never required. The first time a phone that has been used signs in, what it
 holds joins the account — goals, tasks and ticks the account doesn't have are added, and

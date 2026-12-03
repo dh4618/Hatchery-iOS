@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoKit
 @preconcurrency import FirebaseAuth
 @preconcurrency import FirebaseCore
+@preconcurrency import FirebaseFirestore
 import Foundation
 @preconcurrency import GoogleSignIn
 import UIKit
@@ -45,6 +46,12 @@ final class Accounts {
         if FirebaseApp.app() == nil {
             guard Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return nil }
             FirebaseApp.configure()
+            // Keep the whole account on the phone, never trimmed to make room: the app reads
+            // it from there and asks the server only for what changed (see CloudStore).
+            let db = Firestore.firestore()
+            let settings = db.settings
+            settings.cacheSettings = PersistentCacheSettings(sizeBytes: NSNumber(value: FirestoreCacheSizeUnlimited))
+            db.settings = settings
         }
         return Accounts()
     }
