@@ -32,7 +32,10 @@ pictures, used everywhere so that a name is the same in both apps and in the cod
   Aseprite reads `fox_adult_walk.png`, not just `walk.png`.
 - An animation's name follows the same rule: `idle`, `blink`, `walk`, `wheel_run`.
 - A room picture is named for what it is; the catalogue (`Items.swift`, `Items.kt`) asks for
-  it by that name. The wallpaper drawn for each theme is `room_tile_<theme>`.
+  it by that name. The room's wall and floor are one 32×72 tile per theme,
+  `room_tile_<theme>`: the wall on top (y 0–45) and the floor under it (y 46–71), repeated
+  across the room's width. It is one neutral room: `room_tile_light` by day for the Light
+  theme, and `room_tile_dark`, the same pixels darker and bluer, for Dark.
 
 ## Rarity
 
