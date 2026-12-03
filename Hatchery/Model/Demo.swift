@@ -91,7 +91,7 @@ enum Demo {
         try ledger.setDone(true, task: "t-milk", on: today, tickedOn: today)
         try ledger.skip("r-run", on: day(-11))
 
-        // A roomful: three creatures at three stages, an egg in the nest, one unopened,
+        // A roomful: three creatures at three stages, one of them Rare, an egg in the nest, one unopened,
         // a cushion bought, and the dumpling pinned as the app's face. The streak above earned
         // Ember's egg, long since taken in and hatched, so no visitor covers the screens.
         try ledger.save(Game(
@@ -100,10 +100,10 @@ enum Demo {
             eggs: [Entry(id: "e-inky", species: "inky", progress: 0), Entry(id: "e-new")],
             creatures: [
                 Entry(id: "c-dumpling", species: "dumpling", progress: 3),
-                Entry(id: "c-sprig", species: "sprig", progress: 2),
+                Entry(id: "c-cloudlet", species: "cloudlet", progress: 2),
                 Entry(id: "c-ember", species: "ember", progress: 1),
             ],
-            activeId: "c-sprig",
+            activeId: "c-cloudlet",
             icon: Icon(species: "dumpling", stage: .adult),
             owned: ["cushion"],
             // The quest began today and today's first reward is collected, so the screens
