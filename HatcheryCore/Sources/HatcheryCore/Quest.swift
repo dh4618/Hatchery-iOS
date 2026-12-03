@@ -9,8 +9,10 @@
 // doesn't pay it twice: what was collected is written down per day (`Game.claims`), and the
 // stars are worked out from that list, so two devices collecting the same reward pay once.
 //
-// The all-done bonus: finish every task on today's page and a chest pays `Quest.bonusStars`
-// more. Today's or nothing — not collected by midnight, it's gone. Whether today is all done
+// The all-done bonus: finish every task on today's page — at least `Quest.bonusMinimum` of
+// them, so one small task can't earn it — and a chest pays `Quest.bonusStars` more. Once
+// collected it is kept, even if more tasks are added to the day after. Today's or nothing —
+// not collected by midnight, it's gone. Whether today is all done
 // is the caller's to say, since which tasks a day has is the schedule's business.
 
 public struct Milestone: Hashable, Sendable {
@@ -28,6 +30,13 @@ public enum Quest {
     public static let max = milestones.reduce(0) { $0 + $1.stars }
     /// What the all-done bonus pays.
     public static let bonusStars = 1
+    /// How many tasks a day needs for its all-done bonus: the second milestone's count.
+    public static let bonusMinimum = 3
+
+    /// Whether a day with `tasks` tasks, `done` of them ticked, has earned its bonus.
+    public static func earnsBonus(tasks: Int, done: Int) -> Bool {
+        tasks >= bonusMinimum && done >= tasks
+    }
 
     /// One milestone of one day: reached, and collected.
     public struct Step: Hashable, Sendable {

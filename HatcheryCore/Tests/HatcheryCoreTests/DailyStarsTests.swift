@@ -157,3 +157,16 @@ struct DailyStarsTests {
         #expect(backup.days?["2026-11-30"]?.tickedOn == ["a": T])
     }
 }
+
+@Suite("The all-done bonus's minimum")
+struct BonusMinimumTests {
+    @Test func aDayNeedsThreeTasksAllTicked() {
+        #expect(Quest.bonusMinimum == 3)
+        #expect(!Quest.earnsBonus(tasks: 0, done: 0))
+        #expect(!Quest.earnsBonus(tasks: 1, done: 1))
+        #expect(!Quest.earnsBonus(tasks: 2, done: 2))
+        #expect(Quest.earnsBonus(tasks: 3, done: 3))
+        #expect(!Quest.earnsBonus(tasks: 4, done: 3))
+        #expect(Quest.earnsBonus(tasks: 6, done: 6))
+    }
+}
