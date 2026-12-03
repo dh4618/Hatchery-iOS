@@ -9,7 +9,7 @@ import Testing
     }
 
     @Test func nocturnalPetsSleepByDay() {
-        #expect(Sprites.nocturnal == ["moonmoth"])
+        #expect(Sprites.nocturnal == ["moonmoth", "starling", "wobbly", "lotl"])
         #expect(Sleep.isAsleep("moonmoth", stage: .adult, hour: 9) && Sleep.isAsleep("moonmoth", stage: .adult, hour: 16))
         #expect(!Sleep.isAsleep("moonmoth", stage: .adult, hour: 17) && !Sleep.isAsleep("moonmoth", stage: .adult, hour: 23)
                 && !Sleep.isAsleep("moonmoth", stage: .adult, hour: 8))

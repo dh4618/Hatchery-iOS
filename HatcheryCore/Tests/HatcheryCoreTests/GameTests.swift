@@ -407,7 +407,7 @@ struct PlacementTests {
 struct ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test func everySpriteIsWhole() {
-        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "fox", "frog", "cat"])
+        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "fox", "frog", "cat"])
         #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "drawings for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
@@ -418,7 +418,10 @@ struct ArtTests {
                 let frames = s.animations.values.flatMap { $0 }
                 #expect(s.w == 24 && s.h == 24, "\(label): one canvas")
                 #expect(frames.allSatisfy { $0.count == s.h && $0.allSatisfy { $0.count == s.w } }, "\(label): every frame the same shape")
-                #expect(Set(frames.map { $0.joined() }).count == frames.count, "\(label): no two frames the same")
+                // No two frames the same — except a blink, which a pet drawn with eyes too small
+                // to shut (the newer pets as kids) may draw just like its open face.
+                let distinct = s.animations.filter { $0.key != "blink" }.values.flatMap { $0 }
+                #expect(Set(distinct.map { $0.joined() }).count == distinct.count, "\(label): no two frames the same")
                 let used = Set(frames.joined().joined()).subtracting(["."])
                 #expect(used.allSatisfy { ch in Sprites.alphabet.firstIndex(of: ch).map { $0 < s.palette.count } ?? false },
                         "\(label): every palette index resolves")

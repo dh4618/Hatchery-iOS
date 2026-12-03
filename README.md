@@ -214,9 +214,10 @@ Every drawing is in [`art/`](art): for each creature, a folder per stage with a 
 animation — `fox/adult/fox_adult_blink.png`, its frames side by side, 24×24 each — and the
 room's pictures and the heart.
 `scripts/make-sprites.py` turns them into what the apps draw: the creatures become data
-(`Sprites+Creatures.swift` here, `CreatureArt.kt` in the Android app, `creatureArt.js` in the
-web prototype), and the pictures are copied into the asset catalogue here, the drawables
-there and the web's assets. Draw, run the script, commit every repository — [`art/README.md`](art/README.md) has the rules and the steps, including
+(`Sprites+Creatures.swift` here and `CreatureArt.kt` in the Android app), and the pictures
+are copied into the asset catalogue here and the drawables there. Run it with
+`--android ../hatchery-android`; the web prototype is no longer updated. Draw, run the
+script, commit both repositories — [`art/README.md`](art/README.md) has the rules and the steps, including
 how to work from Aseprite and how to add an animation. CI fails if a drawing changed and the
 script wasn't run.
 
@@ -383,6 +384,17 @@ again against that commit and writes the same files:
 # with MyLedger cloned beside this repo (or HATCHERY_WEB pointing at a clone)
 git -C ../MyLedger checkout 0a6a7aa
 node scripts/make-fixtures.mjs
+```
+
+The rarity, game, gifts and sprites fixtures were made again when Starling, Duo, Wobbly,
+Cap, Lotl, Pip and Toast joined, from MyLedger
+[`31939ee`](https://github.com/dh4618/MyLedger/commit/31939ee) with this repository's art
+written into a scratch copy of it (the web prototype itself is no longer updated):
+
+```bash
+git -C ../MyLedger archive 31939ee | tar -x -C /tmp/web
+python3 scripts/make-sprites.py --web /tmp/web
+HATCHERY_WEB=/tmp/web node scripts/make-fixtures.mjs
 ```
 
 They are not a live link. The app leads now: when it changes a rule on purpose — the
