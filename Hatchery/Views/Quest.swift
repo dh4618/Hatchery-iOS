@@ -75,7 +75,8 @@ struct QuestSheet: View {
                 ForEach(quest.steps, id: \.at) { step in
                     row(name: lang.t(step.at == 1 ? "quest.tickOne" : "quest.tickN", n: step.at),
                         stars: step.stars, state: step.claimed ? .claimed : step.reached ? .ready : .locked,
-                        status: step.reached ? nil : lang.t("quest.toGo", n: step.at - quest.ticked)) { origin in
+                        status: step.reached ? nil : lang.t("quest.toGo", n: step.at - quest.ticked),
+                        progress: step.reached ? 1 : Double(quest.ticked) / Double(step.at)) { origin in
                         model.collect(Quest.Reward(date: quest.date, at: step.at, stars: step.stars), from: origin)
                     }
                 }
@@ -83,15 +84,17 @@ struct QuestSheet: View {
                     chest: true) { origin in
                     model.collectBonus(from: origin)
                 }
-                Hint(text: lang.t("quest.hint")).padding(.top, 8)
             }
             .padding(20)
         }
         .background(palette.surface)
     }
 
-    private func row(name: String, stars: Int, state: BonusState, status: String?, chest: Bool = false,
-                     note: String? = nil, collect: @escaping (CGRect?) -> Void) -> some View {
+    /// A milestone's row is shaded from the left as far as today's ticks have taken it: with
+    /// one of three ticked, a third. The bonus chest has no shading.
+    private func row(name: String, stars: Int, state: BonusState, status: String?, progress: Double = 0,
+                     chest: Bool = false, note: String? = nil,
+                     collect: @escaping (CGRect?) -> Void) -> some View {
         HStack(spacing: 12) {
             if chest {
                 PixelView(sprite: state == .claimed ? Sprites.chestOpen : Sprites.chest, size: 24, tint: palette.accentHex)
@@ -116,6 +119,13 @@ struct QuestSheet: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 14)
+        .background(alignment: .leading) {
+            GeometryReader { geo in
+                Rectangle()
+                    .fill(palette.accent.opacity(0.14))
+                    .frame(width: geo.size.width * min(max(progress, 0), 1))
+            }
+        }
         .pixelCard(on: state == .ready)
         .opacity(state == .claimed ? 0.6 : 1)
     }
