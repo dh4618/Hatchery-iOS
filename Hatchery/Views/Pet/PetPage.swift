@@ -109,17 +109,13 @@ private struct FeedingCard: View {
                         .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
                         .disabled(!canFeed)
                         .padding(.top, 10)
-                        if !canFeed {
-                            Text(lang.t("game.needMore", n: Game.feedCost - balance))
-                                .font(palette.ui(12)).foregroundStyle(palette.muted).padding(.top, 5)
-                        }
                     } else {
                         Text(lang.t("game.fullyGrown")).font(palette.ui(12)).foregroundStyle(palette.muted).padding(.top, 5)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .pixelCard(padding: 14)
+            .tierCard(tier, padding: 14)
         } else {
             EmptyNote(text: lang.t("game.nothingRaising"))
         }
@@ -172,7 +168,7 @@ private struct CollectionGrid: View {
                         .padding(6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(1, contentMode: .fit)
-                        .pixelCard(on: on)
+                        .tierCard(row.tier, on: on)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -308,9 +304,12 @@ private struct TadaView: View {
                             .rotationEffect(.degrees(Double(i) * 45))
                             .opacity(spark.opacity)
                     }
+                    // On a card dressed for its tier, so a rare hatch looks the part.
                     PixelView(sprite: Sprites.sprite(tada.species, tada.stage), size: 96)
+                        .padding(14)
+                        .tierCard(Tier.of(tada.species))
                 }
-                .frame(width: 120, height: 120)
+                .frame(width: 128, height: 128)
                 .scaleEffect(Self.pop(e))
                 Text(lang.t("game.tada"))
                     .font(palette.pixel(32, weight: .bold))
