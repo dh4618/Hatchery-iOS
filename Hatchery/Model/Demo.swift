@@ -10,6 +10,7 @@ import HatcheryStore
 ///     -demo 1                 the made-up week, in memory
 ///     -tab pet                day · pet · store · progress
 ///     -theme dark             light · dark
+///     -petsSleep 1            pets sleep through their hours (by the simulator's clock)
 ///     -language zh-CN         en · zh-CN
 ///     -settings 1             Settings open
 ///     -goal g-fitness         Settings open on a goal (or __no_goal__)

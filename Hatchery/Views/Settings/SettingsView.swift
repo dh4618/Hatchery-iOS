@@ -363,7 +363,7 @@ private struct SwitchRow: View {
     }
 }
 
-/// The theme, and whether the time of day chooses it.
+/// The theme, whether the time of day chooses it, and whether pets sleep.
 struct PreferencesPage: View {
     static let route = "~preferences"
     @Environment(AppModel.self) private var model
@@ -380,6 +380,7 @@ struct PreferencesPage: View {
                 }
                 SwitchRow(title: lang.t("prefs.byTime"), hint: lang.t("prefs.byTimeHint"), isOn: model.themeByTime) { model.themeByTime = $0 }
                     .padding(.top, 8)
+                SwitchRow(title: lang.t("prefs.petsSleep"), hint: lang.t("prefs.petsSleepHint"), isOn: model.petsSleep) { model.petsSleep = $0 }
             }
             .padding(20)
         }

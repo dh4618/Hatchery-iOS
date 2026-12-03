@@ -114,6 +114,7 @@ final class AppModel {
 
     private var themeChoice: ThemeId
     private var themeByTimeChoice: Bool
+    private var petsSleepChoice: Bool
     private var streakReminderChoice: Bool
     private var languageChoice: Language
 
@@ -138,6 +139,15 @@ final class AppModel {
         set {
             themeByTimeChoice = newValue
             UserDefaults.standard.set(newValue, forKey: Self.themeByTimeKey)
+        }
+    }
+
+    /// Pets sleep through their sleeping hours (Sleep in HatcheryCore) when this is on.
+    var petsSleep: Bool {
+        get { petsSleepChoice }
+        set {
+            petsSleepChoice = newValue
+            UserDefaults.standard.set(newValue, forKey: Self.petsSleepKey)
         }
     }
 
@@ -214,6 +224,7 @@ final class AppModel {
 
     static let themeKey = "theme"
     static let themeByTimeKey = "themeByTime"
+    static let petsSleepKey = "petsSleep"
     static let streakReminderKey = "notify.streak"
     static let languageKey = "language"
 
@@ -228,6 +239,7 @@ final class AppModel {
         let defaults = UserDefaults.standard
         themeChoice = ThemeId.of(defaults.string(forKey: Self.themeKey)) ?? .fallback
         themeByTimeChoice = defaults.bool(forKey: Self.themeByTimeKey)
+        petsSleepChoice = defaults.bool(forKey: Self.petsSleepKey)
         streakReminderChoice = defaults.bool(forKey: Self.streakReminderKey)
         hour = Calendar.current.component(.hour, from: now)
         languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
