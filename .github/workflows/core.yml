@@ -50,6 +50,9 @@ jobs:
           SWIFT_COMPILATION_MODE=wholemodule
           CODE_SIGNING_ALLOWED=NO
           build
+      # App Store Connect turns away an upload without the privacy manifest.
+      - name: The privacy manifest is in the app
+        run: test -f build/Build/Products/Debug-iphonesimulator/Hatchery.app/PrivacyInfo.xcprivacy
       - name: A simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '

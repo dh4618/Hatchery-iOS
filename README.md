@@ -12,7 +12,7 @@ truth.
 | 2 | The app project, and storage on the phone — SwiftData | **done** — `HatcheryStore/` |
 | 3 | Every screen of the prototype: the day, the task form, goals, Settings, Progress, the store, the pet room, themes and Chinese | **done** — `Hatchery/` |
 | 4 | Accounts and sync: sign in with Apple, Google or email, everything the same on every device | **done** — set up as below |
-| 5 | Developer account: signing, Sign in with Apple, TestFlight | next |
+| 5 | Developer account: signing, Sign in with Apple, TestFlight | **ready** — the steps are in *Putting it on your iPhone* |
 | 6 | Release: real prices, privacy details, App Store listing, submission | privacy policy written — [`docs/privacy.md`](docs/privacy.md) |
 | 7 | Android: the same app in Kotlin and Jetpack Compose, on the same accounts | **done** — [dh4618/Hatchery-Android](https://github.com/dh4618/Hatchery-Android) |
 
@@ -141,7 +141,51 @@ save it.
 
 With a free Apple ID the app runs on your own phone for seven days at a time before it
 needs reinstalling from Xcode. The paid Apple Developer Program lifts that, and is what
-TestFlight, the App Store and Sign in with Apple need.
+TestFlight, the App Store and Sign in with Apple need. A free team can't sign the Sign in
+with Apple capability: to try it on a free Apple ID, remove that capability on the
+**Signing & Capabilities** tab, and don't commit the change.
+
+### Putting it on your iPhone (TestFlight)
+
+TestFlight puts the app on your phone the way the App Store would: it installs from the
+TestFlight app, updates when you upload a new build, and needs no App Review for you and
+up to 100 people on your own team. Each build lasts 90 days. The App Store release later
+is made from the same uploads.
+
+The project is ready for it. The Sign in with Apple capability is in
+`Config/Hatchery.entitlements`, and the privacy manifest that App Store Connect asks every
+upload for is `Hatchery/PrivacyInfo.xcprivacy`. Your Team is the one setting that isn't
+in the repository; Xcode keeps it on your Mac.
+
+1. **Join the Apple Developer Program** at [developer.apple.com/programs](https://developer.apple.com/programs/),
+   with your Apple ID, as an individual. It is $99 a year, and approval takes from a few
+   hours to a couple of days.
+2. **Open the project on your Mac** as in *Running the app* above, with your
+   `GoogleService-Info.plist` in `Hatchery/`. Without that file the app works but keeps
+   everything on the phone.
+3. **Signing.** On the **Hatchery** target's **Signing & Capabilities** tab, choose your
+   paid team and leave **Automatically manage signing** on. Xcode registers the bundle
+   identifier and Sign in with Apple with Apple for you.
+4. **Try it on the phone.** Plug the iPhone in and turn on **Developer Mode** (on the
+   phone: **Settings → Privacy & Security**). Pick the phone at the top of Xcode and press
+   ⌘R.
+5. **Make the app in App Store Connect.** At [appstoreconnect.apple.com](https://appstoreconnect.apple.com):
+   **Apps → + → New App**. Choose iOS. Name it Hatchery; App Store names are unique, so
+   if it's taken, try something like *Hatchery: Tasks & Pets*. The name on the home
+   screen stays Hatchery either way. Choose the bundle identifier
+   `io.github.dh4618.hatchery`. The SKU is only for you, e.g. `hatchery`.
+6. **Upload a build.** In Xcode, set the destination at the top to **Any iOS Device
+   (arm64)**, then choose **Product → Archive**. When the Organizer opens, choose
+   **Distribute App → App Store Connect → Upload**. Each upload needs a higher **Build**
+   number than the last: it is on the target's **General** tab, under Identity.
+7. **Install it.** The build appears under the app's **TestFlight** tab in App Store
+   Connect after 10–30 minutes of processing. Make an **Internal Testing** group and add
+   yourself, with the Apple ID your iPhone uses. Then install **TestFlight** from the App
+   Store on the phone and accept the invitation.
+
+For Sign in with Apple to also be revoked when an account is deleted, set up its Services
+ID and key as in step 5 of *Turning on accounts and sync*. Without them, signing in with
+Apple still works.
 
 Without your Firebase settings file the app runs exactly the same, keeping everything on
 the phone, and Settings says syncing isn't set up — see *Turning on accounts and sync*.
@@ -232,8 +276,8 @@ Firebase is free at this size. The steps:
    With a project of your own, copy yours in. If it doesn't match the settings file, the app
    hides *Sign in with Google*.
 5. **Sign in with Apple** (needs the paid developer account).
-   - In Xcode, on the **Hatchery** target's **Signing & Capabilities**: **+ Capability →
-     Sign in with Apple**.
+   - The capability is already on the app (`Config/Hatchery.entitlements`), and Xcode
+     registers it when you choose your team.
    - In Apple's developer site, under **Certificates, Identifiers & Profiles**: make a
      **Services ID** with Sign in with Apple on, and give it the return URL
      `https://YOUR-PROJECT-ID.firebaseapp.com/__/auth/handler`. Then make a **Key** with
