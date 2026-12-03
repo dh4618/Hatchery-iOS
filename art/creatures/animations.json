@@ -20,6 +20,7 @@
     {"id": "puff", "tier": "common", "floats": true},
     {"id": "lumi", "tier": "rare", "floats": true, "nocturnal": true},
     {"id": "lune", "tier": "legendary", "nocturnal": true},
+    {"id": "eggo", "tier": "common"},
     {"id": "fox", "tier": "common", "archived": true},
     {"id": "frog", "tier": "common", "archived": true},
     {"id": "cat", "tier": "common", "archived": true}

@@ -407,7 +407,7 @@ struct PlacementTests {
 struct ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test func everySpriteIsWhole() {
-        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "fox", "frog", "cat"])
+        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "fox", "frog", "cat"])
         #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "drawings for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
