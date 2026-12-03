@@ -29,11 +29,12 @@ enum ThemeId: String, CaseIterable, Identifiable, Sendable {
 
     var nameKey: String { "theme.\(rawValue)" }
 
-    /// The room's plain wall: the tiles drawn for Swiss and Dracula, which these grew from.
+    /// The room's plain wall and floor: one neutral room, by day for Light and by night for
+    /// Dark (art/room/room_tile_light.png, room_tile_dark.png).
     var roomTile: String {
         switch self {
-        case .light: "room_tile_swiss"
-        case .dark: "room_tile_dracula"
+        case .light: "room_tile_light"
+        case .dark: "room_tile_dark"
         }
     }
 
