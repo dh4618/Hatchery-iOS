@@ -19,6 +19,8 @@ struct RoomView: View {
     @State private var petted: (id: String, at: Date)?
     @State private var petTask: Task<Void, Never>?
     @State private var width: CGFloat = 0
+    /// Who sat on the carpet last, so choosing an egg leaves them there.
+    @State private var lastOnCarpet: String?
 
     var body: some View {
         let s: CGFloat = width >= 384 ? 3 : 2
@@ -26,6 +28,9 @@ struct RoomView: View {
             .frame(maxWidth: .infinity)
             .frame(height: CGFloat(Room.baseHeight) * s)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onChange(of: Placement.onCarpet(world.game.residents, previous: lastOnCarpet), initial: true) { _, id in
+                lastOnCarpet = id
+            }
             .overlay(alignment: .topLeading) {
                 if width > 0 {
                     TimelineView(.periodic(from: .now, by: reduceMotion ? 60 : 1.0 / 20)) { context in
@@ -45,8 +50,9 @@ struct RoomView: View {
         let clutch = residents.filter { $0.stage == .egg }.sorted { $0.id < $1.id }
         let spots = Placement.clutchSpots(nest, clutch.count)
         let walkers = residents.filter { $0.stage != .egg }
-        let onCarpet = walkers.contains { $0.isActive } && carpet != nil
-        let others = walkers.filter { !$0.isActive }.map(\.id).sorted()
+        let shown = carpet != nil ? Placement.onCarpet(residents, previous: lastOnCarpet) : nil
+        let onCarpet = shown != nil
+        let others = walkers.filter { $0.id != shown }.map(\.id).sorted()
         let roomW = Double(width / s)
         let fixed = onCarpet ? carpet?.at : nil
         let xs = Placement.spreadOut(others.count,
@@ -81,9 +87,9 @@ struct RoomView: View {
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
-                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: onCarpet ? carpet : nil, floor: floorSpots)
+                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: who.id == shown ? carpet : nil, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
-                resident(who, s: s, now: now)
+                resident(who, onCarpet: who.id == shown, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
             }
@@ -111,7 +117,7 @@ struct RoomView: View {
     }
 
     /// Where someone is, and how far forward. Eggs are in the nest, at their place in the
-    /// clutch, under its near rim; the one on show stands on the carpet; everyone else
+    /// clutch, under its near rim; `carpet` is passed for the one on it; everyone else
     /// is spread over the floor at alternating depths. On the floor, whoever stands
     /// further down the room is nearer, so they overlap the ones behind.
     private func spot(_ who: Resident, clutch: [Resident], spots: [ClutchSpot], nest: Item?, carpet: Item?,
@@ -125,7 +131,7 @@ struct RoomView: View {
         }
         let top: Int
         let centre: Double
-        if who.isActive, let carpet {
+        if let carpet {
             top = carpet.seatY ?? Room.frontLane
             centre = carpet.at ?? 0.5
         } else if let place = floor[who.id] {
@@ -139,13 +145,13 @@ struct RoomView: View {
         return Spot(centre: centre, top: top, depth: Double(Layer.pets + max(0, top - Room.backLane)))
     }
 
-    private func resident(_ who: Resident, s: CGFloat, now: Date) -> some View {
+    private func resident(_ who: Resident, onCarpet: Bool, s: CGFloat, now: Date) -> some View {
         let sprite = Sprites.sprite(who.species, who.stage)
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in HatcheryCore): it
         // stays where it stands, and a tap does nothing.
         let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
-        let walks = who.stage != .egg && !who.isActive && !reduceMotion && !asleep
+        let walks = who.stage != .egg && !onCarpet && !reduceMotion && !asleep
         let wander = walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
