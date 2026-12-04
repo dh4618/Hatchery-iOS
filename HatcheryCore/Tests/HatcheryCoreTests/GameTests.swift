@@ -355,6 +355,25 @@ struct PlacementTests {
     let nest = Catalogue.defaultItem(in: "nest")!
     var carpetAt: Double { Catalogue.defaultItem(in: "carpet")!.at! }
 
+    private func resident(_ id: String, _ stage: Stage, shown: Bool = false) -> Resident {
+        Resident(id: id, species: "dumpling", stage: stage, walks: stage != .egg, isActive: shown, seed: 0)
+    }
+
+    @Test func theChosenPetSitsOnTheCarpetOnceHatched() {
+        let room = [resident("a", .kid), resident("b", .adult, shown: true), resident("e", .egg)]
+        #expect(Placement.onCarpet(room, previous: "a") == "b")
+    }
+
+    @Test func choosingAnEggLeavesTheCarpetAsItWas() {
+        let room = [resident("a", .kid), resident("b", .adult), resident("e", .egg, shown: true)]
+        #expect(Placement.onCarpet(room, previous: "b") == "b", "b stays where it was")
+        #expect(Placement.onCarpet(room, previous: nil) == "a", "a fresh launch seats the first hatched pet")
+        #expect(Placement.onCarpet(room, previous: "e") == "a", "an egg is never seated")
+        #expect(Placement.onCarpet(room, previous: "gone") == "a", "nor someone no longer in the room")
+        #expect(Placement.onCarpet([resident("e", .egg, shown: true)], previous: nil) == nil)
+        #expect(Placement.onCarpet([], previous: "a") == nil)
+    }
+
     @Test(arguments: [128.0, 134, 160, 187])
     func thePlayAreaKeepsEveryWalkInsideTheRoom(width: Double) {
         let (lo, hi) = Placement.playArea(nestAt: nest.at, nestWidth: nest.width, roomWidth: width)

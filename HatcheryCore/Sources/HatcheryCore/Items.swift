@@ -145,6 +145,17 @@ public enum Catalogue {
 public enum Placement {
     public enum Lane: String, Hashable, Sendable { case back, front }
 
+    /// Who sits on the carpet. The pet you have chosen, once it has hatched. An egg stays
+    /// in the nest, so choosing one leaves whoever was on the carpet where they are, rather
+    /// than sending them off to the floor; with nobody there before (a fresh launch), the
+    /// first hatched pet in the collection takes it. Nil with no hatched pet at all.
+    public static func onCarpet(_ residents: [Resident], previous: String?) -> String? {
+        let walkers = residents.filter { $0.stage != .egg }
+        if let shown = walkers.first(where: \.isActive) { return shown.id }
+        if let previous, walkers.contains(where: { $0.id == previous }) { return previous }
+        return walkers.first?.id
+    }
+
     /// The play area, as shares of the room's width: from just past the nest to the far
     /// wall, never so near a wall that a pet's walk takes it through it.
     public static func playArea(nestAt: Double?, nestWidth: Int, roomWidth: Double = Double(Room.baseWidth)) -> (lo: Double, hi: Double) {
