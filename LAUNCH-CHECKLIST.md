@@ -19,8 +19,8 @@ launch. Tick a box once you've decided on a value.
 - [ ] **Egg price**: now 1 star (⚠ testing). The plan was 10.
 - [ ] **Meals per stage for each tier**: now 1, 1, 1 for every tier (⚠ testing). See section 3.
 - [ ] **Cushion price**: now 3 stars (⚠ testing).
-- [ ] **The two achievements that give nothing**: a 10-day streak, and a project goal with
-  more than 5 tasks. Give each a pet, or remove them. See section 5.
+- [ ] **The achievement that gives nothing**: a 10-day streak. Give it a pet, or remove it.
+  See section 5. (The project achievement now gives Pebble.)
 - [ ] **Pet names and descriptions**: see section 11.
 
 ---
@@ -76,7 +76,7 @@ Today, with the testing values, one pet costs 4 stars.
 |---|---|---|---|---|
 | [ ] | Streak | 5 days | Ember | `Achievements.streakEggs` |
 | [ ] | Streak | 10 days | **nothing yet** (no pet assigned) | `Achievements.streakEggs` |
-| [ ] | Project goal achieved with more than this many tasks | 5 | **nothing yet** | `Achievements.projectTasks` |
+| [ ] | Project goal achieved with at least this many tasks | 5 | Pebble | `Achievements.projectTasks` |
 | [ ] | Every-day repeating task done this many days running | 30 | Moonmoth | `Achievements.dailyRun` |
 
 ## 6. Streak
@@ -142,7 +142,7 @@ walk sway is in `Items.swift`.
 |---|---|---|---|---|---|---|---|
 | [ ] | Dumpling | Common | store | | | Soft, round, and happiest after a good meal. | 软软圆圆，吃饱了最开心。 |
 | [ ] | Cloudlet | Rare | store | | ✓ | Floats just above the floor, carrying its own rainbow. | 总飘在离地一点点的地方，带着自己的彩虹。 |
-| [ ] | Pebble | Common | store | | | Small and steady. Never rushes, never gives up. | 小小的，稳稳的。从不着急，也从不放弃。 |
+| [ ] | Pebble | Common | project achievement | | | Small and steady. Never rushes, never gives up. | 小小的，稳稳的。从不着急，也从不放弃。 |
 | [ ] | Ember | Common | 5-day streak | | | This pet likes flames! | 这只伙伴喜欢火焰！ |
 | [ ] | Sprig | Common | store | | | A little tree that grows a little every day. | 每天都长高一点点的小树。 |
 | [ ] | Moonmoth | Common | 30 days of a daily task | ✓ | | Only comes to a home where the owner is consistent. | 只会去主人持之以恒的家。 |
