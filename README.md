@@ -52,7 +52,7 @@ if more tasks are added to the day afterwards. A task counts on the day you tick
 rewards are kept when tasks are unticked, and stars from before the quest are kept. The rules
 are in `Quest.swift` (and `DailyStars.swift` for the stars from before it), held to the web
 app's by the parity cases. Settings → Language opens a page listing every language. Some pets come from **hidden achievements** instead of store eggs — a best streak of 5 and
-10 days, a project of more than 5 tasks achieved, an every-day task done 30 days running — and
+10 days, a project of at least 5 tasks achieved, an every-day task done 30 days running — and
 arrive as an egg of their own (or wait on the doorstep while the shelf is full). The collection
 ends with every pet not yet met, greyed out, with a hint for those. The art says which pet comes
 from which (see [art/README.md](art/README.md#pets-from-hidden-achievements)); the rules are in

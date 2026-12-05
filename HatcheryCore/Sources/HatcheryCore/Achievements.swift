@@ -18,7 +18,7 @@ public struct Achievement: Hashable, Sendable {
 
 public enum Achievements {
     public static let streakEggs = [5, 10]
-    /// A project goal with more than this many of its tasks ticked.
+    /// A project goal achieved with at least this many of its tasks ticked.
     public static let projectTasks = 5
     /// Days running that an every-day repeating task is done.
     public static let dailyRun = 30
@@ -87,7 +87,7 @@ public enum Achievements {
         all.filter { a in
             switch a.kind {
             case .streak: facts.streak >= a.at
-            case .project: facts.project > a.at
+            case .project: facts.project >= a.at
             case .daily: facts.daily >= a.at
             }
         }.map(\.id)

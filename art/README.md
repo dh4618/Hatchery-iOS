@@ -64,7 +64,7 @@ A pet can come from a **hidden achievement** instead of the store's eggs. Name i
 ```
 
 The achievements are `streak-5` and `streak-10` (a best streak of 5, then 10 days), `project` (a
-project goal of more than 5 tasks achieved) and `daily-30` (an every-day task done 30 days
+project goal of at least 5 tasks achieved) and `daily-30` (an every-day task done 30 days
 running). The numbers can change in the rules without changing these names. One pet per
 achievement — the script says if two share one — and a pet with `"from"` never comes out of an
 egg bought in the store. Its hint, shown on its greyed-out card in the collection, is the
