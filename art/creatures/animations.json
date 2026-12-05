@@ -3,7 +3,7 @@
   "species": [
     {"id": "dumpling", "tier": "common"},
     {"id": "cloudlet", "tier": "rare", "floats": true},
-    {"id": "pebble", "tier": "common"},
+    {"id": "pebble", "tier": "common", "from": "project"},
     {"id": "ember", "tier": "common", "from": "streak-5"},
     {"id": "sprig", "tier": "common"},
     {"id": "moonmoth", "tier": "common", "from": "daily-30", "nocturnal": true},

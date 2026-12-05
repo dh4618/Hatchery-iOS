@@ -5,7 +5,7 @@ import Testing
 // The walk the web suite takes, with a `from` map of the test's own — the same as the shipped
 // one today: Ember from a 5-day streak, Moonmoth from 30 days running of an every-day task.
 @Suite struct AchievementsTests {
-    let from = ["ember": "streak-5", "moonmoth": "daily-30"]
+    let from = ["ember": "streak-5", "pebble": "project", "moonmoth": "daily-30"]
     let T = "2026-12-01"
 
     func run(_ n: Int, endingDaysAgo end: Int = 0, id: String = "x") -> [DateKey: Day] {
@@ -41,7 +41,7 @@ import Testing
     }
 
     @Test func achievementPetsNeverComeFromTheStore() {
-        let store = ["dumpling", "cloudlet", "pebble", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo"]
+        let store = ["dumpling", "cloudlet", "sprig", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo"]
         #expect(Game.storePets(from: from) == store)
         #expect(Game(baseline: 0).eggPool(tiers: [:], from: from) == store)
     }
