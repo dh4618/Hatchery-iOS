@@ -131,18 +131,27 @@ struct TaskFormView: View {
         }
     }
 
+    /// A square the width of its column, with its day or date in the middle. The square is
+    /// sized by the shape, not the text: sized by its text, it shrank to the letter and cut
+    /// "28" down to "…".
     private func chip(_ text: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(text)
-                .font(palette.ui(12, weight: .semibold))
-                .foregroundStyle(on ? palette.surface : palette.muted)
-                .frame(maxWidth: .infinity)
-                .aspectRatio(1, contentMode: .fit)
-                .background(on ? palette.accent : palette.bg, in: RoundedRectangle(cornerRadius: 8))
+            RoundedRectangle(cornerRadius: 8)
+                .fill(on ? palette.accent : palette.bg)
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? palette.accent : palette.line, lineWidth: 1))
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    Text(text)
+                        .font(palette.ui(14, weight: .semibold))
+                        .foregroundStyle(on ? palette.surface : palette.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var datesField: some View {
