@@ -82,37 +82,48 @@ private struct FeedingCard: View {
                         TierBadge(tier: tier, size: 14)
                     }
                     Text(lang.t("stage.\(stage.rawValue)")).font(palette.pixel(12)).foregroundStyle(palette.accent).padding(.top, 1)
+                    // Every pet's card is the same size, whatever it shows, so choosing another
+                    // pet never moves what is under it: two lines are kept for the line about
+                    // the pet, and room for the bar and the button once it is fully grown.
+                    //
                     // A line about the pet, once it has hatched: an opened egg is not named
                     // yet, and this would name it. A pet drawn without one has none.
-                    if stage != .egg, let about = lang.maybe("about.\(species)") {
-                        Text(about).font(palette.ui(12)).foregroundStyle(palette.muted)
-                            .fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-                    }
-                    if let step {
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(palette.line)
-                                Capsule().fill(palette.accent).frame(width: proxy.size.width * CGFloat(step.done) / CGFloat(max(1, step.need)))
-                            }
+                    let about = stage != .egg ? lang.maybe("about.\(species)") : nil
+                    Text(about ?? " ").font(palette.ui(12)).foregroundStyle(palette.muted)
+                        .lineLimit(2, reservesSpace: true)
+                        .padding(.top, 4)
+                        .accessibilityHidden(about == nil)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(palette.line)
+                            Capsule().fill(palette.accent)
+                                .frame(width: proxy.size.width * CGFloat(step?.done ?? 0) / CGFloat(max(1, step?.need ?? 1)))
                         }
-                        .frame(height: 6)
-                        .padding(.top, 8)
-                        Text(lang.t("game.toNext", ["done": "\(step.done)", "need": "\(step.need)", "stage": lang.t("stage.\(step.into.rawValue)")]))
-                            .font(palette.ui(12)).foregroundStyle(palette.muted).padding(.top, 5)
-                        // An egg is not fed, it is hatched: same star, same step, the right verb.
-                        Button { model.feed() } label: {
-                            HStack(spacing: 5) {
-                                Text(lang.t(stage == .egg ? "game.hatch" : "game.feed"))
-                                StarPrice(amount: Game.feedCost, tint: palette.onAccentHex)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
-                        .disabled(!canFeed)
-                        .padding(.top, 10)
-                    } else {
-                        Text(lang.t("game.fullyGrown")).font(palette.ui(12)).foregroundStyle(palette.muted).padding(.top, 5)
                     }
+                    .frame(height: 6)
+                    .padding(.top, 8)
+                    .opacity(step == nil ? 0 : 1)
+                    Group {
+                        if let step {
+                            Text(lang.t("game.toNext", ["done": "\(step.done)", "need": "\(step.need)", "stage": lang.t("stage.\(step.into.rawValue)")]))
+                        } else {
+                            Text(lang.t("game.fullyGrown"))
+                        }
+                    }
+                    .font(palette.ui(12)).foregroundStyle(palette.muted).padding(.top, 5)
+                    // An egg is not fed, it is hatched: same star, same step, the right verb.
+                    Button { model.feed() } label: {
+                        HStack(spacing: 5) {
+                            Text(lang.t(stage == .egg ? "game.hatch" : "game.feed"))
+                            StarPrice(amount: Game.feedCost, tint: palette.onAccentHex)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
+                    .disabled(!canFeed)
+                    .padding(.top, 10)
+                    .opacity(step == nil ? 0 : 1)
+                    .accessibilityHidden(step == nil)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
