@@ -13,7 +13,7 @@ public enum Room {
     public static let floorTopY = 46
     /// How big a creature is, and so the unit the floor is measured in.
     public static let sprite = 24
-    /// The two depths the pets not on show stand at: the top of the sprite's box. Both
+    /// The two depths the pets not on the carpet stand at: the top of the sprite's box. Both
     /// inside the room, walk and hop included.
     public static let backLane = 33
     public static let frontLane = 44
@@ -137,23 +137,21 @@ public enum Catalogue {
 
 // ---- where a pet stands ----
 //
-// The one on show stands where its furniture seats it. Everyone else spreads over the play
+// The pet on the carpet sits where the carpet seats it. Everyone else spreads over the play
 // area — the floor that is not the nest's end of the room — as far from each other, and
-// from the one on show, as that floor allows. Everything takes the room's real width in
+// from the one on the carpet, as that floor allows. Everything takes the room's real width in
 // base pixels.
 
 public enum Placement {
     public enum Lane: String, Hashable, Sendable { case back, front }
 
-    /// Who sits on the carpet. The pet you have chosen, once it has hatched. An egg stays
-    /// in the nest, so choosing one leaves whoever was on the carpet where they are, rather
-    /// than sending them off to the floor; with nobody there before (a fresh launch), the
-    /// first hatched pet in the collection takes it. Nil with no hatched pet at all.
-    public static func onCarpet(_ residents: [Resident], previous: String?) -> String? {
-        let walkers = residents.filter { $0.stage != .egg }
-        if let shown = walkers.first(where: \.isActive) { return shown.id }
-        if let previous, walkers.contains(where: { $0.id == previous }) { return previous }
-        return walkers.first?.id
+    /// Who sits on the carpet: the pet that hatched first, of those in the room. Choosing a
+    /// pet moves nobody, and neither does feeding one; the carpet changes hands only when
+    /// its pet leaves. `hatched` is the creatures in the order they hatched. Nil with no
+    /// hatched pet in the room.
+    public static func onCarpet(_ residents: [Resident], hatched: [String]) -> String? {
+        let walkers = Set(residents.filter { $0.stage != .egg }.map(\.id))
+        return hatched.first(where: walkers.contains)
     }
 
     /// The play area, as shares of the room's width: from just past the nest to the far
@@ -165,7 +163,7 @@ public enum Placement {
     }
 
     /// Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
-    /// someone on show at `fixed`, every split of the others between its two sides is
+    /// someone on the carpet at `fixed`, every split of the others between its two sides is
     /// tried, and the one whose closest pair is furthest apart wins.
     public static func spreadOut(_ count: Int, in area: (lo: Double, hi: Double), around fixed: Double? = nil) -> [Double] {
         let (lo, hi) = area
@@ -189,7 +187,7 @@ public enum Placement {
         return xs
     }
 
-    /// Which depth each pet stands at, alternating outward from the one on show, nearest
+    /// Which depth each pet stands at, alternating outward from the one on the carpet, nearest
     /// first and starting at the back — so neighbours never share a depth, and where they
     /// overlap one is clearly behind the other.
     public static func lanes(for xs: [Double], around fixed: Double? = nil) -> [Lane] {

@@ -19,8 +19,6 @@ struct RoomView: View {
     @State private var petted: (id: String, at: Date)?
     @State private var petTask: Task<Void, Never>?
     @State private var width: CGFloat = 0
-    /// Who sat on the carpet last, so choosing an egg leaves them there.
-    @State private var lastOnCarpet: String?
 
     var body: some View {
         let s: CGFloat = width >= 384 ? 3 : 2
@@ -28,9 +26,6 @@ struct RoomView: View {
             .frame(maxWidth: .infinity)
             .frame(height: CGFloat(Room.baseHeight) * s)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .onChange(of: Placement.onCarpet(world.game.residents, previous: lastOnCarpet), initial: true) { _, id in
-                lastOnCarpet = id
-            }
             .overlay(alignment: .topLeading) {
                 if width > 0 {
                     TimelineView(.periodic(from: .now, by: reduceMotion ? 60 : 1.0 / 20)) { context in
@@ -50,9 +45,9 @@ struct RoomView: View {
         let clutch = residents.filter { $0.stage == .egg }.sorted { $0.id < $1.id }
         let spots = Placement.clutchSpots(nest, clutch.count)
         let walkers = residents.filter { $0.stage != .egg }
-        let shown = carpet != nil ? Placement.onCarpet(residents, previous: lastOnCarpet) : nil
-        let onCarpet = shown != nil
-        let others = walkers.filter { $0.id != shown }.map(\.id).sorted()
+        let seated = carpet != nil ? Placement.onCarpet(residents, hatched: game.creatures.map(\.id)) : nil
+        let onCarpet = seated != nil
+        let others = walkers.filter { $0.id != seated }.map(\.id).sorted()
         let roomW = Double(width / s)
         let fixed = onCarpet ? carpet?.at : nil
         let xs = Placement.spreadOut(others.count,
@@ -87,9 +82,9 @@ struct RoomView: View {
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
-                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: who.id == shown ? carpet : nil, floor: floorSpots)
+                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: who.id == seated ? carpet : nil, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
-                resident(who, onCarpet: who.id == shown, s: s, now: now)
+                resident(who, onCarpet: who.id == seated, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
             }
