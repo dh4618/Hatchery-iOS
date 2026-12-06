@@ -99,6 +99,7 @@ shot progress -tab progress
 shot settings -settings 1
 shot goal -goal g-fitness
 shot form -form add
+shot form-repeat -form repeat
 
 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
 if [ "$failed" = 1 ]; then cat "$OUT/why.txt"; fi

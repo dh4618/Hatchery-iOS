@@ -117,7 +117,9 @@ struct TaskFormView: View {
                     Button(lang.t("days.weekends")) { form.days = [0, 6] }
                 }
                 .buttonStyle(QuietButtonStyle())
-                HStack(spacing: 5) {
+                // A grid, like the dates of the month: seven squares across the whole width.
+                // In a plain row each square shrank to the size of its letter.
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 5) {
                     ForEach(Array(Schedule.weekdayOrder.enumerated()), id: \.offset) { i, weekday in
                         chip(lang.weekdayLetters[i], on: form.days.contains(weekday)) { form.toggle(weekday: weekday) }
                     }
