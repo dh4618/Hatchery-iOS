@@ -355,33 +355,6 @@ struct PlacementTests {
     let nest = Catalogue.defaultItem(in: "nest")!
     var carpetAt: Double { Catalogue.defaultItem(in: "carpet")!.at! }
 
-    private func resident(_ id: String, _ stage: Stage, shown: Bool = false) -> Resident {
-        Resident(id: id, species: "dumpling", stage: stage, walks: stage != .egg, isActive: shown, seed: 0)
-    }
-
-    @Test func theFirstPetToHatchSitsOnTheCarpet() {
-        // In the room by how grown they are; on the carpet by when they hatched.
-        let room = [resident("b", .adult), resident("a", .kid), resident("e", .egg)]
-        #expect(Placement.onCarpet(room, hatched: ["a", "b"]) == "a")
-        #expect(Placement.onCarpet([resident("b", .adult), resident("a", .kid)], hatched: ["a", "b"]) == "a")
-        #expect(Placement.onCarpet([resident("e", .egg)], hatched: []) == nil)
-        #expect(Placement.onCarpet([], hatched: ["a"]) == nil, "nobody in the room")
-    }
-
-    @Test func choosingAPetMovesNobody() {
-        let hatched = ["a", "b"]
-        let choices = [
-            [resident("a", .kid, shown: true), resident("b", .adult), resident("e", .egg)],
-            [resident("a", .kid), resident("b", .adult, shown: true), resident("e", .egg)],
-            [resident("a", .kid), resident("b", .adult), resident("e", .egg, shown: true)],
-        ]
-        #expect(choices.allSatisfy { Placement.onCarpet($0, hatched: hatched) == "a" })
-    }
-
-    @Test func theCarpetPassesOnOnlyWhenItsPetLeaves() {
-        #expect(Placement.onCarpet([resident("b", .adult), resident("c", .kid)], hatched: ["a", "b", "c"]) == "b")
-    }
-
     @Test(arguments: [128.0, 134, 160, 187])
     func thePlayAreaKeepsEveryWalkInsideTheRoom(width: Double) {
         let (lo, hi) = Placement.playArea(nestAt: nest.at, nestWidth: nest.width, roomWidth: width)

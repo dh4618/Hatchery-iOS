@@ -39,23 +39,20 @@ struct RoomView: View {
         let game = world.game
         let furnishing = game.furnishing
         let nest = Catalogue.item(furnishing.slots["nest"])
-        let carpet = Catalogue.item(furnishing.slots["carpet"])
         let wall = Catalogue.item(furnishing.slots["wallpaper"])
         let residents = game.residents
         let clutch = residents.filter { $0.stage == .egg }.sorted { $0.id < $1.id }
         let spots = Placement.clutchSpots(nest, clutch.count)
         let walkers = residents.filter { $0.stage != .egg }
-        let seated = carpet != nil ? Placement.onCarpet(residents, hatched: game.creatures.map(\.id)) : nil
-        let onCarpet = seated != nil
-        let others = walkers.filter { $0.id != seated }.map(\.id).sorted()
+        // Every hatched pet has the run of the floor, the carpet included: none is tied to a
+        // piece of furniture, and choosing one moves nobody.
+        let walking = walkers.map(\.id).sorted()
         let roomW = Double(width / s)
-        let fixed = onCarpet ? carpet?.at : nil
-        let xs = Placement.spreadOut(others.count,
-                                     in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW),
-                                     around: fixed)
-        let lanes = Placement.lanes(for: xs, around: fixed)
+        let xs = Placement.spreadOut(walking.count,
+                                     in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW))
+        let lanes = Placement.lanes(for: xs)
         var floor: [String: (x: Double, top: Int)] = [:]
-        for (i, id) in others.enumerated() {
+        for (i, id) in walking.enumerated() {
             floor[id] = (xs[i], lanes[i] == .back ? Room.backLane : Room.frontLane)
         }
         let floorSpots = floor
@@ -73,18 +70,13 @@ struct RoomView: View {
                               y: CGFloat(entry.piece.y) * s + CGFloat(entry.piece.h) * s / 2)
                     .zIndex(Double(entry.piece.layer))
             }
-            if onCarpet, let carpet, let shadow = carpet.shadow {
-                ArtView(name: shadow.art, w: shadow.w, h: shadow.h, scale: s)
-                    .position(x: CGFloat(carpet.at ?? 0.5) * width, y: CGFloat(shadow.y) * s + CGFloat(shadow.h) * s / 2)
-                    .zIndex(Double(Layer.floor))
-            }
 
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
-                let place = spot(who, clutch: clutch, spots: spots, nest: nest, carpet: who.id == seated ? carpet : nil, floor: floorSpots)
+                let place = spot(who, clutch: clutch, spots: spots, nest: nest, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
-                resident(who, onCarpet: who.id == seated, s: s, now: now)
+                resident(who, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
             }
@@ -112,10 +104,10 @@ struct RoomView: View {
     }
 
     /// Where someone is, and how far forward. Eggs are in the nest, at their place in the
-    /// clutch, under its near rim; `carpet` is passed for the one on it; everyone else
-    /// is spread over the floor at alternating depths. On the floor, whoever stands
+    /// clutch, under its near rim; everyone else is spread over the floor at alternating
+    /// depths. On the floor, whoever stands
     /// further down the room is nearer, so they overlap the ones behind.
-    private func spot(_ who: Resident, clutch: [Resident], spots: [ClutchSpot], nest: Item?, carpet: Item?,
+    private func spot(_ who: Resident, clutch: [Resident], spots: [ClutchSpot], nest: Item?,
                       floor: [String: (x: Double, top: Int)]) -> Spot {
         if who.stage == .egg, let nest {
             let seat = clutch.firstIndex { $0.id == who.id } ?? 0
@@ -126,10 +118,7 @@ struct RoomView: View {
         }
         let top: Int
         let centre: Double
-        if let carpet {
-            top = carpet.seatY ?? Room.frontLane
-            centre = carpet.at ?? 0.5
-        } else if let place = floor[who.id] {
+        if let place = floor[who.id] {
             top = place.top
             centre = place.x
         } else {
@@ -140,13 +129,13 @@ struct RoomView: View {
         return Spot(centre: centre, top: top, depth: Double(Layer.pets + max(0, top - Room.backLane)))
     }
 
-    private func resident(_ who: Resident, onCarpet: Bool, s: CGFloat, now: Date) -> some View {
+    private func resident(_ who: Resident, s: CGFloat, now: Date) -> some View {
         let sprite = Sprites.sprite(who.species, who.stage)
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in HatcheryCore): it
         // stays where it stands, and a tap does nothing.
         let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
-        let walks = who.stage != .egg && !onCarpet && !reduceMotion && !asleep
+        let walks = who.stage != .egg && !reduceMotion && !asleep
         let wander = walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
