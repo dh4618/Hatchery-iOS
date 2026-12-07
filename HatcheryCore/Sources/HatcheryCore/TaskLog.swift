@@ -22,6 +22,8 @@ public struct TaskInstance: Hashable, Sendable, Identifiable {
     public var deadline: DateKey?
     /// Ticked straight from a list rather than planned for the day.
     public var fromList: Bool
+    /// The day it first went on a list with no day, for a task that came from one.
+    public var addedOn: DateKey?
 
     public var isRecurring: Bool { repeating != nil }
 
@@ -34,13 +36,13 @@ public struct TaskInstance: Hashable, Sendable, Identifiable {
 
     init(_ r: RepeatingTask) {
         id = r.id; name = r.name; time = r.time; goalId = r.goalId
-        repeating = r; carryOver = false; carriedFrom = nil; deadline = nil; fromList = false
+        repeating = r; carryOver = false; carriedFrom = nil; deadline = nil; fromList = false; addedOn = nil
     }
 
     init(_ t: OneOffTask, carriedFrom: DateKey? = nil) {
         id = t.id; name = t.name; time = t.time; goalId = t.goalId
         repeating = nil; carryOver = t.carryOver; self.carriedFrom = carriedFrom
-        deadline = t.deadline; fromList = t.fromList
+        deadline = t.deadline; fromList = t.fromList; addedOn = t.addedOn
     }
 }
 

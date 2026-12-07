@@ -59,7 +59,7 @@ private struct GoalPills: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(world.goals.filter { view.perGoal[$0.id] != nil || model.goalFilter == .goal($0.id) }, id: \.id) { goal in
+                ForEach(world.categories.filter { view.perGoal[$0.id] != nil || model.goalFilter == .goal($0.id) }, id: \.id) { goal in
                     pill(.goal(goal.id), name: goal.name, icon: goal.icon, color: palette.goal(world.colorSlot(goal)),
                          count: view.perGoal[goal.id])
                 }
@@ -317,11 +317,32 @@ private struct DayBody: View {
                 TaskRow(task: task, date: date, hideGoal: { if case .goal = section.kind { return true } else { return false } }())
             }
         }
+        // Up next: on today only, the few waiting tasks with the closest deadlines.
+        if date == world.today && !world.upNext.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    SectionLabel(text: lang.t("upNext.title"))
+                    Spacer()
+                    Button(lang.t("upNext.all")) { model.tab = .missions }
+                        .font(palette.ui(13, weight: .medium))
+                        .foregroundStyle(palette.accent)
+                }
+                .padding(.bottom, 2)
+                ForEach(world.upNext, id: \.id) { item in
+                    UpNextRow(item: item)
+                }
+            }
+            .padding(14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.top, 18)
+        }
     }
 
     @ViewBuilder
     private func sectionHeader(_ kind: DayView.SectionKind) -> some View {
         switch kind {
+        case .earlier:
+            SectionLabel(text: lang.t("day.fromEarlier"), color: palette.accent)
         case .timed:
             SectionLabel(text: lang.t("task.timedSection"))
         case .goal(let goal):

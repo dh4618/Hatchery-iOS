@@ -7,7 +7,7 @@ import UserNotifications
 import HatcheryStore
 
 enum AppTab: Hashable, Sendable {
-    case day, pet, store, progress
+    case day, missions, pet, store, progress
 }
 
 /// The task form, open: what it was opened with, and an identity of its own so opening it
@@ -107,6 +107,10 @@ final class AppModel {
     /// The goals open in Settings, by id; Goals.noGoalId for "Others".
     var settingsPath: [String] = []
     var taskDraft: TaskDraft?
+    /// A waiting task whose plan sheet is open.
+    var planning: Waiting?
+    /// A mission being made or changed.
+    var editingMission: MissionDraft?
     var confirm: Confirmation?
     var backup: BackupSheet?
     /// Why the last change was not saved, until one is.
@@ -276,6 +280,7 @@ final class AppModel {
     /// ticks would start from the wrong history.
     private func settleStars() throws {
         guard store.isComplete else { return }
+        if World(snapshot: snapshot, today: today).game.missionsFrom == nil { try convertToMissions(); return }
         let w = World(snapshot: snapshot, today: today)
         if let next = w.game.startingQuest(snapshot.days, today: today) { try store.save(next); return }
         if let next = w.game.settlingDebt(total: w.total) { try store.save(next) }
@@ -331,12 +336,20 @@ final class AppModel {
     }
 
     private func newId() -> String { UUID().uuidString.lowercased() }
+    /// While achievable goals are being turned into missions.
+    private var converting = false
 
     // ---- the task form ----
 
-    func openAddTask(goalId: String? = nil, repeats: Bool = false, presetMode: Bool = false, date: DateKey? = nil) {
+    func openAddTask(goalId: String? = nil, repeats: Bool = false, presetMode: Bool = false, date: DateKey? = nil,
+                     noDay: Bool = false) {
         taskDraft = TaskDraft(form: .adding(goalId: goalId, repeats: repeats, presetMode: presetMode,
-                                            date: date ?? selectedDate, today: today))
+                                            date: date ?? selectedDate, today: today, noDay: noDay))
+    }
+
+    /// A task with no day, in the form.
+    func openEdit(_ undated: UndatedTask) {
+        taskDraft = TaskDraft(form: .editing(undated, today: today))
     }
 
     func openEdit(_ task: TaskInstance, presetMode: Bool = false, date: DateKey? = nil) {
@@ -363,6 +376,14 @@ final class AppModel {
             case .task(let task, let date, let preset):
                 try store.save(task, on: date)
                 if let preset { try store.save(preset) }
+                // Given a day in the form: off its list.
+                if try world().undated.contains(where: { $0.id == task.id }) { try store.deleteUndated(task.id) }
+            case .undated(let task):
+                // Given no day in the form: off the day it was on.
+                if try world().log.days.values.contains(where: { $0.oneOff.contains { $0.id == task.id } }) {
+                    try store.deleteTask(task.id)
+                }
+                try store.save(task)
             }
             saved = true
         }
@@ -447,6 +468,129 @@ final class AppModel {
             try store.save(OneOffTask(id: newId(), name: preset.name, time: preset.time, goalId: preset.goalId,
                                        carryOver: preset.carryOver), on: today)
         }
+    }
+
+    // ---- missions and Someday ----
+
+    /// Plans a waiting task for a day: an undated one moves off its list onto the day; one
+    /// whose day passed moves to the new day.
+    func plan(_ item: Waiting, on date: DateKey) {
+        perform {
+            let w = try world()
+            if let undated = w.undated.first(where: { $0.id == item.id }) {
+                try store.save(undated.planned(on: date), on: date)
+                try store.deleteUndated(undated.id)
+            } else if let stored = item.storedOn, var task = w.log.day(stored).oneOff.first(where: { $0.id == item.id }) {
+                task.addedOn = task.addedOn ?? stored
+                try store.save(task, on: date)
+            }
+        }
+    }
+
+    /// Takes a task off its day and back to its list ("No day").
+    func unplan(_ taskId: String) {
+        perform {
+            let w = try world()
+            guard let task = w.log.days.values.lazy.compactMap({ $0.oneOff.first { $0.id == taskId } }).first else { return }
+            try store.save(task.unplanned(today: today))
+            try store.deleteTask(taskId)
+        }
+    }
+
+    /// Ticks a waiting task straight from its list: done today, though it was never one of
+    /// today's tasks, so it counts for the daily quest and the streak but not the chest.
+    func tickFromList(_ item: Waiting) {
+        perform {
+            let w = try world()
+            if let undated = w.undated.first(where: { $0.id == item.id }) {
+                try store.save(undated.doneFromList(today: today), on: today)
+                try store.deleteUndated(undated.id)
+            } else if let stored = item.storedOn, var task = w.log.day(stored).oneOff.first(where: { $0.id == item.id }) {
+                task.fromList = true
+                task.addedOn = task.addedOn ?? stored
+                try store.save(task, on: today)
+            } else {
+                return
+            }
+            try store.setDone(true, task: item.id, on: today, tickedOn: today)
+        }
+    }
+
+    /// Moves a keep-until-complete task off the days to a mission's list, or Someday for
+    /// nil: the nudge on a task carried for a week.
+    func moveToList(_ taskId: String, missionId: String?) {
+        perform {
+            let w = try world()
+            guard let entry = w.log.dates.lazy.compactMap({ d in w.log.day(d).oneOff.first { $0.id == taskId }.map { (d, $0) } }).first
+            else { return }
+            var undated = entry.1.unplanned(today: today)
+            undated.addedOn = entry.1.addedOn ?? entry.0
+            if let missionId { undated.goalId = missionId }
+            try store.save(undated)
+            try store.deleteTask(taskId)
+        }
+    }
+
+    func deleteUndated(_ id: String) {
+        perform { try store.deleteUndated(id) }
+    }
+
+    /// A new mission, under a category or none, with a deadline or none.
+    @discardableResult
+    func addMission(name: String, parentId: String?, deadline: DateKey?) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let id = newId()
+        perform { try store.save(Goal(id: id, name: trimmed, kind: "project", parentId: parentId, deadline: deadline)) }
+        return id
+    }
+
+    /// Saves a mission from its sheet. False when it is not fit to save.
+    func saveMission(_ draft: MissionDraft) -> Bool {
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return false }
+        if let id = draft.missionId {
+            changeGoal(id) { $0.name = name; $0.parentId = draft.parentId; $0.deadline = draft.deadline }
+        } else {
+            addMission(name: name, parentId: draft.parentId, deadline: draft.deadline)
+        }
+        return true
+    }
+
+    /// A mission and everything waiting in it go; tasks done stay in the history, under
+    /// no category.
+    func deleteMission(_ id: String, then done: @escaping @MainActor () -> Void) {
+        guard let mission = try? world().goal(id) else { return }
+        ask(lang.t("mission.deleteConfirm", ["name": mission.name])) { [weak self] in
+            self?.perform {
+                guard let self else { return }
+                let w = try self.world()
+                for t in w.undated where t.goalId == id { try self.store.deleteUndated(t.id) }
+                try self.store.deleteGoal(id)
+            }
+            done()
+        }
+    }
+
+    /// Once per account: achievable goals become missions (Missions.converting), and the
+    /// hatchery remembers the day, so no phone does it again — later keep-until-complete
+    /// tasks of missions stay as they are made. Not while the account is still arriving.
+    private func convertToMissions() throws {
+        // Each save below redraws, which comes back through here: once is enough.
+        guard store.isComplete, !converting else { return }
+        converting = true
+        defer { converting = false }
+        let w = World(snapshot: snapshot, today: today)
+        guard w.game.missionsFrom == nil else { return }
+        let change = Missions.converting(days: w.snapshot.days, recurring: w.recurring, presets: w.presets,
+                                         goals: w.goals, today: today)
+        for r in change.repeats { try store.save(r) }
+        for u in change.undated { try store.save(u) }
+        for r in change.removedTasks { try store.deleteTask(r.taskId) }
+        for p in change.removedPresets { try store.deletePreset(p) }
+        var game = w.game
+        game.missionsFrom = today
+        try store.save(game)
     }
 
     // ---- goals ----

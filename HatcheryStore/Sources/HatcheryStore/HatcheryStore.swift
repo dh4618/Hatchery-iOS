@@ -5,7 +5,8 @@ import SwiftData
 public enum HatcheryStore {
     /// Every record type the store holds.
     public static var models: [any PersistentModel.Type] {
-        [GoalRecord.self, RepeatRecord.self, PresetRecord.self, TaskRecord.self, TickRecord.self, SkipRecord.self, GameRecord.self]
+        [GoalRecord.self, RepeatRecord.self, PresetRecord.self, TaskRecord.self, TickRecord.self, SkipRecord.self, GameRecord.self,
+         UndatedRecord.self]
     }
 
     /// The store on the phone: what the app keeps while nobody is signed in. Never synced

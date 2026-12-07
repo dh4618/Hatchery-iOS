@@ -28,6 +28,10 @@ struct World: Sendable {
     let facts: Achievements.Facts
     let gift: Achievements.Gift?
     let dex: [Achievements.Unmet]
+    /// Everything waiting on a list with no day — in Someday and in missions not yet
+    /// achieved — and when each mission was last ticked, which breaks Up next's ties.
+    let waiting: [Waiting]
+    let lastTicked: [String: DateKey]
 
     init(snapshot: Snapshot, today: DateKey) {
         self.snapshot = snapshot
@@ -38,9 +42,13 @@ struct World: Sendable {
         total = DailyStars.counted(snapshot.days, game: game, today: today)
         quest = Quest.day(snapshot.days, game: game, date: today)
         pending = Quest.pending(snapshot.days, game: game, today: today)
-        let todays = log.tasks(on: today)
+        // The chest counts the day's own tasks: not keep-until-complete ones carried from
+        // earlier days, nor ones ticked straight from a list (Missions.swift).
+        let todays = Quest.chestTasks(log.tasks(on: today))
         let done = log.day(today).completed
         allDone = Quest.earnsBonus(tasks: todays.count, done: todays.filter { done[$0.id] == true }.count)
+        waiting = Missions.waiting(undated: snapshot.undated, log: log, goals: snapshot.goals)
+        lastTicked = Missions.lastTicked(log, goals: snapshot.goals)
         bonus = game.bonusState(today: today, allDone: allDone)
         facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today)
         gift = game.giftsWaiting(facts).first
@@ -50,6 +58,45 @@ struct World: Sendable {
     static let empty = World(snapshot: .empty, today: Dates.key(for: Date()))
 
     var goals: [Goal] { snapshot.goals }
+    /// Goals that never finish: Fitness, Home. What the pills, sections and pickers list.
+    var categories: [Goal] { goals.filter { !$0.isMission } }
+    /// Missions, in the order they were made.
+    var missions: [Goal] { goals.filter(\.isMission) }
+    var undated: [UndatedTask] { snapshot.undated }
+
+    /// Up next, on today's page: the few waiting tasks with the closest deadlines.
+    var upNext: [Waiting] { Missions.upNext(waiting, lastTicked: lastTicked) }
+    /// Everything waiting, in Up next's order.
+    var waitingInOrder: [Waiting] { Missions.ordered(waiting, lastTicked: lastTicked) }
+    /// What is waiting in one mission, or in Someday for nil.
+    func waiting(in missionId: String?) -> [Waiting] {
+        waitingInOrder.filter { $0.missionId == missionId }
+    }
+    /// A task's deadline as it reads: the earlier of its own and its mission's.
+    func deadline(_ own: DateKey?, goalId: String?) -> DateKey? { Missions.deadline(own: own, goalId: goalId, goals: goals) }
+    /// A mission's tasks planned for today or later and not yet done, soonest first.
+    func plannedTasks(_ missionId: String) -> [(task: OneOffTask, date: DateKey)] {
+        log.dates.filter { $0 >= today }.flatMap { date in
+            log.day(date).oneOff.filter { $0.goalId == missionId && log.doneOn[$0.id] == nil }.map { (task: $0, date: date) }
+        }
+    }
+    /// A mission's tasks done, newest first, with the day each was done.
+    func doneTasks(_ missionId: String) -> [(task: OneOffTask, date: DateKey)] {
+        log.dates.flatMap { date in
+            log.day(date).oneOff.compactMap { t in
+                t.goalId == missionId ? log.doneOn[t.id].map { (task: t, date: $0) } : nil
+            }
+        }
+        .sorted { $0.date > $1.date }
+    }
+    /// A mission's tasks done, of all of them.
+    func progress(_ missionId: String) -> (done: Int, total: Int) { Missions.progress(missionId, log: log, undated: undated) }
+    /// The category a goal or mission sits under: a mission's parent, a category itself.
+    func category(of goalId: String?) -> Goal? {
+        guard let g = goal(goalId) else { return nil }
+        return g.isMission ? goal(g.parentId) : g
+    }
+
     var recurring: [RepeatingTask] { snapshot.recurring }
     var presets: [Preset] { snapshot.presets }
 
@@ -72,7 +119,7 @@ struct World: Sendable {
     var giftFits: Bool { game.eggs.count < Game.maxEggs }
 
     func dayView(_ date: DateKey, filter: GoalFilter?) -> DayView {
-        DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter)
+        DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter, missions: true)
     }
 
     /// The preset a task was made from, if one matches it exactly.

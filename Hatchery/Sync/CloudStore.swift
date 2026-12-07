@@ -170,6 +170,7 @@ final class CloudStore: RecordStore {
         case .ticks: held.ticks = part.ticks
         case .skips: held.skips = part.skips
         case .games: held.games = part.games
+        case .undated: held.undated = part.undated
         }
     }
 
@@ -211,6 +212,19 @@ final class CloudStore: RecordStore {
     func deletePreset(_ id: String) throws {
         held.presets.removeAll { $0.value.id == id }
         remove(.presets, id)
+    }
+
+    /// A task with no day, at the end of its list when new.
+    func save(_ undated: UndatedTask) throws {
+        let p = Positioned(undated, at: held.undated.first { $0.value.id == undated.id }?.position
+                           ?? Snapshot.nextPosition(after: held.undated.map(\.position)))
+        Self.upsert(&held.undated, p) { $0.value.id == undated.id }
+        write(.undated, undated.id, Documents.undated(p))
+    }
+
+    func deleteUndated(_ id: String) throws {
+        held.undated.removeAll { $0.value.id == id }
+        remove(.undated, id)
     }
 
     /// Puts a task on `date`, or — for one already saved — changes it and moves it there,
@@ -286,6 +300,12 @@ final class CloudStore: RecordStore {
             kinds.append(.games)
             replaced.games = [SavedGame(game, at: Date(), device: device)]
         }
+        // A backup's days hold every task with a day; one from before missions has no list,
+        // and restoring it clears the list too, so nothing waits that the backup never had.
+        if backup.days != nil || backup.undated != nil {
+            kinds.append(.undated)
+            replaced.undated = (backup.undated ?? []).enumerated().map { Positioned($1, at: Double($0)) }
+        }
 
         var ops: [Op] = []
         for kind in kinds {
@@ -301,6 +321,7 @@ final class CloudStore: RecordStore {
             case .ticks: held.ticks = replaced.ticks
             case .skips: held.skips = replaced.skips
             case .games: held.games = replaced.games
+            case .undated: held.undated = replaced.undated
             }
         }
         commit(ops)
@@ -316,6 +337,7 @@ final class CloudStore: RecordStore {
         held.tasks += records.tasks
         held.ticks += records.ticks
         held.skips += records.skips
+        held.undated += records.undated
         for game in records.games { Self.upsert(&held.games, game) { $0.device == game.device } }
         commit(Documents.all(records).map { .set($0.kind, $0.id, $0.data) })
         onChange?()

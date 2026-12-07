@@ -24,19 +24,24 @@ import HatcheryCore
     public var achievedDate: String?
     public var colorSlot: Int?
     public var icon: String?
+    /// A mission's category and deadline. Added with missions: nil in a store from before.
+    public var parentId: String? = nil
+    public var deadline: String? = nil
 
     public init(_ goal: Goal, position: Double) {
         uid = goal.id
         self.position = position
-        name = goal.name; kind = goal.kind; achievedDate = goal.achievedDate; colorSlot = goal.colorSlot; icon = goal.icon
+        update(goal)
     }
 
     func update(_ goal: Goal) {
         name = goal.name; kind = goal.kind; achievedDate = goal.achievedDate; colorSlot = goal.colorSlot; icon = goal.icon
+        parentId = goal.parentId; deadline = goal.deadline
     }
 
     public var value: Goal {
-        Goal(id: uid, name: name, kind: kind, achievedDate: achievedDate, colorSlot: colorSlot, icon: icon)
+        Goal(id: uid, name: name, kind: kind, achievedDate: achievedDate, colorSlot: colorSlot, icon: icon,
+             parentId: parentId, deadline: deadline)
     }
 }
 
@@ -99,17 +104,52 @@ import HatcheryCore
     public var time: String?
     public var goalId: String?
     public var carryOver: Bool = false
+    /// Added with missions: absent in a store from before.
+    public var deadline: String? = nil
+    public var addedOn: String? = nil
+    public var fromList: Bool = false
 
     public init(_ t: OneOffTask, on date: DateKey, position: Double) {
         uid = t.id
         self.date = date
         self.position = position
-        name = t.name; time = t.time; goalId = t.goalId; carryOver = t.carryOver
+        update(t)
     }
 
-    func update(_ t: OneOffTask) { name = t.name; time = t.time; goalId = t.goalId; carryOver = t.carryOver }
+    func update(_ t: OneOffTask) {
+        name = t.name; time = t.time; goalId = t.goalId; carryOver = t.carryOver
+        deadline = t.deadline; addedOn = t.addedOn; fromList = t.fromList
+    }
 
-    public var value: OneOffTask { OneOffTask(id: uid, name: name, time: time, goalId: goalId, carryOver: carryOver) }
+    public var value: OneOffTask {
+        OneOffTask(id: uid, name: name, time: time, goalId: goalId, carryOver: carryOver,
+                   deadline: deadline, addedOn: addedOn, fromList: fromList)
+    }
+}
+
+/// A task with no day, waiting in a mission or Someday.
+@Model public final class UndatedRecord {
+    public var uid: String = ""
+    public var position: Double = 0
+    public var name: String = ""
+    public var goalId: String?
+    public var deadline: String?
+    public var addedOn: String?
+    public var missedOn: String?
+
+    public init(_ t: UndatedTask, position: Double) {
+        uid = t.id
+        self.position = position
+        update(t)
+    }
+
+    func update(_ t: UndatedTask) {
+        name = t.name; goalId = t.goalId; deadline = t.deadline; addedOn = t.addedOn; missedOn = t.missedOn
+    }
+
+    public var value: UndatedTask {
+        UndatedTask(id: uid, name: name, goalId: goalId, deadline: deadline, addedOn: addedOn, missedOn: missedOn)
+    }
 }
 
 /// Whether a task was ticked on a day. Unticking writes `done = false` rather than
@@ -156,7 +196,7 @@ import HatcheryCore
 extension Records {
     /// The core's records, from the saved ones.
     public init(goals: [GoalRecord], repeats: [RepeatRecord], presets: [PresetRecord], tasks: [TaskRecord],
-                ticks: [TickRecord], skips: [SkipRecord], games: [GameRecord]) {
+                ticks: [TickRecord], skips: [SkipRecord], games: [GameRecord], undated: [UndatedRecord] = []) {
         self.init(
             goals: goals.map { Positioned($0.value, at: $0.position) },
             repeats: repeats.map { Positioned($0.value, at: $0.position) },
@@ -164,7 +204,8 @@ extension Records {
             tasks: tasks.map { StoredTask($0.value, on: $0.date, at: $0.position) },
             ticks: ticks.map { Tick(date: $0.date, taskId: $0.taskId, done: $0.done, at: $0.at, on: $0.tickedOn) },
             skips: skips.map { Skip(date: $0.date, repeatId: $0.repeatId) },
-            games: games.compactMap { record in record.value.map { SavedGame($0, at: record.at) } }
+            games: games.compactMap { record in record.value.map { SavedGame($0, at: record.at) } },
+            undated: undated.map { Positioned($0.value, at: $0.position) }
         )
     }
 }

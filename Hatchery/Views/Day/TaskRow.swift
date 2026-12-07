@@ -15,6 +15,7 @@ struct TaskRow: View {
 
     var body: some View {
         let done = world.log.isDone(date, task.id)
+        VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 12) {
             Button(action: toggle) {
                 HStack(spacing: 12) {
@@ -42,6 +43,9 @@ struct TaskRow: View {
                     Button(lang.t("task.skipToday")) { model.skip(task.id, on: date) }
                     Button(lang.t("task.stopRepeating"), role: .destructive) { model.stopRepeating(task.id, on: date) }
                 } else {
+                    if !world.log.isDone(date, task.id) {
+                        Button(lang.t("plan.noDay")) { model.unplan(task.id) }
+                    }
                     Button(lang.t("common.delete"), role: .destructive) { model.deleteTask(task.id) }
                 }
             } label: {
@@ -56,6 +60,34 @@ struct TaskRow: View {
         .padding(.vertical, 12)
         .padding(.horizontal, 4)
         .hairline()
+        if let from = task.carriedFrom, !world.log.isDone(date, task.id), Missions.needsNudge(carriedFrom: from, on: date) {
+            nudge
+        }
+        }
+    }
+
+    /// A keep-until-complete task carried for a week: move it somewhere it can wait.
+    private var nudge: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(lang.t("nudge.text")).font(palette.ui(12)).foregroundStyle(palette.muted)
+            HStack(spacing: 8) {
+                Button(lang.t("someday.title")) { model.moveToList(task.id, missionId: nil) }
+                    .buttonStyle(QuietButtonStyle(accentText: true))
+                let missions = world.missions.filter { !$0.isAchieved }
+                if !missions.isEmpty {
+                    Menu {
+                        ForEach(missions, id: \.id) { mission in
+                            Button(mission.name) { model.moveToList(task.id, missionId: mission.id) }
+                        }
+                    } label: {
+                        Text(lang.t("nudge.mission"))
+                    }
+                    .buttonStyle(QuietButtonStyle(accentText: true))
+                }
+            }
+        }
+        .padding(.leading, 38)
+        .padding(.bottom, 10)
     }
 
     private func toggle() {
@@ -65,11 +97,16 @@ struct TaskRow: View {
 
     @ViewBuilder
     private var meta: some View {
-        let goal = world.goal(task.goalId)
+        // The row names its category when the section doesn't, and always its mission.
+        let goal = world.category(of: task.goalId)
+        let mission = world.goal(task.goalId).flatMap { $0.isMission ? $0 : nil }
         let showGoal = goal != nil && !hideGoal
-        if task.time != nil || showGoal || task.isRecurring || task.carryOver || task.carriedFrom != nil {
+        let deadline = world.deadline(task.deadline, goalId: task.goalId)
+        if task.time != nil || showGoal || mission != nil || deadline != nil || task.isRecurring || task.carryOver || task.carriedFrom != nil {
             FlowLayout(spacing: 6, lineSpacing: 4) {
                 if let time = task.time { TimeBadge(time: time) }
+                if let mission { MissionTag(mission: mission) }
+                if let deadline, !world.log.isDone(date, task.id) { DeadlineText(deadline: deadline) }
                 if let goal, showGoal {
                     HStack(spacing: 4) {
                         GoalMark(icon: goal.icon, color: palette.goal(world.colorSlot(goal)), size: 11, dot: 6)

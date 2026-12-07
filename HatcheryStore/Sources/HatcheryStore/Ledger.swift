@@ -25,7 +25,7 @@ public final class Ledger {
     /// Everything, as the records it is kept as.
     public func records() throws -> Records {
         Records(goals: try all(), repeats: try all(), presets: try all(), tasks: try all(),
-                ticks: try all(), skips: try all(), games: try all())
+                ticks: try all(), skips: try all(), games: try all(), undated: try all())
     }
 
     // ---- goals, repeats, presets: saved whole, by id, at the end of their list when new ----
@@ -76,6 +76,25 @@ public final class Ledger {
 
     public func deletePreset(_ id: String) throws {
         for record in try fetch(#Predicate<PresetRecord> { $0.uid == id }) { context.delete(record) }
+        try context.save()
+    }
+
+    // ---- tasks with no day ----
+
+    /// Saves a task with no day, at the end of its list when new.
+    public func save(_ undated: UndatedTask) throws {
+        let id = undated.id
+        let found = try fetch(#Predicate<UndatedRecord> { $0.uid == id })
+        if found.isEmpty {
+            context.insert(UndatedRecord(undated, position: try nextPosition(UndatedRecord.self, \.position)))
+        } else {
+            for record in found { record.update(undated) }
+        }
+        try context.save()
+    }
+
+    public func deleteUndated(_ id: String) throws {
+        for record in try fetch(#Predicate<UndatedRecord> { $0.uid == id }) { context.delete(record) }
         try context.save()
     }
 
@@ -183,6 +202,12 @@ public final class Ledger {
             try deleteAll(GameRecord.self)
             context.insert(GameRecord(game, at: now()))
         }
+        // A backup from before missions has no list; restoring its days clears the list too,
+        // so nothing waits that the backup never had.
+        if backup.days != nil || backup.undated != nil {
+            try deleteAll(UndatedRecord.self)
+            for (i, t) in (backup.undated ?? []).enumerated() { context.insert(UndatedRecord(t, position: Double(i))) }
+        }
         try context.save()
     }
 
@@ -196,6 +221,7 @@ public final class Ledger {
         try deleteAll(TickRecord.self)
         try deleteAll(SkipRecord.self)
         try deleteAll(GameRecord.self)
+        try deleteAll(UndatedRecord.self)
         try context.save()
     }
 
