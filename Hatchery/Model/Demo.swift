@@ -15,6 +15,8 @@ import HatcheryStore
 ///     -settings 1             Settings open
 ///     -goal g-fitness         Settings open on a goal (or __no_goal__)
 ///     -form add               the task form open, adding
+///     -form repeat            the same, adding a weekly repeating task
+///     -form monthly           the same, adding a monthly one
 ///
 /// Theme and language are ordinary preferences: the command line wins over what is
 /// saved for as long as the app runs, and nothing it sets is written down.
@@ -45,7 +47,14 @@ enum Demo {
         } else if defaults.bool(forKey: "settings") {
             model.showSettings = true
         }
-        if defaults.string(forKey: "form") == "add" { model.openAddTask(goalId: "g-home") }
+        switch defaults.string(forKey: "form") {
+        case "add": model.openAddTask(goalId: "g-home")
+        case "repeat": model.openAddTask(goalId: "g-home", repeats: true)
+        case "monthly":
+            model.openAddTask(goalId: "g-home", repeats: true)
+            model.taskDraft?.form.freq = "monthly"
+        default: break
+        }
     }
 
     @MainActor
