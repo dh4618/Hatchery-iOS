@@ -287,6 +287,7 @@ private struct StreakLine: View {
 }
 
 private struct DayBody: View {
+    @Environment(AppModel.self) private var model
     let view: DayView
     let date: DateKey
     @Environment(\.world) private var world
