@@ -4,18 +4,43 @@
 // empty strings in `time`, `goalId` and the dates are read as absent too.
 
 /// A task on one day. `carryOver` is "keep until complete": it moves forward until done.
+/// `goalId` is its category, or the mission it is part of (Missions.swift).
 public struct OneOffTask: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
     public var time: String?
     public var goalId: String?
     public var carryOver: Bool
+    /// When it must be done by, if anything. Not the day it is on, which is when it is
+    /// planned for.
+    public var deadline: DateKey?
+    /// The day it first went on a list with no day (a mission or Someday), for a task that
+    /// came from one; it goes back there if its day passes undone (Missions.swift).
+    public var addedOn: DateKey?
+    /// Ticked straight from a list rather than planned: done today, but not one of today's
+    /// tasks, so it counts neither way towards the all-done chest.
+    public var fromList: Bool
 
-    public init(id: String, name: String, time: String? = nil, goalId: String? = nil, carryOver: Bool = false) {
+    public init(id: String, name: String, time: String? = nil, goalId: String? = nil, carryOver: Bool = false,
+                deadline: DateKey? = nil, addedOn: DateKey? = nil, fromList: Bool = false) {
         self.id = id; self.name = name; self.time = time; self.goalId = goalId; self.carryOver = carryOver
+        self.deadline = deadline; self.addedOn = addedOn; self.fromList = fromList
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, time, goalId, carryOver }
+    enum CodingKeys: String, CodingKey { case id, name, time, goalId, carryOver, deadline, addedOn, fromList }
+
+    /// As it was written before missions, with the new fields only when they say something.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(time, forKey: .time)
+        try c.encodeIfPresent(goalId, forKey: .goalId)
+        try c.encode(carryOver, forKey: .carryOver)
+        try c.encodeIfPresent(deadline, forKey: .deadline)
+        try c.encodeIfPresent(addedOn, forKey: .addedOn)
+        if fromList { try c.encode(true, forKey: .fromList) }
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -27,6 +52,9 @@ public struct OneOffTask: Codable, Hashable, Sendable {
         time = c.nonEmptyString(.time)
         goalId = c.nonEmptyString(.goalId)
         carryOver = c.truthy(.carryOver)
+        deadline = c.nonEmptyString(.deadline)
+        addedOn = c.nonEmptyString(.addedOn)
+        fromList = c.truthy(.fromList)
     }
 }
 
@@ -146,14 +174,18 @@ public struct Goal: Codable, Hashable, Sendable {
     /// A colour chosen by hand. Absent means the goal's place in the list.
     public var colorSlot: Int?
     public var icon: String?
+    /// For a mission (`kind` "project"): the category it sits under, if any.
+    public var parentId: String?
+    /// For a mission: when it must be finished by, if anything.
+    public var deadline: DateKey?
 
     public init(id: String, name: String, kind: String? = nil, achievedDate: DateKey? = nil,
-                colorSlot: Int? = nil, icon: String? = nil) {
+                colorSlot: Int? = nil, icon: String? = nil, parentId: String? = nil, deadline: DateKey? = nil) {
         self.id = id; self.name = name; self.kind = kind; self.achievedDate = achievedDate
-        self.colorSlot = colorSlot; self.icon = icon
+        self.colorSlot = colorSlot; self.icon = icon; self.parentId = parentId; self.deadline = deadline
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, kind, achievedDate, colorSlot, icon }
+    enum CodingKeys: String, CodingKey { case id, name, kind, achievedDate, colorSlot, icon, parentId, deadline }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -166,5 +198,7 @@ public struct Goal: Codable, Hashable, Sendable {
         achievedDate = c.nonEmptyString(.achievedDate)
         colorSlot = c.int(.colorSlot)
         icon = c.nonEmptyString(.icon)
+        parentId = c.nonEmptyString(.parentId)
+        deadline = c.nonEmptyString(.deadline)
     }
 }

@@ -69,12 +69,19 @@ public struct Snapshot: Sendable {
     public var presets: [Preset]
     public var days: [DateKey: Day]
     public var game: Game
+    /// Tasks with no day, in missions and in Someday, in their lists' order.
+    public var undated: [UndatedTask]
 
     public static let empty = Snapshot(goals: [], recurring: [], presets: [], tasks: [], ticks: [], skips: [], games: [])
 
     public init(goals: [Positioned<Goal>], recurring: [Positioned<RepeatingTask>], presets: [Positioned<Preset>],
-                tasks: [StoredTask], ticks: [Tick], skips: [Skip], games: [SavedGame]) {
+                tasks: [StoredTask], ticks: [Tick], skips: [Skip], games: [SavedGame],
+                undated: [Positioned<UndatedTask>] = []) {
         self.goals = Snapshot.ordered(goals, id: \.id)
+        // A task planned for a day is on the day; if a sync left a copy on the list too, the
+        // day's wins.
+        let onDays = Set(tasks.map(\.task.id))
+        self.undated = Snapshot.ordered(undated, id: \.id).filter { !onDays.contains($0.id) }
         self.recurring = Snapshot.ordered(recurring, id: \.id)
         self.presets = Snapshot.ordered(presets, id: \.id)
 
