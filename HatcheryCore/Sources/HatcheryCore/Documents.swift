@@ -15,7 +15,7 @@ import Foundation
 //
 //     goals/{goal id}          repeats/{repeat id}        presets/{preset id}
 //     tasks/{task id}          ticks/{date}_{task id}     skips/{date}_{repeat id}
-//     games/{device id}
+//     games/{device id}        undated/{task id}
 //
 // Ticks and skips are keyed by what they are about, so there is only ever one of each.
 // The hatchery is saved one copy per device and the copies merged on reading (see
@@ -49,6 +49,10 @@ public enum Documents {
     public static func skip(_ s: Skip) -> Document { ["date": s.date, "repeatId": s.repeatId] }
 
     public static func game(_ g: SavedGame) -> Document { encode(g.game, ["at": g.at.timeIntervalSince1970]) }
+
+    /// A task with no day (Missions.swift). Its own collection, so an app from before
+    /// missions never sees one.
+    public static func undated(_ p: Positioned<UndatedTask>) -> Document { encode(p.value, ["position": p.position]) }
 
     /// Every record as (kind, document id, document), for writing a set of records at once.
     public static func all(_ r: Records) -> [(kind: Kind, id: String, data: Document)] {
@@ -92,6 +96,10 @@ public enum Documents {
     public static func skip(_ d: Document) -> Skip? {
         guard let date = d["date"] as? String, let repeatId = d["repeatId"] as? String else { return nil }
         return Skip(date: date, repeatId: repeatId)
+    }
+
+    public static func undated(id: String, _ d: Document) -> Positioned<UndatedTask>? {
+        decode(UndatedTask.self, d, id: id).map { Positioned($0, at: number(d["position"]) ?? 0) }
     }
 
     public static func game(id: String, _ d: Document) -> SavedGame? {

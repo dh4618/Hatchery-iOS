@@ -18,17 +18,29 @@ public struct TaskInstance: Hashable, Sendable, Identifiable {
     public var carryOver: Bool
     /// The day a carried task is stored on, when that is not the day showing it.
     public var carriedFrom: DateKey?
+    /// When it must be done by, if anything (its own; a mission's is added by `Missions`).
+    public var deadline: DateKey?
+    /// Ticked straight from a list rather than planned for the day.
+    public var fromList: Bool
 
     public var isRecurring: Bool { repeating != nil }
 
+    /// Whether it is one of the day's own tasks for the all-done chest. A keep-until-complete
+    /// task carried from an earlier day is not: it counted on its own day, and missing it
+    /// once shouldn't cost every chest after. Nor is a task ticked straight from a list,
+    /// which was never planned for the day. Neither blocks the chest nor helps reach its
+    /// minimum.
+    public var countsForChest: Bool { carriedFrom == nil && !fromList }
+
     init(_ r: RepeatingTask) {
         id = r.id; name = r.name; time = r.time; goalId = r.goalId
-        repeating = r; carryOver = false; carriedFrom = nil
+        repeating = r; carryOver = false; carriedFrom = nil; deadline = nil; fromList = false
     }
 
     init(_ t: OneOffTask, carriedFrom: DateKey? = nil) {
         id = t.id; name = t.name; time = t.time; goalId = t.goalId
         repeating = nil; carryOver = t.carryOver; self.carriedFrom = carriedFrom
+        deadline = t.deadline; fromList = t.fromList
     }
 }
 

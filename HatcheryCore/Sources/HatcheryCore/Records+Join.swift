@@ -14,17 +14,19 @@ public struct Records: Sendable {
     public var ticks: [Tick]
     public var skips: [Skip]
     public var games: [SavedGame]
+    /// Tasks with no day, in missions and in Someday (Missions.swift).
+    public var undated: [Positioned<UndatedTask>]
 
     public init(goals: [Positioned<Goal>] = [], repeats: [Positioned<RepeatingTask>] = [],
                 presets: [Positioned<Preset>] = [], tasks: [StoredTask] = [], ticks: [Tick] = [],
-                skips: [Skip] = [], games: [SavedGame] = []) {
+                skips: [Skip] = [], games: [SavedGame] = [], undated: [Positioned<UndatedTask>] = []) {
         self.goals = goals; self.repeats = repeats; self.presets = presets; self.tasks = tasks
-        self.ticks = ticks; self.skips = skips; self.games = games
+        self.ticks = ticks; self.skips = skips; self.games = games; self.undated = undated
     }
 
     public var isEmpty: Bool {
         goals.isEmpty && repeats.isEmpty && presets.isEmpty && tasks.isEmpty && ticks.isEmpty
-            && skips.isEmpty && games.isEmpty
+            && skips.isEmpty && games.isEmpty && undated.isEmpty
     }
 
     /// What `local` adds to `account` when they become one, as records to write to the
@@ -55,6 +57,7 @@ public struct Records: Sendable {
         add.goals = appended(local.goals, after: account.goals, id: \.id)
         add.repeats = appended(local.repeats, after: account.repeats, id: \.id)
         add.presets = appended(local.presets, after: account.presets, id: \.id)
+        add.undated = appended(local.undated, after: account.undated, id: \.id)
 
         let knownTasks = Set(account.tasks.map(\.task.id))
         var lastOnDay: [DateKey: Double] = [:]
@@ -94,7 +97,7 @@ public struct Records: Sendable {
 extension Snapshot {
     public init(_ r: Records) {
         self.init(goals: r.goals, recurring: r.repeats, presets: r.presets, tasks: r.tasks,
-                  ticks: r.ticks, skips: r.skips, games: r.games)
+                  ticks: r.ticks, skips: r.skips, games: r.games, undated: r.undated)
     }
 }
 
