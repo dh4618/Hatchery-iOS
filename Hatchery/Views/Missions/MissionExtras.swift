@@ -13,22 +13,29 @@ struct MissionChestPopup: View {
     @Environment(\.lang) private var lang
     @State private var shown = Date()
 
+    /// The chest popping open, `e` seconds in, with sparks flying out.
+    private func burst(_ e: Double) -> some View {
+        let sparkY: CGFloat = -min(110, 20 + e * 160)
+        let sparks: Double = e < 0.7 ? 1 : 0
+        let sprite: Sprite = e < 0.5 ? Sprites.chest : Sprites.chestOpen
+        let pop: CGFloat = e < 0.12 ? 0.4 : (e < 0.25 ? 1.18 : (e < 0.4 ? 0.94 : 1))
+        return ZStack {
+            ForEach(0..<8, id: \.self) { i in
+                Rectangle().fill(palette.accent).frame(width: 6, height: 6)
+                    .offset(y: sparkY)
+                    .rotationEffect(.degrees(Double(i) * 45))
+                    .opacity(sparks)
+            }
+            PixelView(sprite: sprite, size: 84, tint: palette.accentHex).scaleEffect(pop)
+        }
+    }
+
     var body: some View {
         ZStack {
             palette.bg.opacity(0.88).ignoresSafeArea()
             VStack(spacing: 2) {
                 TimelineView(.periodic(from: shown, by: 1.0 / 20)) { context in
-                    let e = context.date.timeIntervalSince(shown)
-                    ZStack {
-                        ForEach(0..<8, id: \.self) { i in
-                            Rectangle().fill(palette.accent).frame(width: 6, height: 6)
-                                .offset(y: -min(110, 20 + e * 160))
-                                .rotationEffect(.degrees(Double(i) * 45))
-                                .opacity(e < 0.7 ? 1 : 0)
-                        }
-                        PixelView(sprite: e < 0.5 ? Sprites.chest : Sprites.chestOpen, size: 84, tint: palette.accentHex)
-                            .scaleEffect(e < 0.12 ? 0.4 : e < 0.25 ? 1.18 : e < 0.4 ? 0.94 : 1)
-                    }
+                    burst(context.date.timeIntervalSince(shown))
                 }
                 .frame(height: 120)
                 Text(lang.t("chest.missionTitle"))

@@ -132,7 +132,7 @@ struct QuestSheet: View {
 }
 
 /// A button that knows where it is on screen, so the stars it pays can be thrown from it.
-private struct CollectButton: View {
+struct CollectButton: View {
     let label: String
     var large = false
     let action: (CGRect?) -> Void
