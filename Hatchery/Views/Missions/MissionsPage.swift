@@ -284,6 +284,9 @@ struct MissionPage: View {
             .padding(.top, 14)
             ProgressBar(fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total), color: color)
                 .padding(.top, 6)
+            if !mission.isAchieved && progress.total > 0 && progress.done == progress.total {
+                MissionDoneOffer(missionId: mission.id).padding(.top, 14)
+            }
 
             if !planned.isEmpty {
                 SectionLabel(text: lang.t("mission.plannedSection")).padding(.top, 20).padding(.bottom, 4)

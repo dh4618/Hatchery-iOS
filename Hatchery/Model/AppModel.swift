@@ -123,6 +123,13 @@ final class AppModel {
     private var themeByTimeChoice: Bool
     private var petsSleepChoice: Bool
     private var streakReminderChoice: Bool
+    private var planDayChoice: Bool
+    private var deadlineReminderChoice: Bool
+    private var sundayNudgeChoice: Bool
+    /// The day the pet's note was put away with Later: it stays away until tomorrow.
+    private(set) var noteLaterDay: DateKey?
+    /// Plan today is open.
+    var showPlanDay = false
     private var languageChoice: Language
 
     /// The theme on screen: the one chosen, or with the time of day if that is on.
@@ -155,6 +162,16 @@ final class AppModel {
         set {
             petsSleepChoice = newValue
             UserDefaults.standard.set(newValue, forKey: Self.petsSleepKey)
+        }
+    }
+
+    /// Plan today, the first time the app opens each morning (Missions.planToday). On to
+    /// start with.
+    var planDay: Bool {
+        get { planDayChoice }
+        set {
+            planDayChoice = newValue
+            UserDefaults.standard.set(newValue, forKey: Self.planDayKey)
         }
     }
 
@@ -196,6 +213,39 @@ final class AppModel {
     }
 
     static let streakReminderId = "streak-reminder"
+    static let deadlineReminderId = "deadline-reminder"
+    static let sundayNudgeId = "sunday-nudge"
+
+    /// The morning reminder of what is due (Reminders.nextDeadline). On to start with: the
+    /// phone is asked for permission the first time there is something to remind about.
+    var deadlineReminder: Bool { deadlineReminderChoice }
+    /// The Sunday evening nudge to plan the week (Reminders.nextSunday). Off to start with.
+    var sundayNudge: Bool { sundayNudgeChoice }
+
+    func setDeadlineReminder(_ on: Bool) {
+        ask(on) { [self] granted in
+            deadlineReminderChoice = granted
+            UserDefaults.standard.set(granted, forKey: Self.deadlineReminderKey)
+        }
+    }
+
+    func setSundayNudge(_ on: Bool) {
+        ask(on) { [self] granted in
+            sundayNudgeChoice = granted
+            UserDefaults.standard.set(granted, forKey: Self.sundayNudgeKey)
+        }
+    }
+
+    /// Turning a notification on asks the phone first; off needs nobody's leave.
+    private func ask(_ on: Bool, then set: @escaping (Bool) -> Void) {
+        guard on else { set(false); scheduleReminders(); return }
+        Task { @MainActor in
+            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            notificationsDenied = !granted
+            set(granted)
+            scheduleReminders()
+        }
+    }
 
     /// Leaves the one streak reminder the log calls for waiting with the phone, replacing any
     /// left before: asked again on every change, so ticking something moves it to tomorrow.
@@ -213,6 +263,56 @@ final class AppModel {
         let request = UNNotificationRequest(identifier: Self.streakReminderId, content: content,
                                             trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
         center.add(request)
+    }
+
+    /// The deadline reminder and the Sunday nudge, like the streak's: one of each left
+    /// waiting, replaced on every change.
+    private func scheduleMissionReminders() {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [Self.deadlineReminderId, Self.sundayNudgeId])
+        guard !Demo.isOn else { return }
+        let w = World(snapshot: snapshot, today: today)
+        if deadlineReminder, let next = Reminders.nextDeadline(log: w.log, undated: w.undated, goals: w.goals, hour: hour) {
+            let content = UNMutableNotificationContent()
+            var lines: [String] = []
+            if let first = next.tasks.first {
+                lines.append(next.tasks.count == 1 ? lang.t("notify.dueOne", ["name": first])
+                    : lang.t("notify.dueMany", ["name": first, "more": "\(next.tasks.count - 1)", "total": "\(next.tasks.count)"]))
+            }
+            for m in next.missions {
+                lines.append(lang.t("notify.missionBody", ["name": m.name, "date": lang.shortDate(m.deadline), "n": "\(m.left)"]))
+            }
+            content.title = lang.t(next.tasks.isEmpty ? "notify.missionTitle" : "notify.dueTitle")
+            content.body = lines.joined(separator: "\n")
+            content.sound = .default
+            add(center, Self.deadlineReminderId, content, day: next.day, hour: Reminders.deadlineHour, askFirst: true)
+        }
+        if sundayNudge, !w.waiting.isEmpty {
+            let content = UNMutableNotificationContent()
+            content.title = lang.t("notify.sundayTitle")
+            content.body = lang.t("notify.sundayBody", ["n": "\(w.waiting.count)"])
+            content.sound = .default
+            add(center, Self.sundayNudgeId, content, day: Reminders.nextSunday(today: today, hour: hour), hour: Reminders.sundayHour)
+        }
+    }
+
+    /// Leaves one notification waiting. `askFirst`: a reminder on by default asks the phone
+    /// for permission the first time it has something to say, rather than at first launch.
+    private func add(_ center: UNUserNotificationCenter, _ id: String, _ content: UNNotificationContent,
+                     day: DateKey, hour: Int, askFirst: Bool = false) {
+        let d = Dates.parse(day)
+        let when = DateComponents(year: d.year, month: d.month, day: d.day, hour: hour, minute: 0)
+        let request = UNNotificationRequest(identifier: id, content: content,
+                                            trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
+        Task { @MainActor in
+            let status = await center.notificationSettings().authorizationStatus
+            if status == .notDetermined && askFirst {
+                guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else { return }
+            } else if status == .denied || status == .notDetermined {
+                return
+            }
+            try? await center.add(request)
+        }
     }
 
     var language: Language {
@@ -233,6 +333,11 @@ final class AppModel {
     static let themeByTimeKey = "themeByTime"
     static let petsSleepKey = "petsSleep"
     static let streakReminderKey = "notify.streak"
+    static let planDayKey = "planDay"
+    static let planDayShownKey = "planDayShown"
+    static let noteLaterKey = "noteLater"
+    static let deadlineReminderKey = "notify.deadlines"
+    static let sundayNudgeKey = "notify.sunday"
     static let languageKey = "language"
 
     init(local: LocalStore, accounts: Accounts?, now: Date = Date()) {
@@ -248,6 +353,10 @@ final class AppModel {
         themeByTimeChoice = defaults.bool(forKey: Self.themeByTimeKey)
         petsSleepChoice = defaults.bool(forKey: Self.petsSleepKey)
         streakReminderChoice = defaults.bool(forKey: Self.streakReminderKey)
+        planDayChoice = defaults.object(forKey: Self.planDayKey) as? Bool ?? true
+        deadlineReminderChoice = defaults.object(forKey: Self.deadlineReminderKey) as? Bool ?? true
+        sundayNudgeChoice = defaults.bool(forKey: Self.sundayNudgeKey)
+        noteLaterDay = defaults.string(forKey: Self.noteLaterKey)
         hour = Calendar.current.component(.hour, from: now)
         languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
         local.onChange = { [weak self, weak local] in if let local { self?.storeChanged(from: local) } }
@@ -270,6 +379,8 @@ final class AppModel {
             snapshot = try store.snapshot()
             try settleStars()
             scheduleReminders()
+            scheduleMissionReminders()
+            offerPlanDay()
         } catch {
             saveError = lang.t("error.saveFailedApp", ["detail": error.localizedDescription])
         }
@@ -307,12 +418,14 @@ final class AppModel {
     /// The hour moves on too, for the time-of-day theme and the reminders.
     func refreshToday(_ now: Date = Date()) {
         let h = Calendar.current.component(.hour, from: now)
-        if h != hour { hour = h }
+        if h != hour { hour = h; offerPlanDay() }
         let key = Dates.key(for: now)
         guard key != today else { return }
         if selectedDate == today { selectedDate = key }
         today = key
         scheduleReminders()
+        scheduleMissionReminders()
+        offerPlanDay()
     }
 
     /// Writes down anything the rules brought up to date on reading — an old save's
@@ -641,6 +754,38 @@ final class AppModel {
             $0.kind = kind
             if kind != "project" { $0.achievedDate = nil }
         }
+    }
+
+    // ---- the don't-forget extras ----
+
+    /// Plan today opens the first time the app is open each day from 5am, if anything is
+    /// missed, due soon or waiting long — once a day at most, and not while the account is
+    /// still arriving.
+    private func offerPlanDay() {
+        guard planDay, store.isComplete, hour >= 5, !Demo.isOn, !showPlanDay,
+              UserDefaults.standard.string(forKey: Self.planDayShownKey) != today else { return }
+        let plan = World(snapshot: snapshot, today: today).planToday
+        guard plan.show else { return }
+        UserDefaults.standard.set(today, forKey: Self.planDayShownKey)
+        showPlanDay = true
+    }
+
+    /// Plan today's "Add to today": each ticked task onto today.
+    func planAll(_ items: [Waiting]) {
+        for item in items { plan(item, on: today) }
+        showPlanDay = false
+    }
+
+    /// The pet's note, put away until tomorrow.
+    func noteLater() {
+        noteLaterDay = today
+        UserDefaults.standard.set(today, forKey: Self.noteLaterKey)
+    }
+
+    /// A finished mission's chest: its stars thrown to the counter, as a reward's are.
+    func collect(_ chest: MissionChest, from origin: CGRect?) {
+        play { game, _ in game.claimingMissionChest(chest) }
+        if let origin { for i in 0..<chest.stars { launchStar(from: origin, delay: Double(i) * 0.14) } }
     }
 
     func achieve(_ goalId: String) { changeGoal(goalId) { [today] in $0.achievedDate = today } }

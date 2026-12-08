@@ -64,7 +64,7 @@ private struct SettingsList: View {
                         PageRow(title: lang.t("manage.preferences"), route: PreferencesPage.route)
                             .hairline()
                         PageRow(title: lang.t("manage.notifications"),
-                                value: lang.t(model.streakReminder ? "notify.on" : "notify.off"), route: NotificationsPage.route)
+                                value: lang.t(model.streakReminder || model.deadlineReminder || model.sundayNudge ? "notify.on" : "notify.off"), route: NotificationsPage.route)
                     }
                 }
                 section(lang.t("manage.backup")) {
@@ -383,6 +383,7 @@ struct PreferencesPage: View {
                 VStack(spacing: 0) {
                     SwitchRow(title: lang.t("prefs.byTime"), hint: lang.t("prefs.byTimeHint"), isOn: model.themeByTime) { model.themeByTime = $0 }
                     SwitchRow(title: lang.t("prefs.petsSleep"), hint: lang.t("prefs.petsSleepHint"), isOn: model.petsSleep) { model.petsSleep = $0 }
+                    SwitchRow(title: lang.t("prefs.planDay"), hint: lang.t("prefs.planDayHint"), isOn: model.planDay) { model.planDay = $0 }
                 }
                 .padding(.top, 8)
             }
@@ -407,6 +408,12 @@ struct NotificationsPage: View {
             VStack(alignment: .leading, spacing: 10) {
                 SwitchRow(title: lang.t("notify.streak"), isOn: model.streakReminder) {
                     model.setStreakReminder($0)
+                }
+                SwitchRow(title: lang.t("notify.deadlines"), hint: lang.t("notify.deadlinesHint"), isOn: model.deadlineReminder) {
+                    model.setDeadlineReminder($0)
+                }
+                SwitchRow(title: lang.t("notify.sunday"), hint: lang.t("notify.sundayHint"), isOn: model.sundayNudge) {
+                    model.setSundayNudge($0)
                 }
                 if model.notificationsDenied {
                     // The phone said no, and only its own Settings can change that.
