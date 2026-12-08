@@ -25,6 +25,9 @@ protocol RecordStore: AnyObject {
     func deletePreset(_ id: String) throws
     func save(_ task: OneOffTask, on date: DateKey) throws
     func deleteTask(_ id: String) throws
+    /// A task with no day, in a mission or Someday.
+    func save(_ undated: UndatedTask) throws
+    func deleteUndated(_ id: String) throws
     /// `tickedOn` is today, for a tick: the day its star counts toward under the daily limit.
     func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey?) throws
     func skip(_ repeatId: String, on date: DateKey) throws
@@ -55,6 +58,8 @@ final class LocalStore: RecordStore {
     func deletePreset(_ id: String) throws { try ledger.deletePreset(id); changed() }
     func save(_ task: OneOffTask, on date: DateKey) throws { try ledger.save(task, on: date); changed() }
     func deleteTask(_ id: String) throws { try ledger.deleteTask(id); changed() }
+    func save(_ undated: UndatedTask) throws { try ledger.save(undated); changed() }
+    func deleteUndated(_ id: String) throws { try ledger.deleteUndated(id); changed() }
     func setDone(_ done: Bool, task taskId: String, on date: DateKey, tickedOn: DateKey?) throws {
         try ledger.setDone(done, task: taskId, on: date, tickedOn: tickedOn); changed()
     }

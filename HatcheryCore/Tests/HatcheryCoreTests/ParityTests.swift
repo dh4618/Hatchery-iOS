@@ -74,6 +74,7 @@ struct ParityTests {
                 let sections = view.sections.map { s -> ViewShape.Section in
                     let key: String
                     switch s.kind {
+                    case .earlier: key = "__earlier__"
                     case .timed: key = "__timed__"
                     case .goal(let g): key = g.id
                     case .others: key = Goals.noGoalId

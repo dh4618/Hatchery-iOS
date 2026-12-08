@@ -25,7 +25,7 @@ public typealias Document = [String: Any]
 
 public enum Documents {
     public enum Kind: String, CaseIterable, Sendable {
-        case goals, repeats, presets, tasks, ticks, skips, games
+        case goals, repeats, presets, tasks, ticks, skips, games, undated
     }
 
     public static func tickId(date: DateKey, taskId: String) -> String { "\(date)_\(taskId)" }
@@ -64,6 +64,7 @@ public enum Documents {
         for t in r.ticks { out.append((.ticks, tickId(date: t.date, taskId: t.taskId), tick(t))) }
         for s in r.skips { out.append((.skips, skipId(date: s.date, repeatId: s.repeatId), skip(s))) }
         for g in r.games { out.append((.games, g.device ?? "unknown", game(g))) }
+        for u in r.undated { out.append((.undated, u.value.id, undated(u))) }
         return out
     }
 
@@ -116,6 +117,7 @@ public enum Documents {
         case .ticks: records.ticks = docs.compactMap { tick($0.data) }
         case .skips: records.skips = docs.compactMap { skip($0.data) }
         case .games: records.games = docs.compactMap { game(id: $0.id, $0.data) }
+        case .undated: records.undated = docs.compactMap { undated(id: $0.id, $0.data) }
         }
     }
 
@@ -129,6 +131,7 @@ public enum Documents {
         case .ticks: r.ticks.map { tickId(date: $0.date, taskId: $0.taskId) }
         case .skips: r.skips.map { skipId(date: $0.date, repeatId: $0.repeatId) }
         case .games: r.games.map { $0.device ?? "unknown" }
+        case .undated: r.undated.map(\.value.id)
         }
     }
 

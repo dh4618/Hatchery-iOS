@@ -34,14 +34,23 @@ public struct TaskForm: Hashable, Sendable {
     public var endDate: DateKey
     public var saveAsPreset: Bool
     public var carryOver: Bool
+    /// A one-off with no day: it waits in its mission, or in Someday (Missions.swift).
+    /// Keep-until-complete means nothing then — it already waits until done.
+    public var noDay: Bool = false
+    /// When it must be done by; blank for none. One-offs only.
+    public var deadline: DateKey = ""
+    /// Kept as they were when editing: the day it first went on a list, and whether it was
+    /// ticked straight from one.
+    public var addedOn: DateKey?
+    public var fromList: Bool = false
 
     /// A new task. Switching to monthly while looking at the 1st already means the 1st.
     public static func adding(goalId: String? = nil, repeats: Bool = false, presetMode: Bool = false,
-                              lockRepeats: Bool = false, date: DateKey, today: DateKey) -> TaskForm {
+                              lockRepeats: Bool = false, date: DateKey, today: DateKey, noDay: Bool = false) -> TaskForm {
         TaskForm(mode: .add, presetMode: presetMode, lockRepeats: lockRepeats, date: date,
                  id: nil, name: "", repeats: repeats, hasTime: false, time: "09:00", goalId: goalId,
                  freq: "weekly", days: Schedule.allDays, monthDays: [Dates.dayOfMonth(date)],
-                 startDate: today, endDate: "", saveAsPreset: false, carryOver: false)
+                 startDate: today, endDate: "", saveAsPreset: false, carryOver: false, noDay: noDay)
     }
 
     /// An existing task, repeat or preset, as the form shows it.
@@ -53,7 +62,19 @@ public struct TaskForm: Hashable, Sendable {
                         freq: (r?.isMonthly ?? false) ? "monthly" : "weekly",
                         days: r?.days ?? Schedule.allDays, monthDays: r?.monthDaysOrFirst ?? [1],
                         startDate: r?.createdDate ?? "", endDate: r?.endDate ?? "",
-                        saveAsPreset: false, carryOver: task.carryOver)
+                        saveAsPreset: false, carryOver: task.carryOver, noDay: false,
+                        deadline: task.deadline ?? "", addedOn: task.addedOn, fromList: task.fromList)
+    }
+
+    /// A task with no day, as the form shows it.
+    public static func editing(_ u: UndatedTask, today: DateKey) -> TaskForm {
+        var form = adding(goalId: u.goalId, date: today, today: today, noDay: true)
+        form.mode = .edit
+        form.id = u.id
+        form.name = u.name
+        form.deadline = u.deadline ?? ""
+        form.addedOn = u.addedOn
+        return form
     }
 
     public static func editing(_ r: RepeatingTask, date: DateKey) -> TaskForm {
@@ -73,6 +94,8 @@ public struct TaskForm: Hashable, Sendable {
         case preset(Preset)
         /// A task on a day, and the preset saved alongside it if that was asked for.
         case task(OneOffTask, on: DateKey, alsoPreset: Preset?)
+        /// A task with no day, waiting in its mission or Someday.
+        case undated(UndatedTask)
     }
 
     /// Whether the save button does anything: a name, and a repeat that does not end
@@ -103,8 +126,13 @@ public struct TaskForm: Hashable, Sendable {
             return .preset(Preset(id: mode == .add ? newId() : (id ?? newId()), name: trimmed, time: when,
                                   goalId: goalId, carryOver: carryOver))
         }
-        let task = OneOffTask(id: mode == .add ? newId() : (id ?? newId()), name: trimmed, time: when,
-                              goalId: goalId, carryOver: carryOver)
+        let taskId = mode == .add ? newId() : (id ?? newId())
+        let due = deadline.isEmpty ? nil : deadline
+        if noDay {
+            return .undated(UndatedTask(id: taskId, name: trimmed, goalId: goalId, deadline: due, addedOn: addedOn ?? today))
+        }
+        let task = OneOffTask(id: taskId, name: trimmed, time: when, goalId: goalId, carryOver: carryOver,
+                              deadline: due, addedOn: addedOn, fromList: fromList)
         let preset = saveAsPreset ? Preset(id: newId(), name: trimmed, time: when, goalId: goalId, carryOver: carryOver) : nil
         return .task(task, on: date, alsoPreset: preset)
     }

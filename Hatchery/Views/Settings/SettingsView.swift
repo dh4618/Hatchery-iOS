@@ -44,8 +44,9 @@ private struct SettingsList: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if world.goals.isEmpty { EmptyNote(text: lang.t("manage.noGoals"), padding: 20) }
-                ForEach(world.goals.filter { !$0.isAchieved }, id: \.id) { goal in
+                // Categories: missions are on their own tab.
+                if world.categories.isEmpty { EmptyNote(text: lang.t("manage.noGoals"), padding: 20) }
+                ForEach(world.categories.filter { !$0.isAchieved }, id: \.id) { goal in
                     goalRow(goal)
                     if iconPickerFor == goal.id { iconGrid(goal) }
                 }
@@ -178,9 +179,6 @@ private struct SettingsList: View {
     private var addGoal: some View {
         if adding {
             VStack(alignment: .leading, spacing: 8) {
-                Segmented(options: [(value: "ongoing", label: lang.t("goal.kindOngoing")), (value: "project", label: lang.t("goal.kindProject"))],
-                          selection: $newKind)
-                Text(lang.t("goal.kindHint")).font(palette.ui(11.5)).foregroundStyle(palette.muted)
                 HStack(spacing: 8) {
                     TextField(lang.t("manage.newGoalName"), text: $newName)
                         .focused($focused)
@@ -210,7 +208,8 @@ private struct SettingsList: View {
     }
 
     private func commitAdd() {
-        guard model.addGoal(name: newName, kind: newKind) else { return }
+        // A category: a mission is made on the Missions tab.
+        guard model.addGoal(name: newName, kind: "ongoing") else { return }
         newName = ""
         newKind = "ongoing"
         adding = false
@@ -218,7 +217,7 @@ private struct SettingsList: View {
 
     @ViewBuilder
     private var achieved: some View {
-        let goals = world.achievedGoals
+        let goals = world.achievedGoals.filter { !$0.isMission }
         if !goals.isEmpty {
             Button {
                 showAchieved.toggle()

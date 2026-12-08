@@ -134,20 +134,25 @@ public struct Game: Codable, Hashable, Sendable {
     /// The hidden achievements whose egg has arrived (Achievements.swift). Any string is kept:
     /// an achievement from a later version is still one already paid.
     public var gifts: [String]
+    /// The day this account's achievable goals became missions (Missions.swift): set by the
+    /// one-off conversion, so it runs once per account, whichever phone gets there first.
+    public var missionsFrom: DateKey?
 
     public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
                 activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
                 activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0,
-                questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = [], gifts: [String] = []) {
+                questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = [], gifts: [String] = [],
+                missionsFrom: DateKey? = nil) {
         self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
         self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
         self.activeFrom = activeFrom; self.debts = debts; self.forgiven = forgiven
         self.questFrom = questFrom; self.claims = claims; self.bonus = bonus; self.gifts = gifts
+        self.missionsFrom = missionsFrom
     }
 
     enum CodingKeys: String, CodingKey {
         case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom, debts, forgiven
-        case questFrom, claims, bonus, gifts
+        case questFrom, claims, bonus, gifts, missionsFrom
     }
 
     /// Reading a save is normalising it: a field of the wrong shape takes its default, an
@@ -183,6 +188,7 @@ public struct Game: Codable, Hashable, Sendable {
         bonus = Array(Set(rawBonus.filter(Game.isDateKey))).sorted()
         var seen = Set<String>()
         gifts = (c.lossy([String].self, .gifts) ?? []).filter { !$0.isEmpty && seen.insert($0).inserted }
+        missionsFrom = c.nonEmptyString(.missionsFrom).flatMap { Game.isDateKey($0) ? $0 : nil }
     }
 
     static func isDateKey(_ s: String) -> Bool {
@@ -209,6 +215,7 @@ public struct Game: Codable, Hashable, Sendable {
         if !claims.isEmpty { try c.encode(claims, forKey: .claims) }
         if !bonus.isEmpty { try c.encode(bonus, forKey: .bonus) }
         if !gifts.isEmpty { try c.encode(gifts, forKey: .gifts) }
+        try c.encodeIfPresent(missionsFrom, forKey: .missionsFrom)
     }
 
     // ---- stars ----

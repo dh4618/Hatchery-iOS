@@ -29,12 +29,6 @@ struct GoalDetailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 head.padding(.bottom, 18)
                 if let goal {
-                    Segmented(options: [(value: "ongoing", label: lang.t("goal.kindOngoing")), (value: "project", label: lang.t("goal.kindProject"))],
-                              selection: Binding(get: { goal.isProject ? "project" : "ongoing" }, set: { model.setKind(goal.id, $0) }))
-                    Text(lang.t("goal.kindHint"))
-                        .font(palette.ui(11.5))
-                        .foregroundStyle(palette.muted)
-                        .padding(.top, 7)
                     // An offer that appears, not a button you can press at any time:
                     // achieving is gated on there being nothing outstanding.
                     if world.log.canAchieve(goal) {

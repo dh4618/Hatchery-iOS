@@ -14,6 +14,9 @@ struct AppShell: View {
             DayPage()
                 .tabItem { Label(lang.t("tab.day"), systemImage: "calendar") }
                 .tag(AppTab.day)
+            MissionsPage()
+                .tabItem { Label(lang.t("tab.missions"), systemImage: "flag") }
+                .tag(AppTab.missions)
             PetPage()
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
@@ -45,6 +48,14 @@ struct AppShell: View {
             CalendarSheet()
                 .ambient(model: model, world: world, palette: palette, lang: lang)
                 .presentationDetents([.height(500), .large])
+        }
+        .sheet(item: $model.planning) { item in
+            PlanSheet(item: item)
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+        }
+        .sheet(item: $model.editingMission) { draft in
+            MissionFormSheet(draft: draft)
+                .ambient(model: model, world: world, palette: palette, lang: lang)
         }
         .sheet(isPresented: $model.showSettings) {
             SettingsView()

@@ -92,6 +92,11 @@ shot day
 if [ "$failed" = 1 ]; then cat "$OUT/why.txt" "$OUT/day.log" 2>/dev/null; exit 1; fi
 shot day-zh -language zh-CN
 shot day-dark -theme dark
+shot missions -tab missions
+shot missions-zh -tab missions -language zh-CN
+shot mission -mission m-hall
+shot someday -mission someday
+shot plan -plan u-paint
 shot pet -tab pet
 shot pet-dark -tab pet -theme dark
 shot store -tab store

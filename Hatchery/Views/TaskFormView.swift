@@ -32,14 +32,18 @@ struct TaskFormView: View {
                         scheduleField
                         datesField
                     }
-                    timeField
+                    if !form.repeats && !form.presetMode { whenField }
+                    if !form.noDay { timeField }
                     goalField
+                    if !form.repeats && !form.presetMode { missionField }
                     if !form.presetMode && form.mode == .add && !form.repeats, let goalId = form.goalId {
                         quickAdd(goalId)
                     }
+                    if !form.repeats && !form.presetMode { deadlineField }
                     if !form.repeats {
                         VStack(spacing: 4) {
-                            Toggle(lang.t("task.keepUntilComplete"), isOn: $form.carryOver)
+                            // A task with no day already waits until it is done.
+                            if !form.noDay { Toggle(lang.t("task.keepUntilComplete"), isOn: $form.carryOver) }
                             if !form.presetMode {
                                 Toggle(lang.t("task.saveAsPreset", ["goal": world.goal(form.goalId)?.name ?? lang.t("common.others")]),
                                        isOn: $form.saveAsPreset)
@@ -193,15 +197,87 @@ struct TaskFormView: View {
         }
     }
 
+    /// Today, another day, or no day at all — a one-off only.
+    private var whenField: some View {
+        field(lang.t("task.when")) {
+            Segmented(options: [
+                (value: 0, label: lang.t("task.whenToday")),
+                (value: 1, label: lang.t("task.whenPick")),
+                (value: 2, label: lang.t("task.whenNoDay")),
+            ], selection: Binding(
+                get: { form.noDay ? 2 : (form.date == world.today ? 0 : 1) },
+                set: { choice in
+                    form.noDay = choice == 2
+                    if choice == 0 { form.date = world.today }
+                    if choice == 1 && form.date == world.today { form.date = Dates.addDays(world.today, 1) }
+                    if form.noDay { form.carryOver = false }
+                }
+            ))
+            if !form.noDay && form.date != world.today {
+                DatePicker("", selection: dayBinding(\.date, blank: world.today), displayedComponents: .date)
+                    .labelsHidden()
+                    .padding(.top, 4)
+            }
+        }
+    }
+
+    /// The mission a one-off is part of, if any. Picking one takes its category with it.
+    @ViewBuilder
+    private var missionField: some View {
+        let missions = world.missions.filter { !$0.isAchieved || form.goalId == $0.id }
+        if !missions.isEmpty {
+            field(lang.t("task.mission")) {
+                FlowLayout(spacing: 8) {
+                    Button(lang.t("task.noMission")) {
+                        if world.goal(form.goalId)?.isMission == true { form.goalId = world.category(of: form.goalId)?.id }
+                    }
+                    .buttonStyle(PillButtonStyle(on: world.goal(form.goalId)?.isMission != true))
+                    ForEach(missions, id: \.id) { mission in
+                        let picked = form.goalId == mission.id
+                        Button { form.goalId = mission.id } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "flag").font(.system(size: 11, weight: .semibold))
+                                Text(mission.name)
+                            }
+                        }
+                        .buttonStyle(PillButtonStyle(on: picked))
+                    }
+                }
+                if form.noDay {
+                    Hint(text: lang.t("task.noDayHint", ["name": world.goal(form.goalId)?.isMission == true
+                        ? world.goal(form.goalId)!.name : lang.t("someday.title")]))
+                        .padding(.top, 4)
+                }
+            }
+        }
+    }
+
+    /// When it must be done by: none, or a date.
+    private var deadlineField: some View {
+        field(lang.t("task.deadline")) {
+            Segmented(options: [(value: false, label: lang.t("task.noDeadline")), (value: true, label: lang.t("task.setDeadline"))],
+                      selection: Binding(get: { !form.deadline.isEmpty },
+                                         set: { form.deadline = $0 ? (form.deadline.isEmpty ? Dates.addDays(world.today, 7) : form.deadline) : "" }))
+            if !form.deadline.isEmpty {
+                DatePicker("", selection: dayBinding(\.deadline, blank: world.today), displayedComponents: .date)
+                    .labelsHidden()
+                    .padding(.top, 4)
+            }
+        }
+    }
+
     private var goalField: some View {
         field(lang.t("task.goal")) {
             FlowLayout(spacing: 8) {
+                // A mission's task is in the mission's category; picking a category takes it
+                // out of the mission.
+                let category = world.category(of: form.goalId)?.id
                 Button(lang.t("common.others")) { form.goalId = nil }
-                    .buttonStyle(PillButtonStyle(on: form.goalId == nil))
+                    .buttonStyle(PillButtonStyle(on: category == nil))
                 // An achieved goal takes no new work, but stays selectable for a task that
                 // already belongs to it, so editing can't silently strip its goal.
-                ForEach(world.goals.filter { !$0.isAchieved || form.goalId == $0.id }, id: \.id) { goal in
-                    let picked = form.goalId == goal.id
+                ForEach(world.categories.filter { !$0.isAchieved || category == $0.id }, id: \.id) { goal in
+                    let picked = category == goal.id
                     Button {
                         form.goalId = goal.id
                     } label: {

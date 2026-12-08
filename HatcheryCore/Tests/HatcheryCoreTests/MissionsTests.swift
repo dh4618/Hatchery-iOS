@@ -266,3 +266,61 @@ struct MissionConversionTests {
         #expect(Missions.converting(days: days, recurring: repeats, presets: presets, goals: [home], today: today).isEmpty)
     }
 }
+
+@Suite("Missions: the Day page, the form and the conversion marker")
+struct MissionScreenRuleTests {
+    @Test func theDayPageGroupsByCategoryWithEarlierFirst() {
+        let days: [DateKey: Day] = [
+            day(-2): Day(oneOff: [OneOffTask(id: "parcel", name: "Parcel", goalId: "home", carryOver: true)]),
+            today: Day(oneOff: [OneOffTask(id: "van", name: "Van", goalId: "move"),
+                                OneOffTask(id: "plants", name: "Plants", goalId: "home"),
+                                OneOffTask(id: "passport", name: "Passport", goalId: "trip")]),
+        ]
+        let l = log(days)
+        let view = DayView(tasks: l.tasks(on: today), completed: [:], goals: goals, filter: nil, missions: true)
+        let shape = view.sections.map { s -> String in
+            switch s.kind {
+            case .earlier: "earlier:" + s.tasks.map(\.id).joined(separator: ",")
+            case .timed: "timed"
+            case .goal(let g): g.id + ":" + s.tasks.map(\.id).joined(separator: ",")
+            case .others: "others:" + s.tasks.map(\.id).joined(separator: ",")
+            }
+        }
+        #expect(shape == ["earlier:parcel", "home:van,plants", "others:passport"], "a mission's task under its category")
+        #expect(view.perGoal["home"]?.total == 3 && view.perGoal["move"] == nil, "pills are categories")
+        let home = DayView(tasks: l.tasks(on: today), completed: [:], goals: goals, filter: .goal("home"), missions: true)
+        #expect(home.tasks.map(\.id).sorted() == ["parcel", "plants", "van"])
+        let old = DayView(tasks: l.tasks(on: today), completed: [:], goals: goals, filter: nil)
+        #expect(!old.sections.contains { $0.kind == .earlier }, "the prototype's layout without missions")
+    }
+
+    @Test func theFormSavesATaskWithNoDayOrADeadline() {
+        var form = TaskForm.adding(goalId: "move", date: today, today: today, noDay: true)
+        form.name = " Boxes "
+        form.deadline = day(4)
+        #expect(form.outcome(today: today, newId: { "n" }) == .undated(UndatedTask(id: "n", name: "Boxes", goalId: "move", deadline: day(4), addedOn: today)))
+        form.noDay = false
+        form.carryOver = true
+        #expect(form.outcome(today: today, newId: { "n" })
+                == .task(OneOffTask(id: "n", name: "Boxes", goalId: "move", carryOver: true, deadline: day(4)), on: today, alsoPreset: nil))
+
+        let u = UndatedTask(id: "u", name: "Oven", goalId: "move", deadline: day(9), addedOn: day(-3))
+        var edit = TaskForm.editing(u, today: today)
+        #expect(edit.outcome(today: today, newId: { "x" }) == .undated(u), "editing keeps the id and when it was added")
+        edit.noDay = false
+        edit.date = day(1)
+        #expect(edit.outcome(today: today, newId: { "x" }) == .task(u.planned(on: day(1)), on: day(1), alsoPreset: nil))
+    }
+
+    @Test func theConversionMarkerIsKeptByMergingAndJoining() throws {
+        let a = SavedGame(Game(baseline: 0, missionsFrom: day(-1)), at: Date(timeIntervalSince1970: 1))
+        let b = SavedGame(Game(baseline: 0, missionsFrom: day(-3)), at: Date(timeIntervalSince1970: 2))
+        let c = SavedGame(Game(baseline: 0), at: Date(timeIntervalSince1970: 3))
+        #expect(Game.merging([a, b, c]).missionsFrom == day(-3))
+        #expect(Game(baseline: 0).combining(Game(baseline: 0, missionsFrom: today)).missionsFrom == today)
+        let back = try JSONDecoder().decode(Game.self, from: JSONEncoder().encode(Game(baseline: 0, missionsFrom: today)))
+        #expect(back.missionsFrom == today)
+        let json = String(decoding: try JSONEncoder().encode(Game(baseline: 0)), as: UTF8.self)
+        #expect(!json.contains("missionsFrom"), "written only once set")
+    }
+}

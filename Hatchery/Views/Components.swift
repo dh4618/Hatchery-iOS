@@ -7,13 +7,15 @@ import HatcheryStore
 struct SectionLabel: View {
     let text: String
     var size: CGFloat = 11
+    /// "From earlier" is in the accent; everything else in the muted colour.
+    var color: Color?
     @Environment(\.palette) private var palette
 
     var body: some View {
         Text(text.uppercased())
             .font(palette.ui(size, weight: .semibold))
             .tracking(size * 0.1)
-            .foregroundStyle(palette.muted)
+            .foregroundStyle(color ?? palette.muted)
     }
 }
 

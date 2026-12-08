@@ -1,5 +1,8 @@
 // The day page as data: which tasks show under the goal filter, the sections they fall
 // into and in what order, and the counts on the goal pills.
+//
+// The pills and sections are categories. A mission's task falls under the mission's
+// category (Missions.swift), or Others when it has none; the row says which mission.
 
 public enum GoalFilter: Hashable, Sendable {
     case goal(String)
@@ -9,6 +12,8 @@ public enum GoalFilter: Hashable, Sendable {
 
 public struct DayView: Sendable {
     public enum SectionKind: Hashable, Sendable {
+        /// Keep-until-complete tasks carried from earlier days, first of all.
+        case earlier
         case timed
         case goal(Goal)
         case others
@@ -33,14 +38,28 @@ public struct DayView: Sendable {
     /// them is selected. Tasks with no goal id count under `Goals.noGoalId`.
     public var perGoal: [String: Count]
 
-    public init(tasks all: [TaskInstance], completed: [String: Bool], goals: [Goal], filter: GoalFilter?) {
+    /// `missions` lays the page out as the apps do since missions: carried tasks first in
+    /// "From earlier", and sections and pills by category. Without it, the web prototype's
+    /// layout, which the parity cases hold it to: every goal its own section and pill.
+    public init(tasks all: [TaskInstance], completed: [String: Bool], goals allGoals: [Goal], filter: GoalFilter?,
+                missions: Bool = false) {
         let isDone = { (t: TaskInstance) in completed[t.id] == true }
+        let goals = missions ? allGoals.filter { !$0.isMission } : allGoals
+        let parent = missions
+            ? Dictionary(allGoals.filter(\.isMission).map { ($0.id, $0.parentId) }, uniquingKeysWith: { a, _ in a })
+            : [:]
+        // A task's category: its goal's, or for a mission's task, the mission's.
+        let category = { (t: TaskInstance) -> String? in
+            guard let id = t.goalId else { return nil }
+            if let p = parent[id] { return p }
+            return id
+        }
         // The filter's "others" is tasks with no goal at all; the section of that name is
         // wider — no goal *we can find* — so a task whose goal was deleted still shows.
         switch filter {
         case nil: tasks = all
-        case .noGoal: tasks = all.filter { $0.goalId == nil }
-        case .goal(let id): tasks = all.filter { $0.goalId == id }
+        case .noGoal: tasks = all.filter { category($0) == nil }
+        case .goal(let id): tasks = all.filter { category($0) == id }
         }
 
         // Everything with a time first in time order, then a group per goal in the pills'
@@ -49,25 +68,28 @@ public struct DayView: Sendable {
         // added in.
         let doneLast = { (a: TaskInstance, b: TaskInstance) in !isDone(a) && isDone(b) }
         var sections: [Section] = []
-        let timed = tasks.filter { $0.time != nil }.stableSorted { a, b in
+        let earlier = missions ? tasks.filter { $0.carriedFrom != nil }.stableSorted(by: doneLast) : []
+        if !earlier.isEmpty { sections.append(Section(kind: .earlier, tasks: earlier)) }
+        let own = missions ? tasks.filter { $0.carriedFrom == nil } : tasks
+        let timed = own.filter { $0.time != nil }.stableSorted { a, b in
             if isDone(a) != isDone(b) { return !isDone(a) }
             return a.time! < b.time!
         }
         if !timed.isEmpty { sections.append(Section(kind: .timed, tasks: timed)) }
-        let untimed = tasks.filter { $0.time == nil }
+        let untimed = own.filter { $0.time == nil }
         for goal in goals {
-            let items = untimed.filter { $0.goalId == goal.id }.stableSorted(by: doneLast)
+            let items = untimed.filter { category($0) == goal.id }.stableSorted(by: doneLast)
             if !items.isEmpty { sections.append(Section(kind: .goal(goal), tasks: items)) }
         }
         let known = Set(goals.map(\.id))
-        let others = untimed.filter { $0.goalId.map { !known.contains($0) } ?? true }.stableSorted(by: doneLast)
+        let others = untimed.filter { category($0).map { !known.contains($0) } ?? true }.stableSorted(by: doneLast)
         if !others.isEmpty { sections.append(Section(kind: .others, tasks: others)) }
         self.sections = sections
 
         done = tasks.filter(isDone).count
         var perGoal: [String: Count] = [:]
         for t in all {
-            let key = t.goalId ?? Goals.noGoalId
+            let key = category(t) ?? Goals.noGoalId
             perGoal[key, default: Count()].total += 1
             if isDone(t) { perGoal[key, default: Count()].done += 1 }
         }

@@ -96,6 +96,12 @@ public struct Waiting: Hashable, Sendable, Identifiable {
     /// The day it is still stored on, for a task that went back to the list from one; nil
     /// for an undated task.
     public var storedOn: DateKey?
+
+    public init(id: String, name: String, goalId: String? = nil, missionId: String? = nil, deadline: DateKey? = nil,
+                addedOn: DateKey? = nil, missedOn: DateKey? = nil, storedOn: DateKey? = nil) {
+        self.id = id; self.name = name; self.goalId = goalId; self.missionId = missionId; self.deadline = deadline
+        self.addedOn = addedOn; self.missedOn = missedOn; self.storedOn = storedOn
+    }
 }
 
 /// How a deadline reads.

@@ -8,7 +8,9 @@ import HatcheryStore
 /// pairs from the command line for free:
 ///
 ///     -demo 1                 the made-up week, in memory
-///     -tab pet                day · pet · store · progress
+///     -tab pet                day · missions · pet · store · progress
+///     -mission m-hall         the Missions tab open on a mission (or someday)
+///     -plan u-paint           the plan sheet open on a waiting task
 ///     -theme dark             light · dark
 ///     -petsSleep 1            pets sleep through their hours (by the simulator's clock)
 ///     -language zh-CN         en · zh-CN
@@ -36,10 +38,18 @@ enum Demo {
         do { try seed(model.local.ledger, today: model.today) } catch { print("Demo: could not seed: \(error)") }
         model.refresh()
         switch defaults.string(forKey: "tab") {
+        case "missions": model.tab = .missions
         case "pet": model.tab = .pet
         case "store": model.tab = .store
         case "progress": model.tab = .progress
         default: model.tab = .day
+        }
+        if let mission = defaults.string(forKey: "mission") {
+            model.tab = .missions
+            model.missionPath = [mission == "someday" ? .someday : .mission(mission)]
+        }
+        if let id = defaults.string(forKey: "plan") {
+            model.planning = (try? model.world())?.waiting.first { $0.id == id }
         }
         if let goal = defaults.string(forKey: "goal") {
             model.showSettings = true
@@ -63,7 +73,11 @@ enum Demo {
 
         try ledger.save(Goal(id: "g-fitness", name: "Fitness", icon: "dumbbell"))
         try ledger.save(Goal(id: "g-home", name: "Home", icon: "leaf"))
-        try ledger.save(Goal(id: "g-reading", name: "Read Middlemarch", kind: "project", icon: "book"))
+        try ledger.save(Goal(id: "g-learning", name: "Learning", icon: "book"))
+        // Two missions, one under each of two categories, each with a deadline.
+        try ledger.save(Goal(id: "g-reading", name: "Read Middlemarch", kind: "project", icon: "book",
+                             parentId: "g-learning", deadline: day(12)))
+        try ledger.save(Goal(id: "m-hall", name: "Repaint the hall", kind: "project", parentId: "g-home", deadline: day(5)))
 
         let run = RepeatingTask(id: "r-run", name: "Morning run", time: "07:00", goalId: "g-fitness",
                                 freq: "weekly", days: [1, 3, 5, 6], createdDate: day(-20))
@@ -84,6 +98,17 @@ enum Demo {
         try ledger.save(OneOffTask(id: "t-ch2", name: "Chapters 6–10", goalId: "g-reading", carryOver: true), on: day(-1))
         try ledger.save(OneOffTask(id: "t-laundry1", name: "Laundry", goalId: "g-home"), on: day(-6))
         try ledger.save(OneOffTask(id: "t-laundry2", name: "Laundry", goalId: "g-home"), on: day(-2))
+
+        // Waiting with no day: in the missions, and in Someday.
+        for u in [
+            UndatedTask(id: "u-paint", name: "Buy paint", goalId: "m-hall", deadline: day(2), addedOn: day(-8)),
+            UndatedTask(id: "u-tape", name: "Tape the edges", goalId: "m-hall", addedOn: day(-8)),
+            UndatedTask(id: "u-ch3", name: "Chapters 11–15", goalId: "g-reading", addedOn: day(-10)),
+            UndatedTask(id: "u-ch4", name: "Chapters 16–20", goalId: "g-reading", addedOn: day(-10)),
+            UndatedTask(id: "u-juggle", name: "Learn to juggle", addedOn: day(-24)),
+            UndatedTask(id: "u-photos", name: "Sort old photos", addedOn: day(-3)),
+        ] { try ledger.save(u) }
+        try ledger.save(OneOffTask(id: "t-sand", name: "Sand the skirting", goalId: "m-hall", addedOn: day(-8)), on: day(1))
 
         // Nine days in a row of something done, and today under way.
         for n in -9 ... -1 {
@@ -119,7 +144,9 @@ enum Demo {
             // open on the week rather than on a reward waiting to be collected.
             questFrom: today,
             claims: [today: [1]],
-            gifts: ["streak-5"]
+            gifts: ["streak-5"],
+            // Already on missions: nothing to convert.
+            missionsFrom: day(-30)
         ))
     }
 }
