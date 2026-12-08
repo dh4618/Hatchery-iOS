@@ -14,12 +14,12 @@ struct MissionsPage: View {
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
-    @State private var path: [MissionRoute] = []
     @State private var showAchieved = false
 
     var body: some View {
+        @Bindable var model = model
         TabScaffold {
-            NavigationStack(path: $path) {
+            NavigationStack(path: $model.missionPath) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack {

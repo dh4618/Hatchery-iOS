@@ -111,6 +111,9 @@ final class AppModel {
     var planning: Waiting?
     /// A mission being made or changed.
     var editingMission: MissionDraft?
+    /// What the Missions tab has open over its list: a mission or Someday. Kept here, so it
+    /// is as you left it when you come back from another tab.
+    var missionPath: [MissionRoute] = []
     var confirm: Confirmation?
     var backup: BackupSheet?
     /// Why the last change was not saved, until one is.
