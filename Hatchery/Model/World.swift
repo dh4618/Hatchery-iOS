@@ -85,10 +85,15 @@ struct World: Sendable {
     var planToday: (show: Bool, items: [Waiting], preticked: Set<String>) {
         Missions.planToday(waiting, lastTicked: lastTicked, today: today)
     }
-    /// The pet that remembers, on the Pet tab: the one on show if it has hatched, else the
-    /// first hatched. Nil with none hatched: an egg remembers nothing.
+    /// The pet that remembers, on the Pet tab: one whose name you know (the one on show if
+    /// so), else the one on show if it has hatched, else the first hatched. Nil with none
+    /// hatched: an egg remembers nothing.
     var rememberingPet: (species: String, stage: Stage)? {
-        let hatched = game.creatures.first { $0.id == game.activeId } ?? game.creatures.first
+        let known = game.knownSpecies
+        let all = game.creatures.filter { $0.species != nil }
+        let hatched = all.first { $0.id == game.activeId && known.contains($0.species!) }
+            ?? all.first { known.contains($0.species!) }
+            ?? all.first { $0.id == game.activeId } ?? all.first
         guard let pet = hatched, let species = pet.species else { return nil }
         let stage = Game.stage(pet.progress, tier: Tier.of(species))
         return stage == .egg ? nil : (species, stage)
