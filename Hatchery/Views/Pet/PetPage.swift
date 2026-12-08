@@ -22,6 +22,7 @@ struct PetPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     RoomView().padding(.bottom, 16)
+                    PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                     VStack(alignment: .leading, spacing: 0) {
                         FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
                         FeedingCard()

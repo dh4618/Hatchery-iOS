@@ -185,6 +185,9 @@ extension Game {
         next.bonus = Array(Set(copies.flatMap(\.game.bonus))).sorted()
         next.gifts = Game.union(copies.map(\.game.gifts))
         next.missionsFrom = copies.compactMap(\.game.missionsFrom).min()
+        next.missionChests = copies.reduce(into: [String: Int]()) { all, copy in
+            all.merge(copy.game.missionChests) { Swift.max($0, $1) }
+        }
         var owned: [String] = []
         for id in byRecency.flatMap(\.game.owned) where !owned.contains(id) { owned.append(id) }
         next.owned = owned

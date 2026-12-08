@@ -126,6 +126,7 @@ extension Game {
         next.bonus = Array(Set(bonus + other.bonus)).sorted()
         next.gifts = Game.union([gifts, other.gifts])
         next.missionsFrom = [missionsFrom, other.missionsFrom].compactMap { $0 }.min()
+        next.missionChests = missionChests.merging(other.missionChests) { Swift.max($0, $1) }
         var joined = next
         joined.forgiven = 0
         next.forgiven += questStars + other.questStars - joined.questStars

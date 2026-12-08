@@ -97,12 +97,12 @@ public enum BonusState: String, Hashable, Sendable {
 }
 
 extension Game {
-    /// Every star the quest has paid: its milestones, and the bonuses.
+    /// Every star the quest has paid: its milestones, the bonuses, and the mission chests.
     public var questStars: Int {
         let milestones = claims.values.reduce(0) { n, ats in
             n + Quest.milestones.filter { ats.contains($0.at) }.reduce(0) { $0 + $1.stars }
         }
-        return milestones + bonus.count * Quest.bonusStars
+        return milestones + bonus.count * Quest.bonusStars + missionChests.values.reduce(0, +)
     }
 
     /// Collect one reward: nil unless it is waiting.

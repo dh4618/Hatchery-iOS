@@ -32,6 +32,8 @@ struct World: Sendable {
     /// achieved — and when each mission was last ticked, which breaks Up next's ties.
     let waiting: [Waiting]
     let lastTicked: [String: DateKey]
+    /// Missions achieved whose chest is waiting to be collected (MissionExtras.swift).
+    let chests: [MissionChest]
 
     init(snapshot: Snapshot, today: DateKey) {
         self.snapshot = snapshot
@@ -49,6 +51,7 @@ struct World: Sendable {
         allDone = Quest.earnsBonus(tasks: todays.count, done: todays.filter { done[$0.id] == true }.count)
         waiting = Missions.waiting(undated: snapshot.undated, log: log, goals: snapshot.goals)
         lastTicked = Missions.lastTicked(log, goals: snapshot.goals)
+        chests = Missions.chestsWaiting(goals: snapshot.goals, log: log, undated: snapshot.undated, game: game)
         bonus = game.bonusState(today: today, allDone: allDone)
         facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today)
         gift = game.giftsWaiting(facts).first
@@ -71,6 +74,29 @@ struct World: Sendable {
     /// What is waiting in one mission, or in Someday for nil.
     func waiting(in missionId: String?) -> [Waiting] {
         waitingInOrder.filter { $0.missionId == missionId }
+    }
+    /// Something on the Missions tab wants a look: a task missed, or a mission gone quiet.
+    /// A dot on the tab says so.
+    var missionsNeedLook: Bool {
+        waiting.contains { $0.missedOn != nil }
+            || missions.contains { !$0.isAchieved && Missions.isQuiet($0.id, log: log, undated: undated) }
+    }
+    /// Plan today's list and which are ticked to start with.
+    var planToday: (show: Bool, items: [Waiting], preticked: Set<String>) {
+        Missions.planToday(waiting, lastTicked: lastTicked, today: today)
+    }
+    /// The pet that remembers, on the Pet tab: one whose name you know (the one on show if
+    /// so), else the one on show if it has hatched, else the first hatched. Nil with none
+    /// hatched: an egg remembers nothing.
+    var rememberingPet: (species: String, stage: Stage)? {
+        let known = game.knownSpecies
+        let all = game.creatures.filter { $0.species != nil }
+        let hatched = all.first { $0.id == game.activeId && known.contains($0.species!) }
+            ?? all.first { known.contains($0.species!) }
+            ?? all.first { $0.id == game.activeId } ?? all.first
+        guard let pet = hatched, let species = pet.species else { return nil }
+        let stage = Game.stage(pet.progress, tier: Tier.of(species))
+        return stage == .egg ? nil : (species, stage)
     }
     /// A task's deadline as it reads: the earlier of its own and its mission's.
     func deadline(_ own: DateKey?, goalId: String?) -> DateKey? { Missions.deadline(own: own, goalId: goalId, goals: goals) }

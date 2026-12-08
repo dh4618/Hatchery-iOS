@@ -17,6 +17,8 @@ struct AppShell: View {
             MissionsPage()
                 .tabItem { Label(lang.t("tab.missions"), systemImage: "flag") }
                 .tag(AppTab.missions)
+                // A dot when something is missed or a mission has gone quiet.
+                .badge(world.missionsNeedLook ? Text("") : nil)
             PetPage()
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
@@ -33,6 +35,9 @@ struct AppShell: View {
         .overlay {
             if model.isStoreComplete, let reward = world.pending.first {
                 RewardPopup(reward: reward)
+            } else if model.isStoreComplete, let chest = world.chests.first {
+                // A finished mission's chest, after any quest reward.
+                MissionChestPopup(chest: chest)
             } else if model.isStoreComplete, let gift = world.gift, world.giftFits {
                 // A hidden achievement's egg, after any quest reward, once there is room.
                 GiftPopup(gift: gift)
@@ -48,6 +53,10 @@ struct AppShell: View {
             CalendarSheet()
                 .ambient(model: model, world: world, palette: palette, lang: lang)
                 .presentationDetents([.height(500), .large])
+        }
+        .sheet(isPresented: $model.showPlanDay) {
+            PlanDaySheet()
+                .ambient(model: model, world: world, palette: palette, lang: lang)
         }
         .sheet(item: $model.planning) { item in
             PlanSheet(item: item)

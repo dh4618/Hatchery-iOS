@@ -11,6 +11,8 @@ import HatcheryStore
 ///     -tab pet                day · missions · pet · store · progress
 ///     -mission m-hall         the Missions tab open on a mission (or someday)
 ///     -plan u-paint           the plan sheet open on a waiting task
+///     -planDay 1              Plan today open
+///     -chest 1                a mission just achieved, its chest waiting
 ///     -theme dark             light · dark
 ///     -petsSleep 1            pets sleep through their hours (by the simulator's clock)
 ///     -language zh-CN         en · zh-CN
@@ -35,7 +37,10 @@ enum Demo {
     static func prepare(_ model: AppModel) {
         guard isOn else { return }
         let defaults = UserDefaults.standard
-        do { try seed(model.local.ledger, today: model.today) } catch { print("Demo: could not seed: \(error)") }
+        do {
+            try seed(model.local.ledger, today: model.today)
+            if defaults.bool(forKey: "chest") { try seedChest(model.local.ledger, today: model.today) }
+        } catch { print("Demo: could not seed: \(error)") }
         model.refresh()
         switch defaults.string(forKey: "tab") {
         case "missions": model.tab = .missions
@@ -51,6 +56,7 @@ enum Demo {
         if let id = defaults.string(forKey: "plan") {
             model.planning = (try? model.world())?.waiting.first { $0.id == id }
         }
+        if defaults.bool(forKey: "planDay") { model.showPlanDay = true }
         if let goal = defaults.string(forKey: "goal") {
             model.showSettings = true
             model.settingsPath = [goal]
@@ -64,6 +70,18 @@ enum Demo {
             model.openAddTask(goalId: "g-home", repeats: true)
             model.taskDraft?.form.freq = "monthly"
         default: break
+        }
+    }
+
+    /// A third mission, its four tasks done and achieved today: its chest waits.
+    @MainActor
+    static func seedChest(_ ledger: Ledger, today: DateKey) throws {
+        let day = { (n: Int) in Dates.addDays(today, n) }
+        try ledger.save(Goal(id: "m-bulbs", name: "Plant the bulbs", kind: "project", achievedDate: today, parentId: "g-home"))
+        for (i, name) in ["Buy bulbs", "Dig the bed", "Plant tulips", "Plant crocuses"].enumerated() {
+            let date = day(i - 6)
+            try ledger.save(OneOffTask(id: "t-bulb\(i)", name: name, goalId: "m-bulbs", addedOn: day(-9)), on: date)
+            try ledger.setDone(true, task: "t-bulb\(i)", on: date, tickedOn: date)
         }
     }
 

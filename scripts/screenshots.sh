@@ -97,6 +97,8 @@ shot missions-zh -tab missions -language zh-CN
 shot mission -mission m-hall
 shot someday -mission someday
 shot plan -plan u-paint
+shot plan-day -planDay 1
+shot mission-chest -chest 1
 shot pet -tab pet
 shot pet-dark -tab pet -theme dark
 shot store -tab store
