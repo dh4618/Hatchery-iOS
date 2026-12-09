@@ -160,17 +160,32 @@ public enum Placement {
     /// Who stands where on one visit to the room. Visit 0 is the even layout in id order;
     /// any other shuffles the order and moves each pet up to a quarter of the spacing off its
     /// even place, so every look into the room finds them moved, and no two ever meet.
-    public static func scattered(_ ids: [String], in area: (lo: Double, hi: Double), visit: UInt32) -> [(id: String, x: Double)] {
+    ///
+    /// `keep`: pets that stay exactly where they were (asleep, they haven't moved), each at
+    /// its remembered spot. Each takes the even place nearest it, and the others share out the
+    /// places left. Returned in place order, left to right.
+    public static func scattered(_ ids: [String], in area: (lo: Double, hi: Double), visit: UInt32,
+                                 keep: [String: Double] = [:]) -> [(id: String, x: Double)] {
         let sorted = ids.sorted()
-        guard visit != 0 else { return Array(zip(sorted, spreadOut(sorted.count, in: area))).map { ($0.0, $0.1) } }
-        let seed = { (id: String) in Seeds.fromId("\(id)#\(visit)") }
-        let order = sorted.sorted { (seed($0), $0) < (seed($1), $1) }
-        let xs = spreadOut(order.count, in: area)
+        let xs = spreadOut(sorted.count, in: area)
         let gap = xs.count > 1 ? xs[1] - xs[0] : area.hi - area.lo
-        return order.enumerated().map { i, id in
-            let r = Double(Seeds.at(seed(id), 1) % 1001) / 1000 - 0.5
-            return (id, min(area.hi, max(area.lo, xs[i] + r * gap / 2)))
+        var free = Array(xs.indices)
+        var placed: [(slot: Int, id: String, x: Double)] = []
+        for id in sorted {
+            guard let x = keep[id], let nearest = free.min(by: { abs(xs[$0] - x) < abs(xs[$1] - x) }) else { continue }
+            free.removeAll { $0 == nearest }
+            placed.append((nearest, id, min(area.hi, max(area.lo, x))))
         }
+        let seed = { (id: String) in Seeds.fromId("\(id)#\(visit)") }
+        let moving = sorted.filter { keep[$0] == nil }
+        let order = visit == 0 ? moving : moving.sorted { (seed($0), $0) < (seed($1), $1) }
+        for (k, id) in order.enumerated() {
+            let slot = free[k]
+            if visit == 0 { placed.append((slot, id, xs[slot])); continue }
+            let r = Double(Seeds.at(seed(id), 1) % 1001) / 1000 - 0.5
+            placed.append((slot, id, min(area.hi, max(area.lo, xs[slot] + r * gap / 2))))
+        }
+        return placed.sorted { $0.slot < $1.slot }.map { ($0.id, $0.x) }
     }
 
     /// Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With

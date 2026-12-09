@@ -89,10 +89,40 @@ final class AppModel {
     var tab: AppTab = .day {
         // Each look into the room finds the pets somewhere new, as if they moved about while
         // you were away (Placement.scattered). The demo keeps them still, for its screenshots.
-        didSet { if tab == .pet && oldValue != .pet && !Demo.isOn { roomVisit = UInt32.random(in: 1 ... .max) } }
+        // A pet asleep (Pets can sleep) hasn't moved, so it stays where it was.
+        didSet {
+            if oldValue == .pet && tab != .pet { saveRoomSpots() }
+            if tab == .pet && oldValue != .pet && !Demo.isOn {
+                roomKeep = roomSpots.filter { sleeping.contains($0.key) }
+                roomVisit = UInt32.random(in: 1 ... .max)
+            }
+        }
     }
     /// Which visit to the room this is: 0 is the even layout.
     var roomVisit: UInt32 = 0
+    /// The pets that stay put on this visit, at their spots: those asleep when it began.
+    var roomKeep: [String: Double] = [:]
+    /// Where each pet stood when the room was last drawn, as a share of its width: written by
+    /// the room itself, so not watched, and kept between launches.
+    @ObservationIgnored var roomSpots: [String: Double] = AppModel.loadRoomSpots()
+
+    /// The hatched pets asleep right now, with Pets can sleep on.
+    private var sleeping: Set<String> {
+        guard petsSleep else { return [] }
+        let residents = World(snapshot: snapshot, today: today).game.residents
+        return Set(residents.filter { $0.stage != .egg && Sleep.isAsleep($0.species, stage: $0.stage, hour: hour) }.map(\.id))
+    }
+
+    static let roomSpotsKey = "roomSpots"
+
+    private static func loadRoomSpots() -> [String: Double] {
+        (UserDefaults.standard.dictionary(forKey: roomSpotsKey) as? [String: Double]) ?? [:]
+    }
+
+    private func saveRoomSpots() {
+        guard !Demo.isOn else { return }
+        UserDefaults.standard.set(roomSpots, forKey: Self.roomSpotsKey)
+    }
     var selectedDate: DateKey
     var goalFilter: GoalFilter?
     var showCalendar = false

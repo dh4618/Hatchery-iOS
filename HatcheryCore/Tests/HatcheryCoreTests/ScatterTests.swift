@@ -40,4 +40,22 @@ struct ScatterTests {
         #expect(xs.allSatisfy { abs($0 - 0.6) <= 0.15 + 1e-9 })
         #expect(Set(xs).count > 5)
     }
+
+    @Test func aSleepingPetStaysWhereItWasAndTheOthersMoveAroundIt() {
+        let first = Placement.scattered(ids, in: area, visit: 3)
+        let b = first.first { $0.id == "b" }!
+        let gap = Placement.spreadOut(5, in: area)[1] - Placement.spreadOut(5, in: area)[0]
+        var moved = false
+        for visit: UInt32 in 4 ... 30 {
+            let next = Placement.scattered(ids, in: area, visit: visit, keep: ["b": b.x])
+            #expect(next.first { $0.id == "b" }!.x == b.x)
+            #expect(Set(next.map(\.id)) == Set(ids))
+            let xs = next.map(\.x)
+            for i in 1 ..< xs.count { #expect(xs[i] - xs[i - 1] >= gap / 2 - 1e-9) }
+            // In the same place in the order too, so it stays in its lane.
+            #expect(next.firstIndex { $0.id == "b" } == first.firstIndex { $0.id == "b" })
+            if next.map(\.id) != first.map(\.id) { moved = true }
+        }
+        #expect(moved, "the awake ones still move")
+    }
 }
