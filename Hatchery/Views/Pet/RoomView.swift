@@ -50,7 +50,9 @@ struct RoomView: View {
         let roomW = Double(width / s)
         let placed = Placement.scattered(walkers.map(\.id),
                                          in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW),
-                                         visit: model.roomVisit)
+                                         visit: model.roomVisit, keep: model.roomKeep)
+        // Remembered, so a pet asleep next time stays here.
+        model.roomSpots = Dictionary(uniqueKeysWithValues: placed.map { ($0.id, $0.x) })
         let lanes = Placement.lanes(for: placed.map(\.x))
         var floor: [String: (x: Double, top: Int)] = [:]
         for (i, spot) in placed.enumerated() {
