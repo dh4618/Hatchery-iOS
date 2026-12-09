@@ -137,6 +137,7 @@ final class AppModel {
     /// Plan today is open.
     var showPlanDay = false
     private var languageChoice: Language
+    private var dateStyleChoice: DateStyle
 
     /// The theme on screen: the one chosen, or with the time of day if that is on.
     var theme: ThemeId {
@@ -321,6 +322,15 @@ final class AppModel {
         }
     }
 
+    /// How dates are written (DateStyle). "31 Jan 2027" to start with.
+    var dateStyle: DateStyle {
+        get { dateStyleChoice }
+        set {
+            dateStyleChoice = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: Self.dateStyleKey)
+        }
+    }
+
     var language: Language {
         get { languageChoice }
         set {
@@ -345,6 +355,7 @@ final class AppModel {
     static let deadlineReminderKey = "notify.deadlines"
     static let sundayNudgeKey = "notify.sunday"
     static let languageKey = "language"
+    static let dateStyleKey = "dateStyle"
 
     init(local: LocalStore, accounts: Accounts?, now: Date = Date()) {
         self.local = local
@@ -365,6 +376,7 @@ final class AppModel {
         noteLaterDay = defaults.string(forKey: Self.noteLaterKey)
         hour = Calendar.current.component(.hour, from: now)
         languageChoice = defaults.string(forKey: Self.languageKey).flatMap(Language.init(rawValue:)) ?? .fallback
+        dateStyleChoice = defaults.string(forKey: Self.dateStyleKey).flatMap(DateStyle.init(rawValue:)) ?? .named
         local.onChange = { [weak self, weak local] in if let local { self?.storeChanged(from: local) } }
         refresh()
         accounts?.listen { [weak self] user in self?.signedIn(user) }
@@ -413,7 +425,7 @@ final class AppModel {
         if changed === store { refresh() }
     }
 
-    var lang: Lang { Lang(language: language) }
+    var lang: Lang { Lang(language: language, dateStyle: dateStyle) }
     var palette: Palette { theme.palette }
 
     /// What is saved right now.

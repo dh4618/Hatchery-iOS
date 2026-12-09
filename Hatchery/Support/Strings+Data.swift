@@ -434,6 +434,7 @@ enum Strings {
         "mission.dueSoonOverdue": "{n} overdue",
         "task.afterMission": "After {name}'s deadline, {date}. The earlier one counts.",
         "plan.move": "Move to another day",
+        "prefs.dateFormat": "Date format",
     ]
 
     static let zhCN: [String: String] = [
@@ -840,5 +841,6 @@ enum Strings {
         "mission.dueSoonOverdue": "{n} 项已逾期",
         "task.afterMission": "晚于「{name}」的截止日期（{date}），以较早的为准。",
         "plan.move": "改到其他日期",
+        "prefs.dateFormat": "日期格式",
     ]
 }

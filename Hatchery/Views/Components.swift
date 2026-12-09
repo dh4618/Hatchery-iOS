@@ -321,3 +321,79 @@ struct FlowLayout: Layout {
         return rows
     }
 }
+
+/// Picking a date in a form: a choice of segments, the last of which is the date. Choosing
+/// it opens a calendar right under the segments and the segment then shows the date, written
+/// as the app writes dates (Preferences → Date format); picking a day folds the calendar away,
+/// and tapping the date again opens or closes it. With no `noneLabel` a date is always set, and
+/// the one segment simply opens and closes the calendar.
+struct DateSegments: View {
+    /// "None", "No end": the segment for no date at all.
+    var noneLabel: String?
+    /// What the date segment says while there is no date.
+    let pickLabel: String
+    /// The date, "" for none.
+    @Binding var date: DateKey
+    /// Where the date starts when the date segment is first chosen.
+    let fallback: () -> DateKey
+    /// The earliest day that can be picked, if any.
+    var from: DateKey?
+    @Environment(\.lang) private var lang
+    @State private var open = false
+
+    var body: some View {
+        let dateLabel = date.isEmpty ? pickLabel : lang.fullDate(date)
+        VStack(alignment: .leading, spacing: 8) {
+            if let noneLabel {
+                Segmented(options: [(value: false, label: noneLabel), (value: true, label: dateLabel)],
+                          selection: Binding(get: { !date.isEmpty }, set: { on in
+                              if on {
+                                  // Chosen anew: a date and the calendar. Already chosen: the
+                                  // calendar opens or closes.
+                                  if date.isEmpty {
+                                      date = fallback()
+                                      withAnimation { open = true }
+                                  } else {
+                                      withAnimation { open.toggle() }
+                                  }
+                              } else {
+                                  date = ""
+                                  withAnimation { open = false }
+                              }
+                          }))
+            } else {
+                Segmented(options: [(value: true, label: dateLabel)],
+                          selection: Binding(get: { true }, set: { _ in withAnimation { open.toggle() } }))
+            }
+            if open && !date.isEmpty {
+                InlineCalendar(date: $date, from: from) { withAnimation { open = false } }
+            }
+        }
+    }
+}
+
+/// The calendar under a date field: open while choosing, folded away once a day is picked.
+struct InlineCalendar: View {
+    @Binding var date: DateKey
+    var from: DateKey?
+    let picked: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let selection = Binding(get: { LocalDay.date(date) }, set: { date = LocalDay.key($0); picked() })
+        Group {
+            if let from {
+                DatePicker("", selection: selection, in: LocalDay.date(from)..., displayedComponents: .date)
+            } else {
+                DatePicker("", selection: selection, displayedComponents: .date)
+            }
+        }
+        .datePickerStyle(.graphical)
+        .labelsHidden()
+        .tint(palette.accent)
+        .padding(8)
+        .background(palette.bg, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.line, lineWidth: 1))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+}

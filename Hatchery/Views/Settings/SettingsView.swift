@@ -386,6 +386,10 @@ struct PreferencesPage: View {
                     SwitchRow(title: lang.t("prefs.planDay"), hint: lang.t("prefs.planDayHint"), isOn: model.planDay) { model.planDay = $0 }
                 }
                 .padding(.top, 8)
+                Text(lang.t("prefs.dateFormat").uppercased())
+                    .font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
+                    .padding(.top, 14)
+                DateStylePicker()
             }
             .padding(20)
         }
@@ -527,5 +531,37 @@ struct LanguagePage: View {
         .background(palette.surface)
         .navigationTitle(lang.t("manage.language"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// How dates are written: each style shown on today's date, the chosen one ticked.
+private struct DateStylePicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(DateStyle.allCases.enumerated()), id: \.element) { i, style in
+                Button { model.dateStyle = style } label: {
+                    HStack {
+                        Text(Lang(language: lang.language, dateStyle: style).fullDate(world.today))
+                            .font(palette.ui(15)).foregroundStyle(palette.ink)
+                        Spacer()
+                        if model.dateStyle == style {
+                            Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.accent)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 13)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(model.dateStyle == style ? .isSelected : [])
+                if i < DateStyle.allCases.count - 1 { Divider().overlay(palette.line) }
+            }
+        }
+        .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
     }
 }
