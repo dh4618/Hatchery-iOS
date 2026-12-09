@@ -501,9 +501,7 @@ struct MissionFormSheet: View {
                                   selection: Binding(get: { draft.deadline != nil },
                                                      set: { draft.deadline = $0 ? (draft.deadline ?? Dates.addDays(world.today, 14)) : nil }))
                         if let deadline = draft.deadline {
-                            DatePicker("", selection: Binding(get: { LocalDay.date(deadline) }, set: { draft.deadline = LocalDay.key($0) }),
-                                       displayedComponents: .date)
-                                .labelsHidden()
+                            DayField(date: Binding(get: { LocalDay.date(deadline) }, set: { draft.deadline = LocalDay.key($0) }))
                                 .padding(.top, 4)
                         }
                     }

@@ -321,3 +321,40 @@ struct FlowLayout: Layout {
         return rows
     }
 }
+
+/// A date in a form, written as the app writes dates (Preferences → Date format) rather than
+/// in the phone's own format; tapping it opens a calendar.
+struct DayField: View {
+    @Binding var date: Date
+    var from: Date?
+    @Environment(\.lang) private var lang
+    @Environment(\.palette) private var palette
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            Text(lang.fullDate(LocalDay.key(date)))
+                .font(palette.ui(15, weight: .medium))
+                .foregroundStyle(open ? palette.accent : palette.ink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(palette.mutedSoft, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $open) {
+            Group {
+                if let from {
+                    DatePicker("", selection: $date, in: from..., displayedComponents: .date)
+                } else {
+                    DatePicker("", selection: $date, displayedComponents: .date)
+                }
+            }
+            .datePickerStyle(.graphical)
+            .labelsHidden()
+            .tint(palette.accent)
+            .frame(width: 320)
+            .padding(8)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}

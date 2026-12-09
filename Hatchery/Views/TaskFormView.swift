@@ -163,8 +163,7 @@ struct TaskFormView: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lang.t("task.starts")).font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
-                    DatePicker("", selection: dayBinding(\.startDate, blank: world.today), displayedComponents: .date)
-                        .labelsHidden()
+                    DayField(date: dayBinding(\.startDate, blank: world.today))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
@@ -174,8 +173,7 @@ struct TaskFormView: View {
                             .buttonStyle(QuietButtonStyle())
                     } else {
                         HStack(spacing: 2) {
-                            DatePicker("", selection: dayBinding(\.endDate, blank: world.today), displayedComponents: .date)
-                                .labelsHidden()
+                            DayField(date: dayBinding(\.endDate, blank: world.today))
                             IconButton(symbol: "xmark", size: 12, label: lang.t("task.noEnd")) { form.endDate = "" }
                         }
                     }
@@ -214,8 +212,7 @@ struct TaskFormView: View {
                 }
             ))
             if !form.noDay && form.date != world.today {
-                DatePicker("", selection: dayBinding(\.date, blank: world.today), displayedComponents: .date)
-                    .labelsHidden()
+                DayField(date: dayBinding(\.date, blank: world.today))
                     .padding(.top, 4)
             }
         }
@@ -259,8 +256,7 @@ struct TaskFormView: View {
                       selection: Binding(get: { !form.deadline.isEmpty },
                                          set: { form.deadline = $0 ? (form.deadline.isEmpty ? Dates.addDays(world.today, 7) : form.deadline) : "" }))
             if !form.deadline.isEmpty {
-                DatePicker("", selection: dayBinding(\.deadline, blank: world.today), displayedComponents: .date)
-                    .labelsHidden()
+                DayField(date: dayBinding(\.deadline, blank: world.today))
                     .padding(.top, 4)
                 // Later than its mission's: allowed, and the earlier one counts.
                 if let mission = world.goal(form.goalId), mission.isMission, let theirs = mission.deadline, form.deadline > theirs {

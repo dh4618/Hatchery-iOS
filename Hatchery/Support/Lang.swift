@@ -25,8 +25,32 @@ enum Language: String, CaseIterable, Identifiable, Sendable {
     var locale: Locale { Locale(identifier: self == .en ? "en_GB" : "zh_CN") }
 }
 
+/// How dates are written, chosen in Preferences: the same everywhere in the app, in lists
+/// and in forms. The first is the default.
+enum DateStyle: String, CaseIterable, Identifiable, Sendable {
+    /// "31 Jan 2027" · "2027年1月31日"
+    case named
+    /// "31/01/2027"
+    case dayFirst = "dmy"
+    /// "01/31/2027"
+    case monthFirst = "mdy"
+    /// "2027-01-31"
+    case yearFirst = "ymd"
+
+    var id: String { rawValue }
+
+    var withYear: String {
+        switch self { case .named: "d MMM yyyy"; case .dayFirst: "dd/MM/yyyy"; case .monthFirst: "MM/dd/yyyy"; case .yearFirst: "yyyy-MM-dd" }
+    }
+
+    var short: String {
+        switch self { case .named: "d MMM"; case .dayFirst: "dd/MM"; case .monthFirst: "MM/dd"; case .yearFirst: "MM-dd" }
+    }
+}
+
 struct Lang: Equatable, Sendable {
     var language: Language
+    var dateStyle: DateStyle = .named
 
     var isEnglish: Bool { language == .en }
 
@@ -59,8 +83,11 @@ struct Lang: Equatable, Sendable {
 
     /// "Wednesday, 18 November" · "11月18日 星期三"
     func headline(_ key: DateKey) -> String { format(key, isEnglish ? "EEEE, d MMMM" : "M月d日 EEEE") }
-    /// "18 Nov" · "11月18日"
-    func shortDate(_ key: DateKey) -> String { format(key, isEnglish ? "d MMM" : "M月d日") }
+    /// A date in a list, without its year, in the chosen style: "18 Nov" · "11月18日" · "18/11".
+    func shortDate(_ key: DateKey) -> String { format(key, dateStyle == .named && !isEnglish ? "M月d日" : dateStyle.short) }
+    /// A date with its year, in the chosen style: in a form, and wherever the year matters.
+    /// "18 Nov 2026" · "2026年11月18日" · "18/11/2026".
+    func fullDate(_ key: DateKey) -> String { format(key, dateStyle == .named && !isEnglish ? "yyyy年M月d日" : dateStyle.withYear) }
     /// "November 2026" · "2026年11月"
     func monthYear(_ key: DateKey) -> String { format(key, isEnglish ? "MMMM yyyy" : "yyyy年M月") }
 
