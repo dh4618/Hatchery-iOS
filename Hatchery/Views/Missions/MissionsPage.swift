@@ -497,13 +497,9 @@ struct MissionFormSheet: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         FieldLabel(text: lang.t("mission.deadlineLabel"))
-                        Segmented(options: [(value: false, label: lang.t("mission.none")), (value: true, label: lang.t("task.setDeadline"))],
-                                  selection: Binding(get: { draft.deadline != nil },
-                                                     set: { draft.deadline = $0 ? (draft.deadline ?? Dates.addDays(world.today, 14)) : nil }))
-                        if let deadline = draft.deadline {
-                            DayField(date: Binding(get: { LocalDay.date(deadline) }, set: { draft.deadline = LocalDay.key($0) }))
-                                .padding(.top, 4)
-                        }
+                        DateSegments(noneLabel: lang.t("mission.none"), pickLabel: lang.t("task.setDeadline"),
+                                     date: Binding(get: { draft.deadline ?? "" }, set: { draft.deadline = $0.isEmpty ? nil : $0 }),
+                                     fallback: { [today = world.today] in Dates.addDays(today, 14) })
                     }
                 }
                 .padding(20)

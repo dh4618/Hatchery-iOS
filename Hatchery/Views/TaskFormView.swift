@@ -11,6 +11,8 @@ struct TaskFormView: View {
     @Environment(\.lang) private var lang
     @Environment(\.dismiss) private var dismiss
     @State private var form: TaskForm
+    /// The calendar under When is open.
+    @State private var pickingDay = false
     @FocusState private var nameFocused: Bool
 
     init(draft: TaskDraft) {
@@ -160,25 +162,17 @@ struct TaskFormView: View {
 
     private var datesField: some View {
         field(lang.t("task.activeDates")) {
-            HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lang.t("task.starts")).font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
-                    DayField(date: dayBinding(\.startDate, blank: world.today))
+                    DateSegments(pickLabel: lang.t("task.setDeadline"), date: dayKey(\.startDate, blank: world.today),
+                                 fallback: { [today = world.today] in today })
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lang.t("task.ends")).font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
-                    if form.endDate.isEmpty {
-                        Button(lang.t("task.noEnd")) { form.endDate = form.startDate.isEmpty ? world.today : form.startDate }
-                            .buttonStyle(QuietButtonStyle())
-                    } else {
-                        HStack(spacing: 2) {
-                            DayField(date: dayBinding(\.endDate, blank: world.today))
-                            IconButton(symbol: "xmark", size: 12, label: lang.t("task.noEnd")) { form.endDate = "" }
-                        }
-                    }
+                    DateSegments(noneLabel: lang.t("task.noEnd"), pickLabel: lang.t("task.setDeadline"), date: $form.endDate,
+                                 fallback: { [form, today = world.today] in form.startDate.isEmpty ? today : form.startDate })
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Hint(text: lang.t("task.datesHint")).padding(.top, 4)
         }
@@ -195,24 +189,28 @@ struct TaskFormView: View {
         }
     }
 
-    /// Today, another day, or no day at all — a one-off only.
+    /// Today, another day, or no day at all — a one-off only. Another day opens a calendar
+    /// under the choice, and the choice then shows the day (as DateSegments does).
     private var whenField: some View {
         field(lang.t("task.when")) {
+            let other = !form.noDay && form.date != world.today
             Segmented(options: [
                 (value: 0, label: lang.t("task.whenToday")),
-                (value: 1, label: lang.t("task.whenPick")),
+                (value: 1, label: other ? lang.fullDate(form.date) : lang.t("task.whenPick")),
                 (value: 2, label: lang.t("task.whenNoDay")),
             ], selection: Binding(
                 get: { form.noDay ? 2 : (form.date == world.today ? 0 : 1) },
                 set: { choice in
+                    let wasOther = !form.noDay && form.date != world.today
                     form.noDay = choice == 2
                     if choice == 0 { form.date = world.today }
                     if choice == 1 && form.date == world.today { form.date = Dates.addDays(world.today, 1) }
                     if form.noDay { form.carryOver = false }
+                    withAnimation { pickingDay = choice == 1 && (wasOther ? !pickingDay : true) }
                 }
             ))
-            if !form.noDay && form.date != world.today {
-                DayField(date: dayBinding(\.date, blank: world.today))
+            if pickingDay && other {
+                InlineCalendar(date: $form.date, from: world.today) { withAnimation { pickingDay = false } }
                     .padding(.top, 4)
             }
         }
@@ -252,12 +250,9 @@ struct TaskFormView: View {
     /// When it must be done by: none, or a date.
     private var deadlineField: some View {
         field(lang.t("task.deadline")) {
-            Segmented(options: [(value: false, label: lang.t("task.noDeadline")), (value: true, label: lang.t("task.setDeadline"))],
-                      selection: Binding(get: { !form.deadline.isEmpty },
-                                         set: { form.deadline = $0 ? (form.deadline.isEmpty ? Dates.addDays(world.today, 7) : form.deadline) : "" }))
+            DateSegments(noneLabel: lang.t("task.noDeadline"), pickLabel: lang.t("task.setDeadline"), date: $form.deadline,
+                         fallback: { [today = world.today] in Dates.addDays(today, 7) })
             if !form.deadline.isEmpty {
-                DayField(date: dayBinding(\.deadline, blank: world.today))
-                    .padding(.top, 4)
                 // Later than its mission's: allowed, and the earlier one counts.
                 if let mission = world.goal(form.goalId), mission.isMission, let theirs = mission.deadline, form.deadline > theirs {
                     Hint(text: lang.t("task.afterMission", ["name": mission.name, "date": lang.shortDate(theirs)]))
@@ -311,19 +306,11 @@ struct TaskFormView: View {
     // ---- dates and times as pickers want them ----
 
     /// A date key as a day on the picker; blank shows `blank` until it is changed.
-    private func dayBinding(_ path: WritableKeyPath<TaskForm, DateKey>, blank: DateKey) -> Binding<Date> {
-        Binding(
-            get: { LocalDay.date(form[keyPath: path].isEmpty ? blank : form[keyPath: path]) },
-            set: { form[keyPath: path] = LocalDay.key($0) }
-        )
+    /// A date of the form that always has a value: `blank` stands in while it is empty.
+    private func dayKey(_ path: WritableKeyPath<TaskForm, DateKey>, blank: DateKey) -> Binding<DateKey> {
+        Binding(get: { form[keyPath: path].isEmpty ? blank : form[keyPath: path] }, set: { form[keyPath: path] = $0 })
     }
 
-    private var timeBinding: Binding<Date> {
-        Binding(
-            get: { LocalDay.time(form.time) },
-            set: { form.time = LocalDay.hhmm($0) }
-        )
-    }
 }
 
 /// Date keys and "HH:mm" against the person's own calendar, which is what the pickers
