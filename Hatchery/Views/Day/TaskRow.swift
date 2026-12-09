@@ -44,7 +44,8 @@ struct TaskRow: View {
                     Button(lang.t("task.stopRepeating"), role: .destructive) { model.stopRepeating(task.id, on: date) }
                 } else {
                     if !world.log.isDone(date, task.id) {
-                        Button(lang.t("plan.noDay")) { model.unplan(task.id) }
+                        // The plan sheet: another day, or no day at all.
+                        Button(lang.t("plan.move")) { model.planning = waiting }
                     }
                     Button(lang.t("common.delete"), role: .destructive) { model.deleteTask(task.id) }
                 }
@@ -88,6 +89,15 @@ struct TaskRow: View {
         }
         .padding(.leading, 38)
         .padding(.bottom, 10)
+    }
+
+    /// This task as the plan sheet takes it, stored where it is kept: a carried task on the
+    /// day it was first put.
+    private var waiting: Waiting {
+        let mission = world.goal(task.goalId).flatMap { $0.isMission ? $0.id : nil }
+        return Waiting(id: task.id, name: task.name, goalId: task.goalId, missionId: mission,
+                       deadline: world.deadline(task.deadline, goalId: task.goalId),
+                       addedOn: task.addedOn, missedOn: nil, storedOn: task.carriedFrom ?? date)
     }
 
     private func toggle() {

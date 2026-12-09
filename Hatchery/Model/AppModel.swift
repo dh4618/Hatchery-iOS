@@ -597,7 +597,9 @@ final class AppModel {
                 try store.save(undated.planned(on: date), on: date)
                 try store.deleteUndated(undated.id)
             } else if let stored = item.storedOn, var task = w.log.day(stored).oneOff.first(where: { $0.id == item.id }) {
-                task.addedOn = task.addedOn ?? stored
+                // A mission's task keeps how long it has waited; any other task moved to
+                // another day stays an ordinary task on that day.
+                if w.goal(task.goalId)?.isMission == true { task.addedOn = task.addedOn ?? stored }
                 try store.save(task, on: date)
             }
         }

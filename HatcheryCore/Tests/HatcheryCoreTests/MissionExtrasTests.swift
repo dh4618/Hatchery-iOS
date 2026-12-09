@@ -92,3 +92,31 @@ struct MissionReminderTests {
         #expect(Reminders.nextSunday(today: day(1), hour: 18) == day(8))
     }
 }
+
+@Suite("Missions: the soonest-due badge")
+struct MissionSoonestDueTests {
+    let mission = Goal(id: "m", name: "Move flat", kind: "project", deadline: day(20))
+
+    @Test func countsTheTasksDueSoonestWithinAWeek() {
+        let undated = [
+            UndatedTask(id: "a", name: "Van", goalId: "m", deadline: day(4)),
+            UndatedTask(id: "b", name: "Keys", goalId: "m", deadline: day(4)),
+            UndatedTask(id: "c", name: "Boxes", goalId: "m", deadline: day(6)),
+        ]
+        let r = Missions.soonestDue("m", log: log([:]), undated: undated, goals: [mission])
+        #expect(r?.count == 2 && r?.deadline == day(4))
+    }
+
+    @Test func nothingFarOffDoneOrOnlyTheMissionsOwnDeadline() {
+        #expect(Missions.soonestDue("m", log: log([:]), undated: [UndatedTask(id: "a", name: "x", goalId: "m", deadline: day(9))], goals: [mission]) == nil)
+        let ticked = [day(-1): Day(oneOff: [OneOffTask(id: "t", name: "x", goalId: "m", deadline: day(2))], completed: ["t": true])]
+        #expect(Missions.soonestDue("m", log: log(ticked), undated: [], goals: [mission]) == nil)
+        var close = mission; close.deadline = day(3)
+        #expect(Missions.soonestDue("m", log: log([:]), undated: [UndatedTask(id: "a", name: "x", goalId: "m")], goals: [close]) == nil)
+    }
+
+    @Test func anOverdueTaskCountsToo() {
+        let r = Missions.soonestDue("m", log: log([:]), undated: [UndatedTask(id: "a", name: "x", goalId: "m", deadline: day(-2))], goals: [mission])
+        #expect(r?.count == 1 && r?.deadline == day(-2))
+    }
+}

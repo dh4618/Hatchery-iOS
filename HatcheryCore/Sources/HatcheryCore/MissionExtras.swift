@@ -41,6 +41,28 @@ extension Missions {
     }
 }
 
+extension Missions {
+    /// The badge on a mission's card for its tasks' own deadlines: how many fall due on the
+    /// soonest one, if that is within `markDays` (or passed) and before the mission's own
+    /// deadline, which the card already shows. Nil otherwise.
+    public static func soonestDue(_ missionId: String, log: TaskLog, undated: [UndatedTask], goals: [Goal])
+        -> (count: Int, deadline: DateKey)? {
+        let own = goals.first { $0.id == missionId }?.deadline
+        var dues: [DateKey] = []
+        for date in log.dates {
+            for t in log.days[date]!.oneOff where t.goalId == missionId && log.doneOn[t.id] == nil {
+                if let d = deadline(own: t.deadline, goalId: t.goalId, goals: goals) { dues.append(d) }
+            }
+        }
+        for u in undated where u.goalId == missionId {
+            if let d = deadline(own: u.deadline, goalId: u.goalId, goals: goals) { dues.append(d) }
+        }
+        guard let soonest = dues.min(), days(from: log.today, to: soonest) <= markDays,
+              own.map({ soonest < $0 }) ?? true else { return nil }
+        return (dues.filter { $0 == soonest }.count, soonest)
+    }
+}
+
 extension Game {
     /// Collects a mission's chest: nil if it was collected already.
     public func claimingMissionChest(_ chest: MissionChest) -> Game? {

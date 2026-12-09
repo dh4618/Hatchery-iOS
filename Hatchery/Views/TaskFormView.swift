@@ -262,6 +262,11 @@ struct TaskFormView: View {
                 DatePicker("", selection: dayBinding(\.deadline, blank: world.today), displayedComponents: .date)
                     .labelsHidden()
                     .padding(.top, 4)
+                // Later than its mission's: allowed, and the earlier one counts.
+                if let mission = world.goal(form.goalId), mission.isMission, let theirs = mission.deadline, form.deadline > theirs {
+                    Hint(text: lang.t("task.afterMission", ["name": mission.name, "date": lang.shortDate(theirs)]))
+                        .padding(.top, 4)
+                }
             }
         }
     }

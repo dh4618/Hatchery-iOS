@@ -153,6 +153,9 @@ struct MissionCard: View {
                     Badge(text: left < 0 ? lang.t("mission.paceLate") : lang.t("mission.daysLeft", ["n": "\(left)"]),
                           hot: left <= Missions.markDays)
                 }
+                if let due = Missions.soonestDue(mission.id, log: world.log, undated: world.undated, goals: world.goals) {
+                    Badge(text: Self.dueText(due.count, due.deadline, today: world.today, lang: lang), hot: true)
+                }
                 if planned > 0 { Badge(text: lang.t("mission.planned", ["n": "\(planned)"]), hot: false) }
                 if missed > 0 { Badge(text: lang.t("mission.missed", ["n": "\(missed)"]), hot: true) }
                 if quiet {
@@ -165,6 +168,17 @@ struct MissionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.line, lineWidth: 1))
+    }
+}
+
+extension MissionCard {
+    /// "2 due in 4 days", "1 due today", "1 overdue".
+    static func dueText(_ n: Int, _ deadline: DateKey, today: DateKey, lang: Lang) -> String {
+        let d = Missions.days(from: today, to: deadline)
+        if d < 0 { return lang.t("mission.dueSoonOverdue", ["n": "\(n)"]) }
+        if d == 0 { return lang.t("mission.dueSoonToday", ["n": "\(n)"]) }
+        if d == 1 { return lang.t("mission.dueSoonTomorrow", ["n": "\(n)"]) }
+        return lang.t("mission.dueSoonIn", ["n": "\(n)", "d": "\(d)"])
     }
 }
 
