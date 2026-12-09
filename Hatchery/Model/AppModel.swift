@@ -86,7 +86,13 @@ final class AppModel {
     private(set) var joining = false
 
     var today: DateKey
-    var tab: AppTab = .day
+    var tab: AppTab = .day {
+        // Each look into the room finds the pets somewhere new, as if they moved about while
+        // you were away (Placement.scattered). The demo keeps them still, for its screenshots.
+        didSet { if tab == .pet && oldValue != .pet && !Demo.isOn { roomVisit = UInt32.random(in: 1 ... .max) } }
+    }
+    /// Which visit to the room this is: 0 is the even layout.
+    var roomVisit: UInt32 = 0
     var selectedDate: DateKey
     var goalFilter: GoalFilter?
     var showCalendar = false

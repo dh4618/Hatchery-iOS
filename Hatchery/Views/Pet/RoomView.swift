@@ -45,15 +45,16 @@ struct RoomView: View {
         let spots = Placement.clutchSpots(nest, clutch.count)
         let walkers = residents.filter { $0.stage != .egg }
         // Every hatched pet has the run of the floor, the carpet included: none is tied to a
-        // piece of furniture, and choosing one moves nobody.
-        let walking = walkers.map(\.id).sorted()
+        // piece of furniture, and choosing one moves nobody. Where each stands changes with
+        // every visit to the tab, as if they moved about while nobody was looking.
         let roomW = Double(width / s)
-        let xs = Placement.spreadOut(walking.count,
-                                     in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW))
-        let lanes = Placement.lanes(for: xs)
+        let placed = Placement.scattered(walkers.map(\.id),
+                                         in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW),
+                                         visit: model.roomVisit)
+        let lanes = Placement.lanes(for: placed.map(\.x))
         var floor: [String: (x: Double, top: Int)] = [:]
-        for (i, id) in walking.enumerated() {
-            floor[id] = (xs[i], lanes[i] == .back ? Room.backLane : Room.frontLane)
+        for (i, spot) in placed.enumerated() {
+            floor[spot.id] = (spot.x, lanes[i] == .back ? Room.backLane : Room.frontLane)
         }
         let floorSpots = floor
         let items = (Catalogue.slots.compactMap { furnishing.slots[$0] } + furnishing.accessories).compactMap { Catalogue.item($0) }

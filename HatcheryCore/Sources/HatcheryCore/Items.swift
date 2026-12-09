@@ -157,6 +157,22 @@ public enum Placement {
         return (max(wall, fromNest), 1 - wall)
     }
 
+    /// Who stands where on one visit to the room. Visit 0 is the even layout in id order;
+    /// any other shuffles the order and moves each pet up to a quarter of the spacing off its
+    /// even place, so every look into the room finds them moved, and no two ever meet.
+    public static func scattered(_ ids: [String], in area: (lo: Double, hi: Double), visit: UInt32) -> [(id: String, x: Double)] {
+        let sorted = ids.sorted()
+        guard visit != 0 else { return Array(zip(sorted, spreadOut(sorted.count, in: area))).map { ($0.0, $0.1) } }
+        let seed = { (id: String) in Seeds.fromId("\(id)#\(visit)") }
+        let order = sorted.sorted { (seed($0), $0) < (seed($1), $1) }
+        let xs = spreadOut(order.count, in: area)
+        let gap = xs.count > 1 ? xs[1] - xs[0] : area.hi - area.lo
+        return order.enumerated().map { i, id in
+            let r = Double(Seeds.at(seed(id), 1) % 1001) / 1000 - 0.5
+            return (id, min(area.hi, max(area.lo, xs[i] + r * gap / 2)))
+        }
+    }
+
     /// Where `count` pets stand in [lo, hi], ascending: as far apart as it allows. With
     /// a spot taken at `fixed`, every split of the others between its two sides is
     /// tried, and the one whose closest pair is furthest apart wins.
