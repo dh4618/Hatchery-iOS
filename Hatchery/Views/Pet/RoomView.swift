@@ -57,6 +57,7 @@ struct RoomView: View {
         }
         let floorSpots = floor
         let items = (Catalogue.slots.compactMap { furnishing.slots[$0] } + furnishing.accessories).compactMap { Catalogue.item($0) }
+        let shade = Color.black.opacity(palette.isDark ? 0.38 : 0.2)
         let pieces = items.flatMap { item in item.pieces.map { (item: item, piece: $0) } }
             .filter { !$0.piece.overNested || !clutch.isEmpty }
             .sorted { $0.piece.layer < $1.piece.layer }
@@ -71,11 +72,37 @@ struct RoomView: View {
                     .zIndex(Double(entry.piece.layer))
             }
 
+            // Shadows on the floor (Shadows in HatcheryCore): under every piece that stands on
+            // it, over the rug, under everything else.
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                if let found = Shadows.item(item) {
+                    FloorOval(shadow: found.shadow, s: s, color: shade)
+                        .offset(x: CGFloat(item.at ?? 0.5) * width - CGFloat(found.shadow.width) * s / 2,
+                                y: CGFloat(found.feet - 1) * s)
+                        .zIndex(Double(Layer.floor) + 0.5)
+                }
+            }
+
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
                 let place = spot(who, clutch: clutch, spots: spots, nest: nest, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
+                // Its shadow follows its walk but not its bob, so it stays on the floor; an egg
+                // sits in the nest's.
+                if who.stage != .egg {
+                    let sprite = Sprites.sprite(who.species, who.stage)
+                    let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
+                    let shadow = Shadows.pet(contentWidth: box.w, floats: Sprites.floating.contains(who.species))
+                    let walk: CGSize = walkOffset(who, s: s, now: now)
+                    let left: CGFloat = CGFloat(place.centre) * width - half + place.dx * s + walk.width
+                    let middle: CGFloat = CGFloat(box.x * 2 + box.w) * s / 2
+                    let x: CGFloat = left + middle - CGFloat(shadow.width) * s / 2
+                    let y: CGFloat = CGFloat(place.top) * s + walk.height + CGFloat(box.y + box.h + shadow.drop - 1) * s
+                    FloorOval(shadow: shadow, s: s, color: shade)
+                        .offset(x: x, y: y)
+                        .zIndex(Double(Layer.floor) + 0.5)
+                }
                 resident(who, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
@@ -135,8 +162,7 @@ struct RoomView: View {
         // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in HatcheryCore): it
         // stays where it stands, and a tap does nothing.
         let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
-        let walks = who.stage != .egg && !reduceMotion && !asleep
-        let wander = walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
+        let wander = walkOffset(who, s: s, now: now)
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
             PetView(sprite: sprite, size: CGFloat(sprite.w) * s, seed: who.seed, isEgg: who.stage == .egg,
@@ -156,6 +182,13 @@ struct RoomView: View {
         }
         .frame(width: CGFloat(sprite.w) * s, height: CGFloat(sprite.h) * s, alignment: .topLeading)
         .offset(x: wander.width, y: wander.height)
+    }
+
+    /// Where its walk has taken it: nowhere for an egg, an asleep pet, or with less motion.
+    private func walkOffset(_ who: Resident, s: CGFloat, now: Date) -> CGSize {
+        let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
+        let walks = who.stage != .egg && !reduceMotion && !asleep
+        return walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
     }
 
     private func pet(_ id: String) {
@@ -204,5 +237,24 @@ private struct Wallpaper: View {
                 }
             }
         }
+    }
+}
+
+/// A shadow on the floor: its three rows of base pixels, drawn flat in the shadow colour.
+private struct FloorOval: View {
+    let shadow: FloorShadow
+    let s: CGFloat
+    let color: Color
+
+    var body: some View {
+        Canvas { context, _ in
+            for (i, w) in shadow.rows.enumerated() {
+                let rect = CGRect(x: CGFloat(shadow.width - w) / 2 * s, y: CGFloat(i) * s, width: CGFloat(w) * s, height: s)
+                context.fill(Path(rect), with: .color(color.opacity(shadow.strength)))
+            }
+        }
+        .frame(width: CGFloat(shadow.width) * s, height: CGFloat(shadow.rows.count) * s)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
