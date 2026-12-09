@@ -428,6 +428,11 @@ enum Strings {
         "notify.missionBody": "{name} is due {date}, with {n} left to do.",
         "notify.sundayTitle": "Plan your week",
         "notify.sundayBody": "Waiting with no day: {n}. Plan a few for the week?",
+        "mission.dueSoonIn": "{n} due in {d} days",
+        "mission.dueSoonTomorrow": "{n} due tomorrow",
+        "mission.dueSoonToday": "{n} due today",
+        "mission.dueSoonOverdue": "{n} overdue",
+        "task.afterMission": "After {name}'s deadline, {date}. The earlier one counts.",
     ]
 
     static let zhCN: [String: String] = [
@@ -828,5 +833,10 @@ enum Strings {
         "notify.missionBody": "「{name}」将于{date}到期，还剩 {n} 项。",
         "notify.sundayTitle": "规划这一周",
         "notify.sundayBody": "还有 {n} 项任务没有安排日期。为这周安排几项？",
+        "mission.dueSoonIn": "{n} 项 {d} 天后到期",
+        "mission.dueSoonTomorrow": "{n} 项明天到期",
+        "mission.dueSoonToday": "{n} 项今天到期",
+        "mission.dueSoonOverdue": "{n} 项已逾期",
+        "task.afterMission": "晚于「{name}」的截止日期（{date}），以较早的为准。",
     ]
 }
