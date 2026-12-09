@@ -306,6 +306,13 @@ struct TaskFormView: View {
     // ---- dates and times as pickers want them ----
 
     /// A date key as a day on the picker; blank shows `blank` until it is changed.
+    private var timeBinding: Binding<Date> {
+        Binding(
+            get: { LocalDay.time(form.time) },
+            set: { form.time = LocalDay.hhmm($0) }
+        )
+    }
+
     /// A date of the form that always has a value: `blank` stands in while it is empty.
     private func dayKey(_ path: WritableKeyPath<TaskForm, DateKey>, blank: DateKey) -> Binding<DateKey> {
         Binding(get: { form[keyPath: path].isEmpty ? blank : form[keyPath: path] }, set: { form[keyPath: path] = $0 })
