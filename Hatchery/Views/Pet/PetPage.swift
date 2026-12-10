@@ -174,8 +174,10 @@ private struct CollectionGrid: View {
                             PixelView(sprite: Sprites.sprite(species, row.stage), size: 56, fit: .canvas)
                             // Rarity shows as soon as the egg is opened, before the name does.
                             if let tier = row.tier { TierBadge(tier: tier) }
+                            // Fully grown, it has earned its name, and the card shows it.
                             if Game.isFullyGrown(row.progress, tier: row.tier ?? .common) {
-                                Text(lang.t("game.fullyGrown")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
+                                Text(world.creatureName(species, lang)).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
                             }
                         }
                         .padding(6)
