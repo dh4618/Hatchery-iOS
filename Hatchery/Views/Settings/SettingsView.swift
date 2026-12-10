@@ -1,8 +1,8 @@
 import SwiftUI
 import HatcheryStore
 
-/// Settings, behind the header gear: the goals, then language, preferences, notifications
-/// and backup.
+/// Settings, behind the header gear: the goals, then language, preferences, notifications,
+/// the account, and your data.
 /// Opening a goal pushes that goal's page.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -18,6 +18,7 @@ struct SettingsView: View {
                     case LanguagePage.route: LanguagePage()
                     case PreferencesPage.route: PreferencesPage()
                     case NotificationsPage.route: NotificationsPage()
+                    case DataPage.route: DataPage()
                     default: GoalDetailView(goalId: route)
                     }
                 }
@@ -67,18 +68,12 @@ private struct SettingsList: View {
                                 value: lang.t(model.streakReminder || model.deadlineReminder || model.sundayNudge ? "notify.on" : "notify.off"), route: NotificationsPage.route)
                     }
                 }
-                section(lang.t("manage.backup")) {
-                    HStack(spacing: 8) {
-                        Button { model.backup = .export } label: {
-                            Label(lang.t("backup.export"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
-                        }
-                        Button { model.backup = .restore } label: {
-                            Label(lang.t("backup.restore"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
-                        }
-                    }
-                    .buttonStyle(QuietButtonStyle())
-                }
                 section(lang.t("manage.account")) { AccountSection() }
+                // Backup, last and on a page of its own: the account keeps everything, so a file
+                // is for the rarer times — moving without an account, or going back.
+                section(nil) {
+                    PageRow(title: lang.t("manage.yourData"), route: DataPage.route)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 40)
@@ -438,6 +433,39 @@ struct NotificationsPage: View {
         .navigationTitle(lang.t("manage.notifications"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { model.checkNotificationPermission() }
+    }
+}
+
+/// Your data: a backup file to export, or one to restore from.
+struct DataPage: View {
+    static let route = "~data"
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(lang.t("data.hint")).font(palette.ui(13)).foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(lang.t("manage.backup").uppercased())
+                    .font(palette.ui(11, weight: .semibold)).foregroundStyle(palette.muted)
+                    .padding(.top, 14)
+                HStack(spacing: 8) {
+                    Button { model.backup = .export } label: {
+                        Label(lang.t("backup.export"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                    }
+                    Button { model.backup = .restore } label: {
+                        Label(lang.t("backup.restore"), systemImage: "square.and.arrow.down").frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(QuietButtonStyle())
+            }
+            .padding(20)
+        }
+        .background(palette.surface)
+        .navigationTitle(lang.t("manage.yourData"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
