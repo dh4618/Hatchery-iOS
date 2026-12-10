@@ -35,48 +35,63 @@ struct PlansList: View {
             }
             .padding(.bottom, 10)
 
-            NavigationLink(value: MissionRoute.someday) { SomedayCard() }.buttonStyle(.plain)
-
-            ForEach(categories, id: \.id) { category in
-                CategoryCard(category: category, missions: open.filter { $0.parentId == category.id })
-            }
-            if !loose.isEmpty {
-                SectionLabel(text: lang.t("plans.looseSection")).padding(.top, 18).padding(.bottom, 4)
-                ForEach(loose, id: \.id) { missionLink($0) }
-            }
-            if hasOthers {
-                NavigationLink(value: MissionRoute.others) { othersRow }.buttonStyle(.plain).padding(.top, 10)
-            }
-            if categories.isEmpty && open.isEmpty {
-                EmptyNote(text: lang.t("missions.empty")).padding(.top, 24)
-            }
-            Button { model.editingCategory = model.newCategory() } label: {
-                Label(lang.t("plans.newCategory"), systemImage: "plus").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(QuietButtonStyle())
-            .padding(.top, 14)
-
-            // Achieved missions, and categories achieved before missions existed.
-            let achieved = world.achievedGoals
-            if !achieved.isEmpty {
-                Button { withAnimation { showAchieved.toggle() } } label: {
-                    HStack {
-                        Text(lang.t("missions.achievedSection", ["n": "\(achieved.count)"]))
-                            .font(palette.ui(15)).foregroundStyle(palette.muted)
-                        Spacer()
-                        Image(systemName: showAchieved ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                    }
-                    .padding(.vertical, 14)
-                    .contentShape(Rectangle())
-                    .hairline()
+            if world.goals.isEmpty && world.waiting(in: nil).isEmpty && !hasOthers {
+                // Nothing planned at all: the two things there are to make, each in a line.
+                StartCard(title: lang.t("missions.new"), hint: lang.t("plans.missionHint"), color: palette.accent, symbol: "flag.fill") {
+                    model.editingMission = MissionDraft()
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 14)
-                if showAchieved {
-                    ForEach(achieved, id: \.id) { goal in
-                        if goal.isMission { missionLink(goal) } else { achievedCategory(goal) }
-                    }
+                StartCard(title: lang.t("plans.newCategory"), hint: lang.t("plans.categoryHint"), color: palette.goal(0), symbol: "plus") {
+                    model.editingCategory = model.newCategory()
+                }
+            } else {
+                list(open: open, categories: categories, loose: loose)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func list(open: [Goal], categories: [Goal], loose: [Goal]) -> some View {
+        // Someday shows once something waits in it.
+        if !world.waiting(in: nil).isEmpty {
+            NavigationLink(value: MissionRoute.someday) { SomedayCard() }.buttonStyle(.plain)
+        }
+
+        ForEach(categories, id: \.id) { category in
+            CategoryCard(category: category, missions: open.filter { $0.parentId == category.id })
+        }
+        if !loose.isEmpty {
+            SectionLabel(text: lang.t("plans.looseSection")).padding(.top, 18).padding(.bottom, 4)
+            ForEach(loose, id: \.id) { missionLink($0) }
+        }
+        if hasOthers {
+            NavigationLink(value: MissionRoute.others) { othersRow }.buttonStyle(.plain).padding(.top, 10)
+        }
+        Button { model.editingCategory = model.newCategory() } label: {
+            Label(lang.t("plans.newCategory"), systemImage: "plus").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(QuietButtonStyle())
+        .padding(.top, 14)
+
+        // Achieved missions, and categories achieved before missions existed.
+        let achieved = world.achievedGoals
+        if !achieved.isEmpty {
+            Button { withAnimation { showAchieved.toggle() } } label: {
+                HStack {
+                    Text(lang.t("missions.achievedSection", ["n": "\(achieved.count)"]))
+                        .font(palette.ui(15)).foregroundStyle(palette.muted)
+                    Spacer()
+                    Image(systemName: showAchieved ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                }
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+                .hairline()
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+            if showAchieved {
+                ForEach(achieved, id: \.id) { goal in
+                    if goal.isMission { missionLink(goal) } else { achievedCategory(goal) }
                 }
             }
         }
@@ -126,6 +141,36 @@ struct PlansList: View {
             .hairline()
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// One of the two things to make, on an empty Plans tab: big, with a line saying what it is.
+private struct StartCard: View {
+    let title: String
+    let hint: String
+    let color: Color
+    let symbol: String
+    let action: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(palette.onAccent)
+                    .frame(width: 40, height: 40).background(color, in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(palette.ui(17, weight: .semibold)).foregroundStyle(palette.ink)
+                    Text(hint).font(palette.ui(13)).foregroundStyle(palette.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .background(palette.bg, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 12)
     }
 }
 
@@ -310,7 +355,14 @@ struct CategoryFormSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(lang.t("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(lang.t("common.save")) {
-                        if model.saveCategory(draft) != nil { dismiss() }
+                        if let id = model.saveCategory(draft) {
+                            dismiss()
+                            // A new category opens on its page, ready to fill.
+                            if draft.categoryId == nil {
+                                model.tab = .missions
+                                model.missionPath = [.category(id)]
+                            }
+                        }
                     }
                     .fontWeight(.semibold)
                     .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

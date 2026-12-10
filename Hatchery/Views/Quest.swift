@@ -289,13 +289,22 @@ struct GiftPopup: View {
                     }
                 }
                 .frame(height: 130)
-                Text(lang.t("gift.title"))
+                // The starter says what comes next, and leaves you on Day, where the ticking is.
+                let starter = gift.id == Game.starterGift
+                Text(lang.t(starter ? "starter.giftTitle" : "gift.title"))
                     .font(palette.pixel(32, weight: .bold))
+                    // Any tracking at all turns ligatures off: the pixel face's "fi" reads as "A".
+                    .tracking(0.01)
                     .foregroundStyle(palette.accent)
                     .padding(.top, 12)
-                Text(lang.t("gift.body")).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
+                if starter {
+                    Text(lang.t("starter.giftBody")).font(palette.ui(16, weight: .medium)).foregroundStyle(palette.ink)
+                        .multilineTextAlignment(.center).padding(.top, 4)
+                } else {
+                    Text(lang.t("gift.body")).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
+                }
                 Button { model.acceptGift(gift.id) } label: {
-                    Text(lang.t("gift.accept"))
+                    Text(lang.t(starter ? "starter.gotIt" : "gift.accept"))
                         .font(palette.ui(15, weight: .semibold))
                         .foregroundStyle(palette.onAccent)
                         .padding(.vertical, 13)

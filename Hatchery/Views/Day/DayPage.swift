@@ -18,7 +18,10 @@ struct DayPage: View {
         TabScaffold(cheer: view.isFinished) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    GoalPills(view: view)
+                    // Filtering starts to mean something with two categories to choose between.
+                    if world.categories.filter({ !$0.isAchieved }).count >= 2 || model.goalFilter != nil {
+                        GoalPills(view: view)
+                    }
                     DateRow(date: date)
                     WeekStrip(date: date)
                     // The chest is today's only: the bonus is for finishing today, gone at midnight.
@@ -295,7 +298,20 @@ private struct DayBody: View {
     @Environment(\.lang) private var lang
 
     var body: some View {
-        if view.tasks.isEmpty {
+        if date == world.today && world.game.starterEgg != nil { StarterCard().padding(.top, 14) }
+        if view.tasks.isEmpty && world.awaitingFirstTask {
+            // A new hatchery: the egg it is about to get, faded, and what brings it.
+            VStack(spacing: 4) {
+                PixelView(sprite: Sprites.sprite(Game.starter, .egg), size: 76).opacity(0.4).padding(.bottom, 14)
+                Text(lang.t("starter.empty"))
+                    .font(palette.ui(16, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 56)
+            .padding(.bottom, 60)
+        } else if view.tasks.isEmpty {
             VStack(spacing: 4) {
                 PixelView(sprite: world.faceSprite, size: 76).padding(.bottom, 10)
                 Text(lang.t("task.emptyHeadline"))
@@ -380,5 +396,44 @@ private struct AddButton: View {
         .padding(.trailing, 20)
         .padding(.bottom, 14)
         .accessibilityLabel(lang.t("task.new"))
+    }
+}
+
+/// The starter egg's signpost, on today while it waits: what earns the star to hatch it, then,
+/// once there is one, the way to the Pet tab, where the hatch button is. Gone once it hatches.
+private struct StarterCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        if let egg = world.game.starterEgg {
+            let ready = world.balance >= Game.feedCost
+            Button {
+                guard ready else { return }
+                model.select(egg.id)
+                model.tab = .pet
+            } label: {
+                HStack(spacing: 12) {
+                    PixelView(sprite: Sprites.sprite(Game.starter, .egg), size: 36)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(lang.t(ready ? "starter.ready" : "starter.earn")).font(palette.ui(14, weight: .semibold)).foregroundStyle(palette.ink)
+                        Text(lang.t(ready ? "starter.readySub" : "starter.earnSub")).font(palette.ui(12)).foregroundStyle(palette.muted)
+                    }
+                    Spacer(minLength: 0)
+                    if ready {
+                        Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.accent)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(palette.bg, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(ready ? palette.accent : palette.line, lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!ready)
+        }
     }
 }

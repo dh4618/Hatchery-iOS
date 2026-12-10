@@ -46,6 +46,7 @@ struct MissionsPage: View {
 /// A mission on the Plans tab and a category's page: done of all, a bar, and what to notice.
 struct MissionCard: View {
     let mission: Goal
+    @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
@@ -83,6 +84,21 @@ struct MissionCard: View {
                     let since = world.lastTicked[mission.id].map { Missions.days(from: $0, to: world.today) } ?? Missions.quietAfter
                     Badge(text: lang.t("mission.quiet", ["n": "\(since)"]), hot: true)
                 }
+            }
+            // Nothing in it yet: its first task, a tap from the list. Above the card's own
+            // tap, which opens the mission.
+            if !mission.isAchieved && progress.total == 0 && items.isEmpty && planned == 0 {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
+                    Text(lang.t("plans.addTask")).font(palette.ui(14, weight: .medium))
+                    Spacer()
+                }
+                .foregroundStyle(palette.accent)
+                .padding(.top, 10)
+                .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+                .contentShape(Rectangle())
+                .highPriorityGesture(TapGesture().onEnded { model.openAddTask(goalId: mission.id, noDay: true) })
+                .accessibilityAddTraits(.isButton)
             }
         }
         .padding(14)
@@ -230,8 +246,24 @@ struct MissionPage: View {
                 }
             }
 
+            let blank = !mission.isAchieved && planned.isEmpty && waiting.isEmpty && done.isEmpty
             SectionLabel(text: lang.t("mission.todoSection")).padding(.top, 20).padding(.bottom, 4)
-            if waiting.isEmpty {
+            if blank {
+                // A new mission: its empty list is the way to its first task.
+                Button { model.openAddTask(goalId: mission.id, noDay: true) } label: {
+                    Label(lang.t("mission.firstTask"), systemImage: "plus")
+                        .font(palette.ui(15, weight: .semibold))
+                        .foregroundStyle(palette.onAccent)
+                        .padding(.vertical, 11)
+                        .padding(.horizontal, 22)
+                        .background(palette.accent, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 22)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(palette.line, lineWidth: 1))
+                .padding(.top, 4)
+            } else if waiting.isEmpty {
                 Hint(text: lang.t("mission.todoEmpty")).padding(.vertical, 8)
             }
             ForEach(waiting, id: \.id) { WaitingRow(item: $0, showMission: false) }
@@ -267,7 +299,7 @@ struct MissionPage: View {
                 }
             }
 
-            if !mission.isAchieved {
+            if !mission.isAchieved && !blank {
                 Button { model.openAddTask(goalId: mission.id, noDay: true) } label: {
                     Label(lang.t("mission.addTask"), systemImage: "plus").frame(maxWidth: .infinity)
                 }
@@ -402,7 +434,7 @@ struct MissionFormSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldLabel(text: lang.t("mission.category"))
                         FlowLayout(spacing: 8) {
-                            Button(lang.t("mission.none")) { draft.parentId = nil }.buttonStyle(PillButtonStyle(on: draft.parentId == nil))
+                            Button(lang.t("common.others")) { draft.parentId = nil }.buttonStyle(PillButtonStyle(on: draft.parentId == nil))
                             ForEach(world.categories.filter { !$0.isAchieved || draft.parentId == $0.id }, id: \.id) { category in
                                 Button {
                                     draft.parentId = category.id
