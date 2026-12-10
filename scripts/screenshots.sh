@@ -104,7 +104,8 @@ shot pet-dark -tab pet -theme dark
 shot store -tab store
 shot progress -tab progress
 shot settings -settings 1
-shot goal -goal g-fitness
+shot category -goal g-home
+shot category-form -categoryForm 1
 shot form -form add
 shot form-repeat -form repeat
 shot form-monthly -form monthly

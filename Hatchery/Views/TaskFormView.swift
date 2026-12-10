@@ -13,6 +13,7 @@ struct TaskFormView: View {
     @State private var form: TaskForm
     /// The calendar under When is open.
     @State private var pickingDay = false
+    @State private var addingCategory = false
     @FocusState private var nameFocused: Bool
 
     init(draft: TaskDraft) {
@@ -284,6 +285,15 @@ struct TaskFormView: View {
                     }
                     .buttonStyle(PillButtonStyle(on: picked))
                 }
+                NewCategoryPill(open: $addingCategory)
+            }
+            // Made and picked at once; a mission it was in is left, as picking a category does.
+            if addingCategory {
+                NewCategoryField { id in
+                    addingCategory = false
+                    form.goalId = id
+                }
+                .padding(.top, 8)
             }
         }
     }

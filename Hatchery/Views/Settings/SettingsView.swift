@@ -1,9 +1,8 @@
 import SwiftUI
 import HatcheryStore
 
-/// Settings, behind the header gear: the goals, then language, preferences, notifications,
-/// the account, and your data.
-/// Opening a goal pushes that goal's page.
+/// Settings, behind the header gear: language, preferences, notifications, the account, and
+/// your data. Categories are on the Plans tab.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
@@ -19,7 +18,7 @@ struct SettingsView: View {
                     case PreferencesPage.route: PreferencesPage()
                     case NotificationsPage.route: NotificationsPage()
                     case DataPage.route: DataPage()
-                    default: GoalDetailView(goalId: route)
+                    default: EmptyView()
                     }
                 }
         }
@@ -30,35 +29,17 @@ struct SettingsView: View {
 
 private struct SettingsList: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
-    @State private var adding = false
-    @State private var newName = ""
-    @State private var newKind = "ongoing"
-    @State private var renaming: String?
-    @State private var renameText = ""
-    @State private var iconPickerFor: String?
-    @State private var showAchieved = false
-    @FocusState private var focused: Bool
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Categories: missions are on their own tab.
-                if world.categories.isEmpty { EmptyNote(text: lang.t("manage.noGoals"), padding: 20) }
-                ForEach(world.categories.filter { !$0.isAchieved }, id: \.id) { goal in
-                    goalRow(goal)
-                    if iconPickerFor == goal.id { iconGrid(goal) }
-                }
-                othersRow.padding(.top, 8)
-                addGoal.padding(.top, 12)
-                achieved
                 // Rows that each open a page of their own, so there is room for more settings as
                 // they come. Together under no title: each row's name already says what it is.
                 // Plain rows with a line between, as a list. Preferences shows no value beside
                 // it, since it holds several.
-                section(nil) {
+                section(nil, first: true) {
                     VStack(spacing: 0) {
                         PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
                             .hairline()
@@ -89,179 +70,15 @@ private struct SettingsList: View {
         }
     }
 
-    private func goalRow(_ goal: Goal) -> some View {
-        HStack(spacing: 10) {
-            GoalBadge(goal: goal) { model.cycleColor(goal.id) }
-            if renaming == goal.id {
-                TextField("", text: $renameText)
-                    .focused($focused)
-                    .font(palette.ui(15))
-                    .foregroundStyle(palette.ink)
-                    .submitLabel(.done)
-                    .onSubmit(commitRename)
-                    .onChange(of: focused) { _, now in if !now { commitRename() } }
-            } else {
-                NavigationLink(value: goal.id) {
-                    HStack(spacing: 6) {
-                        Text(goal.name).font(palette.ui(15)).foregroundStyle(palette.ink).multilineTextAlignment(.leading)
-                        if world.log.canAchieve(goal) { ReadyChip() }
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            IconButton(symbol: "face.smiling", size: 15, label: lang.t("manage.pickIcon")) {
-                iconPickerFor = iconPickerFor == goal.id ? nil : goal.id
-            }
-            IconButton(symbol: "pencil", size: 14, label: lang.t("manage.rename")) {
-                renameText = goal.name
-                renaming = goal.id
-                focused = true
-            }
-            IconButton(symbol: "trash", size: 14, label: lang.t("common.delete")) { model.deleteGoal(goal.id) }
-        }
-        .padding(.vertical, 8)
-        .hairline()
-    }
-
-    private func commitRename() {
-        guard let id = renaming else { return }
-        model.rename(id, to: renameText)
-        renaming = nil
-    }
-
-    private func iconGrid(_ goal: Goal) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-            ForEach(GoalIcons.all) { icon in
-                let on = goal.icon == icon.id
-                Button {
-                    model.setIcon(goal.id, icon.id)
-                } label: {
-                    Image(systemName: icon.symbol)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(on ? palette.accent : palette.muted)
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(1, contentMode: .fit)
-                        .background(on ? palette.accentSoft : palette.bg, in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? palette.accent : palette.line, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(lang.t("goalIcon.\(icon.id)"))
-            }
-        }
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-    }
-
-    private var othersRow: some View {
-        NavigationLink(value: Goals.noGoalId) {
-            HStack(spacing: 10) {
-                Circle().fill(palette.muted).frame(width: 18, height: 18).frame(width: 26)
-                Text(lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink)
-                Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-            }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hairline()
-    }
-
-    @ViewBuilder
-    private var addGoal: some View {
-        if adding {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    TextField(lang.t("manage.newGoalName"), text: $newName)
-                        .focused($focused)
-                        .submitLabel(.done)
-                        .onSubmit(commitAdd)
-                        .inputBox()
-                    Button(action: commitAdd) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(palette.muted)
-                            .frame(width: 34, height: 34)
-                            .overlay(Circle().strokeBorder(palette.muted, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(lang.t("manage.addGoal"))
-                }
-            }
-        } else {
-            Button {
-                adding = true
-                focused = true
-            } label: {
-                Label(lang.t("manage.addGoal"), systemImage: "plus").frame(maxWidth: .infinity).padding(.vertical, 2)
-            }
-            .buttonStyle(QuietButtonStyle())
-        }
-    }
-
-    private func commitAdd() {
-        // A category: a mission is made on the Missions tab.
-        guard model.addGoal(name: newName, kind: "ongoing") else { return }
-        newName = ""
-        newKind = "ongoing"
-        adding = false
-    }
-
-    @ViewBuilder
-    private var achieved: some View {
-        let goals = world.achievedGoals.filter { !$0.isMission }
-        if !goals.isEmpty {
-            Button {
-                showAchieved.toggle()
-            } label: {
-                HStack(spacing: 8) {
-                    Rectangle().fill(palette.line).frame(height: 1)
-                    SectionLabel(text: lang.t("manage.achievedSection", n: goals.count)).fixedSize()
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(palette.muted)
-                        .rotationEffect(.degrees(showAchieved ? 0 : -90))
-                    Rectangle().fill(palette.line).frame(height: 1)
-                }
-                .padding(.top, 18)
-                .padding(.bottom, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if showAchieved {
-                ForEach(goals, id: \.id) { goal in
-                    NavigationLink(value: goal.id) {
-                        HStack(spacing: 10) {
-                            GoalBadge(goal: goal, faded: true)
-                            Text(goal.name).font(palette.ui(15)).foregroundStyle(palette.muted)
-                            Spacer()
-                            if let date = goal.achievedDate {
-                                Text(lang.shortDate(date)).font(palette.mono(11)).foregroundStyle(palette.muted)
-                            }
-                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                        }
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .hairline()
-                }
-            }
-        }
-    }
-
-    private func section<Content: View>(_ title: String?, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String?, first: Bool = false, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title { FieldLabel(text: title).padding(.bottom, 10) }
             content()
         }
         // A list of rows under no title starts right under the line, as its rows are spaced.
         .padding(.top, title == nil ? 0 : 16)
-        .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
-        .padding(.top, 22)
+        .overlay(alignment: .top) { if !first { Rectangle().fill(palette.line).frame(height: 1) } }
+        .padding(.top, first ? 0 : 22)
     }
 }
 

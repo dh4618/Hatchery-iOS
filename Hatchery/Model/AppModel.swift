@@ -147,8 +147,10 @@ final class AppModel {
     var planning: Waiting?
     /// A mission being made or changed.
     var editingMission: MissionDraft?
-    /// What the Missions tab has open over its list: a mission or Someday. Kept here, so it
-    /// is as you left it when you come back from another tab.
+    /// A category being made or changed.
+    var editingCategory: CategoryDraft?
+    /// What the Plans tab has open over its list: a mission, a category, Others or Someday.
+    /// Kept here, so it is as you left it when you come back from another tab.
     var missionPath: [MissionRoute] = []
     var confirm: Confirmation?
     var backup: BackupSheet?
@@ -778,6 +780,29 @@ final class AppModel {
         return true
     }
 
+    /// A new category gets the colour after the last goal's, so neighbours differ.
+    func newCategory(name: String = "") -> CategoryDraft {
+        let count = (try? world().goals.count) ?? 0
+        return CategoryDraft(name: name, colorSlot: count % Goals.colorSlots)
+    }
+
+    /// Saves a category from its sheet: its id, or nil when it is not fit to save.
+    @discardableResult
+    func saveCategory(_ draft: CategoryDraft) -> String? {
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        if let id = draft.categoryId {
+            changeGoal(id) { $0.name = name; $0.colorSlot = draft.colorSlot; $0.icon = draft.icon }
+            return id
+        }
+        let id = newId()
+        perform { try store.save(Goal(id: id, name: name, kind: "ongoing", colorSlot: draft.colorSlot, icon: draft.icon)) }
+        return id
+    }
+
+    /// A category made from inside a form, by its name alone: its id, or nil for no name.
+    func addCategory(name: String) -> String? { saveCategory(newCategory(name: name)) }
+
     func rename(_ goalId: String, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -845,6 +870,7 @@ final class AppModel {
         ask(lang.t("manage.goalDeleteConfirm")) { [weak self] in
             guard let self else { return }
             perform { try store.deleteGoal(goalId) }
+            missionPath.removeAll { $0 == .category(goalId) }
             // Otherwise the filter points at nothing, leaving an empty day with no pill
             // to switch it off.
             if goalFilter == .goal(goalId) { goalFilter = nil }

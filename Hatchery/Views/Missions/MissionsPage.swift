@@ -1,76 +1,31 @@
 import SwiftUI
 import HatcheryStore
 
-/// Where a mission's page and Someday are, inside the Missions tab.
+/// Where a mission's page, a category's page, Others and Someday are, inside the Plans tab.
 enum MissionRoute: Hashable {
     case someday
     case mission(String)
+    case category(String)
+    case others
 }
 
-/// The Missions tab: Someday first, then missions under their categories, then those with
-/// none, then the achieved ones, folded.
+/// The Plans tab: its list (PlansList, in PlansPage.swift), with a mission, a category, Others
+/// or Someday opening over it.
 struct MissionsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
-    @State private var showAchieved = false
 
     var body: some View {
         @Bindable var model = model
         TabScaffold {
             NavigationStack(path: $model.missionPath) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack {
-                            Text(lang.t("missions.title")).font(palette.display(26, weight: .black)).foregroundStyle(palette.ink)
-                            Spacer()
-                            IconButton(symbol: "plus", size: 20, label: lang.t("missions.new")) { model.editingMission = MissionDraft() }
-                        }
-                        .padding(.bottom, 10)
-
-                        NavigationLink(value: MissionRoute.someday) { somedayCard }.buttonStyle(.plain)
-
-                        let open = world.missions.filter { !$0.isAchieved }
-                        ForEach(world.categories, id: \.id) { category in
-                            let inside = open.filter { $0.parentId == category.id }
-                            if !inside.isEmpty {
-                                groupLabel(category.name, color: palette.goal(world.colorSlot(category)), icon: category.icon)
-                                ForEach(inside, id: \.id) { card($0) }
-                            }
-                        }
-                        let known = Set(world.categories.map(\.id))
-                        let loose = open.filter { $0.parentId.map { !known.contains($0) } ?? true }
-                        if !loose.isEmpty {
-                            groupLabel(lang.t("missions.noCategory"), color: palette.muted, icon: nil)
-                            ForEach(loose, id: \.id) { card($0) }
-                        }
-                        if open.isEmpty {
-                            EmptyNote(text: lang.t("missions.empty")).padding(.top, 24)
-                        }
-
-                        let achieved = world.missions.filter(\.isAchieved)
-                        if !achieved.isEmpty {
-                            Button { withAnimation { showAchieved.toggle() } } label: {
-                                HStack {
-                                    Text(lang.t("missions.achievedSection", ["n": "\(achieved.count)"]))
-                                        .font(palette.ui(15)).foregroundStyle(palette.muted)
-                                    Spacer()
-                                    Image(systemName: showAchieved ? "chevron.down" : "chevron.right")
-                                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                                }
-                                .padding(.vertical, 14)
-                                .contentShape(Rectangle())
-                                .hairline()
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.top, 14)
-                            if showAchieved { ForEach(achieved, id: \.id) { card($0) } }
-                        }
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 40)
+                    PlansList()
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 40)
                 }
                 .background(palette.bg)
                 .toolbar(.hidden, for: .navigationBar)
@@ -78,51 +33,17 @@ struct MissionsPage: View {
                     switch route {
                     case .someday: SomedayPage()
                     case .mission(let id): MissionPage(missionId: id)
+                    case .category(let id): CategoryPage(goalId: id)
+                    case .others: CategoryPage(goalId: Goals.noGoalId)
                     }
                 }
             }
         }
     }
 
-    private var somedayCard: some View {
-        let items = world.waiting(in: nil)
-        let oldest = items.compactMap { Missions.waited(since: $0.addedOn, today: world.today) }.max()
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "moon").font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.muted)
-                    .frame(width: 28, height: 28).background(palette.bg, in: Circle())
-                Text(lang.t("someday.title")).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
-                Spacer()
-                Text("\(items.count)").font(palette.ui(13, weight: .medium)).foregroundStyle(palette.muted)
-            }
-            Text(lang.t("someday.hint")).font(palette.ui(13)).foregroundStyle(palette.muted)
-            if let oldest {
-                Badge(text: lang.t("someday.oldest", ["n": "\(max(1, oldest / 7))"]), hot: true)
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
-        .padding(.bottom, 6)
-    }
-
-    private func groupLabel(_ text: String, color: Color, icon: String?) -> some View {
-        HStack(spacing: 6) {
-            GoalMark(icon: icon, color: color, size: 11, dot: 6)
-            SectionLabel(text: text)
-        }
-        .padding(.top, 18)
-        .padding(.bottom, 4)
-    }
-
-    private func card(_ mission: Goal) -> some View {
-        NavigationLink(value: MissionRoute.mission(mission.id)) { MissionCard(mission: mission) }
-            .buttonStyle(.plain)
-            .padding(.vertical, 4)
-    }
 }
 
-/// A mission on the Missions tab: done of all, a bar, and what to notice.
+/// A mission on the Plans tab and a category's page: done of all, a bar, and what to notice.
 struct MissionCard: View {
     let mission: Goal
     @Environment(\.world) private var world
@@ -453,7 +374,7 @@ struct MissionDraft: Identifiable {
     var parentId: String?
     var deadline: DateKey?
 
-    init() {}
+    init(parentId: String? = nil) { self.parentId = parentId }
     init(_ mission: Goal) {
         missionId = mission.id; name = mission.name; parentId = mission.parentId; deadline = mission.deadline
     }
@@ -468,6 +389,7 @@ struct MissionFormSheet: View {
     @Environment(\.lang) private var lang
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
+    @State private var addingCategory = false
 
     var body: some View {
         NavigationStack {
@@ -481,7 +403,7 @@ struct MissionFormSheet: View {
                         FieldLabel(text: lang.t("mission.category"))
                         FlowLayout(spacing: 8) {
                             Button(lang.t("mission.none")) { draft.parentId = nil }.buttonStyle(PillButtonStyle(on: draft.parentId == nil))
-                            ForEach(world.categories, id: \.id) { category in
+                            ForEach(world.categories.filter { !$0.isAchieved || draft.parentId == $0.id }, id: \.id) { category in
                                 Button {
                                     draft.parentId = category.id
                                 } label: {
@@ -493,6 +415,14 @@ struct MissionFormSheet: View {
                                 }
                                 .buttonStyle(PillButtonStyle(on: draft.parentId == category.id))
                             }
+                            NewCategoryPill(open: $addingCategory)
+                        }
+                        if addingCategory {
+                            NewCategoryField { id in
+                                addingCategory = false
+                                draft.parentId = id
+                            }
+                            .padding(.top, 8)
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {

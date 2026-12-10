@@ -17,7 +17,8 @@ import HatcheryStore
 ///     -petsSleep 1            pets sleep through their hours (by the simulator's clock)
 ///     -language zh-CN         en · zh-CN
 ///     -settings 1             Settings open
-///     -goal g-fitness         Settings open on a goal (or __no_goal__)
+///     -goal g-home            the Plans tab open on a category (or __no_goal__ for Others)
+///     -categoryForm 1         the new-category form open, over the Plans tab
 ///     -form add               the task form open, adding
 ///     -form repeat            the same, adding a weekly repeating task
 ///     -form monthly           the same, adding a monthly one
@@ -58,10 +59,14 @@ enum Demo {
         }
         if defaults.bool(forKey: "planDay") { model.showPlanDay = true }
         if let goal = defaults.string(forKey: "goal") {
-            model.showSettings = true
-            model.settingsPath = [goal]
+            model.tab = .missions
+            model.missionPath = [goal == Goals.noGoalId ? .others : .category(goal)]
         } else if defaults.bool(forKey: "settings") {
             model.showSettings = true
+        }
+        if defaults.bool(forKey: "categoryForm") {
+            model.tab = .missions
+            model.editingCategory = model.newCategory()
         }
         switch defaults.string(forKey: "form") {
         case "add": model.openAddTask(goalId: "g-home")
