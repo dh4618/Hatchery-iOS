@@ -1,19 +1,17 @@
 import SwiftUI
 import HatcheryStore
 
-/// One goal, opened from Settings: its kind, whether it can be achieved, what repeats
+/// One category, on the Plans tab: its missions, whether it can be achieved, what repeats
 /// under it, its templates, and the history of everything done for it. The id may be
 /// Goals.noGoalId, for "Others" — the tasks with no goal we can find.
-struct GoalDetailView: View {
+struct CategoryPage: View {
     let goalId: String
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
+    @Environment(\.dismiss) private var dismiss
     @State private var openGroups: Set<String> = []
-    @State private var renaming = false
-    @State private var renameText = ""
-    @FocusState private var focused: Bool
 
     private var isNoGoal: Bool { goalId == Goals.noGoalId }
     private var goal: Goal? { isNoGoal ? nil : world.goal(goalId) }
@@ -27,7 +25,9 @@ struct GoalDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                head.padding(.bottom, 18)
+                head
+                if isNoGoal { Hint(text: lang.t("plans.othersHint")).padding(.top, 8) }
+                if let goal, !goal.isAchieved { missions(goal) }
                 if let goal {
                     // An offer that appears, not a button you can press at any time:
                     // achieving is gated on there being nothing outstanding.
@@ -73,58 +73,51 @@ struct GoalDetailView: View {
             .padding(.top, 8)
             .padding(.bottom, 40)
         }
-        .background(palette.surface)
-        // The page names the goal itself, with its badge, and renames it on a tap; a title
-        // in the bar as well would say it twice.
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(palette.surface, for: .navigationBar)
-    }
-
-    private var head: some View {
-        HStack(spacing: 10) {
+        .background(palette.bg)
+        .toolbar {
             if let goal {
-                GoalBadge(goal: goal) { model.cycleColor(goal.id) }
-            } else {
-                Circle().fill(palette.muted).frame(width: 26, height: 26)
-            }
-            if renaming, let goal {
-                TextField("", text: $renameText)
-                    .focused($focused)
-                    .font(palette.display(17))
-                    .submitLabel(.done)
-                    .onSubmit { commitRename(goal.id) }
-                    .onChange(of: focused) { _, now in if !now { commitRename(goal.id) } }
-            } else {
-                Text(goal?.name ?? lang.t("common.others"))
-                    .font(palette.display(17))
-                    .foregroundStyle(palette.ink)
-                    .onTapGesture {
-                        guard let goal else { return }
-                        renameText = goal.name
-                        renaming = true
-                        focused = true
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(lang.t("category.edit")) { model.editingCategory = CategoryDraft(goal, slot: world.colorSlot(goal) ?? 0) }
+                        Button(lang.t("category.delete"), role: .destructive) { model.deleteGoal(goal.id) }
+                    } label: {
+                        Text(lang.t("mission.edit")).foregroundStyle(palette.accent)
                     }
-            }
-            if goal?.isAchieved == true {
-                HStack(spacing: 2) {
-                    Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy))
-                    Text(lang.t("goal.achieved").uppercased())
                 }
-                .font(palette.ui(10, weight: .bold))
-                .foregroundStyle(palette.accent)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(palette.accentSoft, in: Capsule())
             }
-            Spacer(minLength: 0)
         }
     }
 
-    private func commitRename(_ id: String) {
-        guard renaming else { return }
-        model.rename(id, to: renameText)
-        renaming = false
+    /// Its missions, and a way to start one in it.
+    private func missions(_ category: Goal) -> some View {
+        let inside = world.missions.filter { $0.parentId == category.id && !$0.isAchieved }
+        return VStack(alignment: .leading, spacing: 0) {
+            SectionLabel(text: lang.t("category.missions")).padding(.top, 20).padding(.bottom, 4)
+            ForEach(inside, id: \.id) { mission in
+                NavigationLink(value: MissionRoute.mission(mission.id)) { MissionCard(mission: mission) }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 4)
+            }
+            Button { model.editingMission = MissionDraft(parentId: category.id) } label: {
+                Label(lang.t("category.addMission"), systemImage: "plus").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(QuietButtonStyle())
+            .padding(.top, 6)
+        }
+    }
+
+    private var head: some View {
+        HStack(spacing: 12) {
+            if let goal {
+                GoalBadge(goal: goal, faded: goal.isAchieved, size: 40)
+            } else {
+                Circle().fill(palette.muted).frame(width: 40, height: 40)
+            }
+            Text(goal?.name ?? lang.t("common.others"))
+                .font(palette.display(26, weight: .black))
+                .foregroundStyle(palette.ink)
+            Spacer(minLength: 0)
+        }
     }
 
     private var repeats: some View {

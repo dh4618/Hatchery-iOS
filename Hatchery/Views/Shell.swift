@@ -66,6 +66,10 @@ struct AppShell: View {
             MissionFormSheet(draft: draft)
                 .ambient(model: model, world: world, palette: palette, lang: lang)
         }
+        .sheet(item: $model.editingCategory) { draft in
+            CategoryFormSheet(draft: draft)
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+        }
         .sheet(isPresented: $model.showSettings) {
             SettingsView()
                 .presenters(inSettings: true)
