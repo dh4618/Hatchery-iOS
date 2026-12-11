@@ -77,4 +77,37 @@ import Testing
         let b = Game(baseline: 0, gifts: ["project", "streak-5"])
         #expect(a.combining(b).gifts == ["streak-5", "project"])
     }
+
+    @Test func theFirstTaskBringsTheStarterEggToANewHatcheryOnly() throws {
+        let one = [T: Day(oneOff: [OneOffTask(id: "a", name: "Buy milk")])]
+        let none = Achievements.facts(days: [:], recurring: [], goals: [], today: T)
+        let some = Achievements.facts(days: one, recurring: [], goals: [], today: T)
+        #expect(none.tasks == 0 && some.tasks == 1)
+        #expect(Achievements.facts(days: [:], recurring: [], goals: [], today: T, undated: 1).tasks == 1, "a task in Someday counts")
+        let fresh = Game(baseline: 0)
+        #expect(fresh.giftsWaiting(none, from: from).isEmpty, "nothing before the first task")
+        #expect(fresh.giftsWaiting(some, from: from) == [Achievements.Gift(id: Game.starterGift, species: Game.starter)])
+        let given = try #require(fresh.acceptingGift(Game.starterGift, eggId: "e1", facts: some, from: from))
+        #expect(given.eggs == [Entry(id: "e1", species: Game.starter, progress: 0)])
+        #expect(given.starterEgg == Entry(id: "e1", species: Game.starter, progress: 0))
+        #expect(given.activeId == "e1", "on show, so the hatch button waits for it")
+        #expect(given.giftsWaiting(some, from: from).isEmpty, "given once")
+        // A hatchery that already has a pet, or an egg, never gets it.
+        #expect(Game(baseline: 0, creatures: [Entry(id: "c", species: "puddi", progress: 3)]).giftsWaiting(some, from: from).isEmpty)
+        #expect(Game(baseline: 0, eggs: [Entry(id: "e")]).giftsWaiting(some, from: from).isEmpty)
+    }
+
+    @Test func theStarterHatchesOnOneStarWhateverItsTier() throws {
+        for tier in Tier.allCases {
+            let at = tier.stageAt
+            #expect(Game.stageAt(tier, species: Game.starter) == [0, 1] + at.dropFirst(2).map { $0 - tier.steps[0] + 1 })
+            #expect(Game.stageAt(tier, species: "puddi") == at, "every other pet keeps its tier's pacing")
+        }
+        #expect(Game.stage(0, tier: .common, species: Game.starter) == .egg)
+        #expect(Game.stage(1, tier: .common, species: Game.starter) == .kid)
+        let g = Game(baseline: 0, eggs: [Entry(id: "e1", species: Game.starter)], activeId: "e1", gifts: [Game.starterGift])
+        let fed = try #require(g.feeding(total: 1))
+        #expect(fed.eggs.isEmpty && fed.creatures == [Entry(id: "e1", species: Game.starter, progress: 1)])
+        #expect(fed.starterEgg == nil, "the signpost goes once it hatches")
+    }
 }

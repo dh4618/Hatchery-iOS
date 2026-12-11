@@ -14,6 +14,10 @@ struct TaskFormView: View {
     /// The calendar under When is open.
     @State private var pickingDay = false
     @State private var addingCategory = false
+    /// The Category tree is open.
+    @State private var choosingCategory = false
+    /// Advanced settings are open.
+    @State private var advanced = false
     @FocusState private var nameFocused: Bool
 
     init(draft: TaskDraft) {
@@ -30,32 +34,17 @@ struct TaskFormView: View {
                             .submitLabel(.done)
                             .inputBox()
                     }
-                    if !(form.mode == .add && form.lockRepeats) { repeatsField }
-                    if form.repeats {
-                        scheduleField
-                        datesField
-                    }
-                    if !form.repeats && !form.presetMode { whenField }
-                    if !form.noDay { timeField }
-                    goalField
-                    if !form.repeats && !form.presetMode { missionField }
+                    // What every task needs is open: its name, when, and its category. The rest
+                    // waits behind Advanced settings, whose row says what is set in it.
+                    // A Quick add template is one-off or repeating, with no day of its own.
+                    if form.presetMode && form.mode == .add { repeatsField }
+                    else if !form.presetMode && !(form.mode == .edit && form.repeats) { whenField }
+                    if form.repeats { scheduleField }
+                    categoryField
                     if !form.presetMode && form.mode == .add && !form.repeats, let goalId = form.goalId {
                         quickAdd(goalId)
                     }
-                    if !form.repeats && !form.presetMode { deadlineField }
-                    if !form.repeats {
-                        VStack(spacing: 4) {
-                            // A task with no day already waits until it is done.
-                            if !form.noDay { Toggle(lang.t("task.keepUntilComplete"), isOn: $form.carryOver) }
-                            if !form.presetMode {
-                                Toggle(lang.t("task.saveAsPreset", ["goal": world.goal(form.goalId)?.name ?? lang.t("common.others")]),
-                                       isOn: $form.saveAsPreset)
-                            }
-                        }
-                        .font(palette.ui(14))
-                        .foregroundStyle(palette.ink)
-                        .tint(palette.accent)
-                    }
+                    advancedSection
                 }
                 .padding(20)
             }
@@ -190,58 +179,48 @@ struct TaskFormView: View {
         }
     }
 
-    /// Today, another day, or no day at all — a one-off only. Another day opens a calendar
-    /// under the choice, and the choice then shows the day (as DateSegments does).
+    /// Today, another day, every so often, or Someday. A task once made stays one-off or
+    /// repeating, so editing offers only its own kind. Another day opens a calendar under the
+    /// choice, and the choice then shows the day (as DateSegments does).
     private var whenField: some View {
         field(lang.t("task.when")) {
-            let other = !form.noDay && form.date != world.today
-            Segmented(options: [
-                (value: 0, label: lang.t("task.whenToday")),
-                (value: 1, label: other ? lang.fullDate(form.date) : lang.t("task.whenPick")),
-                (value: 2, label: lang.t("task.whenNoDay")),
-            ], selection: Binding(
-                get: { form.noDay ? 2 : (form.date == world.today ? 0 : 1) },
-                set: { choice in
-                    let wasOther = !form.noDay && form.date != world.today
-                    form.noDay = choice == 2
-                    if choice == 0 { form.date = world.today }
-                    if choice == 1 && form.date == world.today { form.date = Dates.addDays(world.today, 1) }
-                    if form.noDay { form.carryOver = false }
-                    withAnimation { pickingDay = choice == 1 && (wasOther ? !pickingDay : true) }
-                }
-            ))
-            if pickingDay && other {
-                InlineCalendar(date: $form.date, from: world.today) { withAnimation { pickingDay = false } }
-                    .padding(.top, 4)
+            let other = !form.repeats && !form.noDay && form.date != world.today
+            let adding = form.mode == .add
+            let canRepeat = adding && !(form.lockRepeats && !form.repeats)
+            let canOnce = !(adding && form.lockRepeats && form.repeats)
+            var options: [(value: Int, label: String)] = []
+            if canOnce {
+                options.append((value: 0, label: lang.t("task.whenToday")))
+                options.append((value: 1, label: other ? lang.fullDate(form.date) : lang.t("task.whenPick")))
             }
-        }
-    }
-
-    /// The mission a one-off is part of, if any. Picking one takes its category with it.
-    @ViewBuilder
-    private var missionField: some View {
-        let missions = world.missions.filter { !$0.isAchieved || form.goalId == $0.id }
-        if !missions.isEmpty {
-            field(lang.t("task.mission")) {
-                FlowLayout(spacing: 8) {
-                    Button(lang.t("task.noMission")) {
-                        if world.goal(form.goalId)?.isMission == true { form.goalId = world.category(of: form.goalId)?.id }
-                    }
-                    .buttonStyle(PillButtonStyle(on: world.goal(form.goalId)?.isMission != true))
-                    ForEach(missions, id: \.id) { mission in
-                        let picked = form.goalId == mission.id
-                        Button { form.goalId = mission.id } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "flag").font(.system(size: 11, weight: .semibold))
-                                Text(mission.name)
-                            }
+            if canRepeat { options.append((value: 3, label: lang.t("task.whenRepeat"))) }
+            if canOnce { options.append((value: 2, label: lang.t("task.whenNoDay"))) }
+            return VStack(alignment: .leading, spacing: 6) {
+                Segmented(options: options, selection: Binding(
+                    get: { form.repeats ? 3 : form.noDay ? 2 : (form.date == world.today ? 0 : 1) },
+                    set: { choice in
+                        if choice == 3 {
+                            pickingDay = false
+                            form.repeats = true
+                            form.noDay = false
+                            return
                         }
-                        .buttonStyle(PillButtonStyle(on: picked))
+                        let wasOther = !form.repeats && !form.noDay && form.date != world.today
+                        form.repeats = false
+                        form.noDay = choice == 2
+                        if choice == 0 { form.date = world.today }
+                        if choice == 1 && form.date == world.today { form.date = Dates.addDays(world.today, 1) }
+                        if form.noDay { form.carryOver = false }
+                        withAnimation { pickingDay = choice == 1 && (wasOther ? !pickingDay : true) }
                     }
+                ))
+                if pickingDay && other {
+                    InlineCalendar(date: $form.date, from: world.today) { withAnimation { pickingDay = false } }
+                        .padding(.top, 4)
                 }
-                if form.noDay {
-                    Hint(text: lang.t("task.noDayHint", ["name": world.goal(form.goalId)?.isMission == true
-                        ? world.goal(form.goalId)!.name : lang.t("someday.title")]))
+                if form.noDay && !form.repeats {
+                    let mission = world.goal(form.goalId).flatMap { $0.isMission ? $0 : nil }
+                    Hint(text: lang.t("task.noDayHint", ["name": mission?.name ?? lang.t("someday.title")]))
                         .padding(.top, 4)
                 }
             }
@@ -263,37 +242,160 @@ struct TaskFormView: View {
         }
     }
 
-    private var goalField: some View {
-        field(lang.t("task.goal")) {
-            FlowLayout(spacing: 8) {
-                // A mission's task is in the mission's category; picking a category takes it
-                // out of the mission.
-                let category = world.category(of: form.goalId)?.id
-                Button(lang.t("common.others")) { form.goalId = nil }
-                    .buttonStyle(PillButtonStyle(on: category == nil))
-                // An achieved goal takes no new work, but stays selectable for a task that
-                // already belongs to it, so editing can't silently strip its goal.
-                ForEach(world.categories.filter { !$0.isAchieved || category == $0.id }, id: \.id) { goal in
-                    let picked = category == goal.id
-                    Button {
-                        form.goalId = goal.id
-                    } label: {
-                        HStack(spacing: 6) {
-                            GoalMark(icon: goal.icon, color: picked ? palette.bg : palette.goal(world.colorSlot(goal)), size: 12, dot: 6)
-                            Text(goal.name)
+    /// Where the task belongs: no category, a category, or a mission under its category (a
+    /// one-off only). One choice in one tree, as Plans draws it, so a task and its mission can
+    /// never disagree. Closed, it is a row naming the choice; open, the tree.
+    private var categoryField: some View {
+        let oneOff = !form.repeats && !form.presetMode
+        let chosen = world.goal(form.goalId)
+        let category = world.category(of: form.goalId)
+        let mission = chosen.flatMap { $0.isMission ? $0 : nil }
+        let known = Set(world.categories.map(\.id))
+        return field(lang.t("task.goal")) {
+            VStack(spacing: 0) {
+                Button { withAnimation { choosingCategory.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        categoryMark(category)
+                        Text((category?.name ?? lang.t("common.others")) + (oneOff && mission != nil ? " › \(mission!.name)" : ""))
+                            .font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                            .rotationEffect(.degrees(choosingCategory ? 90 : 0))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("category-field")
+                if choosingCategory {
+                    treeRow(lang.t("common.others"), on: chosen == nil, indent: false) { pick(nil) } mark: { categoryMark(nil) }
+                    // An achieved category or mission takes no new work, but stays for a task
+                    // that already belongs to it, so editing can't silently strip it.
+                    ForEach(world.categories.filter { !$0.isAchieved || category?.id == $0.id }, id: \.id) { c in
+                        treeRow(c.name, on: chosen?.id == c.id, indent: false) { pick(c.id) } mark: { categoryMark(c) }
+                        if oneOff {
+                            ForEach(world.missions.filter { $0.parentId == c.id && (!$0.isAchieved || $0.id == chosen?.id) }, id: \.id) { m in
+                                treeRow(m.name, on: chosen?.id == m.id, indent: true) { pick(m.id) } mark: {
+                                    Image(systemName: "flag").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.goal(world.colorSlot(c)))
+                                }
+                            }
                         }
                     }
-                    .buttonStyle(PillButtonStyle(on: picked))
+                    if oneOff {
+                        ForEach(world.missions.filter { ($0.parentId.map { !known.contains($0) } ?? true) && (!$0.isAchieved || $0.id == chosen?.id) }, id: \.id) { m in
+                            treeRow(m.name, on: chosen?.id == m.id, indent: false) { pick(m.id) } mark: {
+                                Image(systemName: "flag").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.muted)
+                            }
+                        }
+                    }
+                    Button { withAnimation { addingCategory.toggle() } } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+                            Text(lang.t("plans.newCategory")).font(palette.ui(14, weight: .medium))
+                            Spacer()
+                        }
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 11)
+                        .contentShape(Rectangle())
+                        .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+                    }
+                    .buttonStyle(.plain)
+                    if addingCategory {
+                        NewCategoryField { id in
+                            addingCategory = false
+                            pick(id)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 10)
+                    }
                 }
-                NewCategoryPill(open: $addingCategory)
             }
-            // Made and picked at once; a mission it was in is left, as picking a category does.
-            if addingCategory {
-                NewCategoryField { id in
-                    addingCategory = false
-                    form.goalId = id
+            .background(palette.bg, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.line, lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+    }
+
+    private func pick(_ id: String?) {
+        form.goalId = id
+        withAnimation { choosingCategory = false }
+    }
+
+    @ViewBuilder
+    private func categoryMark(_ goal: Goal?) -> some View {
+        if let goal {
+            GoalMark(icon: goal.icon, color: palette.goal(world.colorSlot(goal)), size: 13, dot: 9)
+        } else {
+            Circle().fill(palette.muted).frame(width: 9, height: 9)
+        }
+    }
+
+    private func treeRow<Mark: View>(_ text: String, on: Bool, indent: Bool, action: @escaping () -> Void,
+                                     @ViewBuilder mark: () -> Mark) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                mark().frame(width: 16)
+                Text(text).font(palette.ui(14, weight: on ? .semibold : .regular))
+                    .foregroundStyle(on ? palette.accent : palette.ink).lineLimit(1)
+                Spacer()
+                if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.accent) }
+            }
+            .padding(.leading, indent ? 34 : 12)
+            .padding(.trailing, 12)
+            .padding(.vertical, 10)
+            .background(on ? palette.accentSoft : palette.bg)
+            .contentShape(Rectangle())
+            .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Time, dates, deadline, carrying over and Quick add: folded behind one row that names
+    /// what is set in it, so a set value is never out of sight.
+    private var advancedSection: some View {
+        let oneOff = !form.repeats && !form.presetMode
+        var set: [String] = []
+        if !form.noDay && form.hasTime { set.append(form.time) }
+        if form.repeats && !form.startDate.isEmpty && form.startDate > world.today {
+            set.append(lang.t("manage.fromDate", ["date": lang.shortDate(form.startDate)]))
+        }
+        if form.repeats && !form.endDate.isEmpty { set.append(lang.t("manage.untilDate", ["date": lang.shortDate(form.endDate)])) }
+        if oneOff && !form.deadline.isEmpty { set.append(lang.t("mark.due", ["date": lang.shortDate(form.deadline)])) }
+        if !form.repeats && !form.noDay && form.carryOver { set.append(lang.t("task.sumCarry")) }
+        if !form.repeats && !form.presetMode && form.saveAsPreset { set.append(lang.t("task.sumQuick")) }
+        return VStack(alignment: .leading, spacing: 18) {
+            Button { withAnimation { advanced.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text(lang.t("task.advanced")).font(palette.ui(15, weight: .medium)).foregroundStyle(palette.ink)
+                    if !set.isEmpty && !advanced {
+                        Text("· " + set.joined(separator: " · ")).font(palette.ui(13)).foregroundStyle(palette.muted).lineLimit(1)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                        .rotationEffect(.degrees(advanced ? 90 : 0))
                 }
-                .padding(.top, 8)
+                .padding(.vertical, 13)
+                .contentShape(Rectangle())
+                .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+            }
+            .buttonStyle(.plain)
+            if advanced {
+                if !form.noDay { timeField }
+                if form.repeats { datesField }
+                if oneOff { deadlineField }
+                if !form.repeats {
+                    VStack(spacing: 4) {
+                        // A task with no day already waits until it is done.
+                        if !form.noDay { Toggle(lang.t("task.keepUntilComplete"), isOn: $form.carryOver) }
+                        if !form.presetMode { Toggle(lang.t("task.saveAsPreset"), isOn: $form.saveAsPreset) }
+                    }
+                    .font(palette.ui(14))
+                    .foregroundStyle(palette.ink)
+                    .tint(palette.accent)
+                }
             }
         }
     }

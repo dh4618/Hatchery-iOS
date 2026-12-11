@@ -53,7 +53,8 @@ struct World: Sendable {
         lastTicked = Missions.lastTicked(log, goals: snapshot.goals)
         chests = Missions.chestsWaiting(goals: snapshot.goals, log: log, undated: snapshot.undated, game: game)
         bonus = game.bonusState(today: today, allDone: allDone)
-        facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today)
+        facts = Achievements.facts(days: snapshot.days, recurring: snapshot.recurring, goals: snapshot.goals, today: today,
+                                   undated: snapshot.undated.count)
         gift = game.giftsWaiting(facts).first
         dex = game.undiscovered()
     }
@@ -95,7 +96,7 @@ struct World: Sendable {
             ?? all.first { known.contains($0.species!) }
             ?? all.first { $0.id == game.activeId } ?? all.first
         guard let pet = hatched, let species = pet.species else { return nil }
-        let stage = Game.stage(pet.progress, tier: Tier.of(species))
+        let stage = Game.stage(pet.progress, tier: Tier.of(species), species: species)
         return stage == .egg ? nil : (species, stage)
     }
     /// A task's deadline as it reads: the earlier of its own and its mission's.
@@ -143,6 +144,14 @@ struct World: Sendable {
 
     /// Whether the shelf has a space for an earned egg.
     var giftFits: Bool { game.eggs.count < Game.maxEggs }
+
+    /// A new hatchery: no task yet, no pet, no starter given. The Day page asks for a task.
+    var awaitingFirstTask: Bool {
+        facts.tasks == 0 && game.eggs.isEmpty && game.creatures.isEmpty && !game.gifts.contains(Game.starterGift)
+    }
+
+    /// The starter egg waits and there is a star to hatch it: the Pet tab's dot.
+    var starterReady: Bool { game.starterEgg != nil && balance >= Game.feedCost }
 
     func dayView(_ date: DateKey, filter: GoalFilter?) -> DayView {
         DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter, missions: true)

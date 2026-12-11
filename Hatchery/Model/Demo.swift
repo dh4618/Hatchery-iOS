@@ -19,6 +19,9 @@ import HatcheryStore
 ///     -settings 1             Settings open
 ///     -goal g-home            the Plans tab open on a category (or __no_goal__ for Others)
 ///     -categoryForm 1         the new-category form open, over the Plans tab
+///     -fresh 1                a brand-new account: nothing seeded, as a first launch sees it
+///     -firstStep gift         with -fresh: the first task added, its starter egg arriving
+///                             (egg: taken in; ready: and the first tick's star collected)
 ///     -form add               the task form open, adding
 ///     -form repeat            the same, adding a weekly repeating task
 ///     -form monthly           the same, adding a monthly one
@@ -38,11 +41,13 @@ enum Demo {
     static func prepare(_ model: AppModel) {
         guard isOn else { return }
         let defaults = UserDefaults.standard
+        let fresh = defaults.bool(forKey: "fresh")
         do {
-            try seed(model.local.ledger, today: model.today)
+            if !fresh { try seed(model.local.ledger, today: model.today) }
             if defaults.bool(forKey: "chest") { try seedChest(model.local.ledger, today: model.today) }
         } catch { print("Demo: could not seed: \(error)") }
         model.refresh()
+        if fresh, let step = defaults.string(forKey: "firstStep") { firstSteps(model, upTo: step) }
         switch defaults.string(forKey: "tab") {
         case "missions": model.tab = .missions
         case "pet": model.tab = .pet
@@ -76,6 +81,20 @@ enum Demo {
             model.taskDraft?.form.freq = "monthly"
         default: break
         }
+    }
+
+    /// A first launch, walked: the first task, then its starter egg taken in, then the first
+    /// tick and its star.
+    @MainActor
+    static func firstSteps(_ model: AppModel, upTo step: String) {
+        var form = TaskForm.adding(date: model.today, today: model.today)
+        form.name = "Buy milk"
+        _ = model.save(form)
+        guard step != "gift" else { return }
+        if let gift = (try? model.world())?.gift { model.acceptGift(gift.id) }
+        guard step != "egg" else { return }
+        if let task = (try? model.world())?.log.tasks(on: model.today).first { model.toggle(task.id, on: model.today) }
+        for reward in (try? model.world())?.pending ?? [] { model.collect(reward, from: nil) }
     }
 
     /// A third mission, its four tasks done and achieved today: its chest waits.

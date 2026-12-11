@@ -202,7 +202,9 @@ struct ParityTests {
         for (n, c) in f.cases.enumerated() {
             var g = c.game.game
             g.gifts = c.gifts
-            let facts = Achievements.facts(days: c.days, recurring: c.recurring, goals: c.goals, today: c.today)
+            // The prototype predates the starter egg (Game.starter), so its cases count no tasks.
+            var facts = Achievements.facts(days: c.days, recurring: c.recurring, goals: c.goals, today: c.today)
+            facts.tasks = 0
             #expect(GiftsFixture.FactsShape(streak: facts.streak, project: facts.project, daily: facts.daily) == c.facts, "case \(n): facts")
             #expect(Achievements.earned(facts) == c.earned, "case \(n): earned")
             #expect(g.giftsWaiting(facts, from: c.from).map { GiftsFixture.GiftShape(id: $0.id, species: $0.species) } == c.waiting, "case \(n): waiting")

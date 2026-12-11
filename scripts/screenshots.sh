@@ -106,6 +106,11 @@ shot progress -tab progress
 shot settings -settings 1
 shot category -goal g-home
 shot category-form -categoryForm 1
+shot first-day -fresh 1
+shot first-gift -fresh 1 -firstStep gift
+shot first-egg -fresh 1 -firstStep egg
+shot first-ready -fresh 1 -firstStep ready
+shot first-plans -fresh 1 -tab missions
 shot form -form add
 shot form-repeat -form repeat
 shot form-monthly -form monthly

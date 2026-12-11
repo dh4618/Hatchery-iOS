@@ -103,6 +103,12 @@ public struct Game: Codable, Hashable, Sendable {
     public static let stageAt = stageSteps.reduce(into: [0]) { $0.append($0.last! + $1) }
     /// What one meal costs. A star buys a step of growth.
     public static let feedCost = 1
+    /// The first pet of every new hatchery: its egg is given for the first task added
+    /// (Achievements.swift), and hatches on a single star whatever its tier's pacing, so the
+    /// first thing a new account learns, a task's star hatching an egg, happens at once.
+    public static let starter = "dumpling"
+    /// What the starter egg is written down as in `gifts`, so it is given only once.
+    public static let starterGift = "starter"
 
     /// The completed-task count when the hatchery first ran. Stars are earned above it,
     /// which is how "start from zero now" works with no backfill.
@@ -246,18 +252,27 @@ public struct Game: Codable, Hashable, Sendable {
 
     // By tier: a Rare pet takes more meals to reach each stage.
 
-    public static func stage(_ progress: Int, tier: Tier = .common) -> Stage {
-        let stageAt = tier.stageAt
+    /// Where each stage begins for a pet of this tier: the tier's own steps, except the
+    /// starter's egg, which always hatches on its first meal.
+    public static func stageAt(_ tier: Tier, species: String? = nil) -> [Int] {
+        let steps = species == starter ? [1] + tier.steps.dropFirst() : tier.steps
+        return steps.reduce(into: [0]) { $0.append($0.last! + $1) }
+    }
+
+    public static func stage(_ progress: Int, tier: Tier = .common, species: String? = nil) -> Stage {
+        let stageAt = stageAt(tier, species: species)
         var i = 0
         while i + 1 < stageAt.count && progress >= stageAt[i + 1] { i += 1 }
         return Stage.allCases[i]
     }
 
-    public static func isFullyGrown(_ progress: Int, tier: Tier = .common) -> Bool { progress >= tier.stageAt.last! }
+    public static func isFullyGrown(_ progress: Int, tier: Tier = .common, species: String? = nil) -> Bool {
+        progress >= stageAt(tier, species: species).last!
+    }
 
     /// What the next stage costs and how far along this one is; nil once grown.
-    public static func nextStage(_ progress: Int, tier: Tier = .common) -> NextStage? {
-        let stageAt = tier.stageAt
+    public static func nextStage(_ progress: Int, tier: Tier = .common, species: String? = nil) -> NextStage? {
+        let stageAt = stageAt(tier, species: species)
         for i in 0..<(stageAt.count - 1) where progress < stageAt[i + 1] {
             return NextStage(into: Stage.allCases[i + 1], from: stageAt[i], to: stageAt[i + 1],
                              done: progress - stageAt[i], need: stageAt[i + 1] - stageAt[i])
@@ -309,7 +324,7 @@ public struct Game: Codable, Hashable, Sendable {
     public func feeding(total: Int, id: String? = nil, tiers: [String: String] = Sprites.tiers) -> Game? {
         guard let target = (id.flatMap { $0.isEmpty ? nil : $0 }) ?? activeId else { return nil }
         let entry = creatures.first { $0.id == target } ?? eggs.first { $0.id == target }
-        guard let entry, entry.species != nil, !Game.isFullyGrown(entry.progress, tier: Tier.of(entry.species, tiers: tiers)),
+        guard let entry, entry.species != nil, !Game.isFullyGrown(entry.progress, tier: Tier.of(entry.species, tiers: tiers), species: entry.species),
               stars(total: total).balance >= Game.feedCost else { return nil }
         var next = self
         next.spent += Game.feedCost
@@ -321,7 +336,9 @@ public struct Game: Codable, Hashable, Sendable {
     /// An egg that reaches its first threshold — its tier's — becomes a creature, keeping
     /// its id and so its place on show. Unchanged when there is nothing to do.
     public func settled(tiers: [String: String] = Sprites.tiers) -> Game {
-        let hatches = { (e: Entry) in e.species != nil && e.progress >= Tier.of(e.species, tiers: tiers).stageAt[1] }
+        let hatches = { (e: Entry) in
+            e.species != nil && e.progress >= Game.stageAt(Tier.of(e.species, tiers: tiers), species: e.species)[1]
+        }
         let hatched = eggs.filter(hatches)
         if hatched.isEmpty { return self }
         var next = self
@@ -355,7 +372,7 @@ public struct Game: Codable, Hashable, Sendable {
             .map { row in
                 var r = row
                 r.tier = row.species != nil ? Tier.of(row.species, tiers: tiers) : nil
-                r.stage = r.tier.map { Game.stage(row.progress, tier: $0) } ?? .egg
+                r.stage = r.tier.map { Game.stage(row.progress, tier: $0, species: row.species) } ?? .egg
                 return r
             }
             .stableSorted { $0.progress > $1.progress }

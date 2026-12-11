@@ -719,8 +719,10 @@ final class AppModel {
         guard !name.isEmpty else { return false }
         if let id = draft.missionId {
             changeGoal(id) { $0.name = name; $0.parentId = draft.parentId; $0.deadline = draft.deadline }
-        } else {
-            addMission(name: name, parentId: draft.parentId, deadline: draft.deadline)
+        } else if let id = addMission(name: name, parentId: draft.parentId, deadline: draft.deadline) {
+            // A new mission opens on its page, where its first task is asked for.
+            if tab == .missions { missionPath.append(.mission(id)) } else { missionPath = [.mission(id)] }
+            tab = .missions
         }
         return true
     }

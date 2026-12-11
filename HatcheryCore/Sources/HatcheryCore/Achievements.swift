@@ -38,13 +38,17 @@ public enum Achievements {
         public var project: Int
         /// The longest run of days an every-day repeating task was done, ever.
         public var daily: Int
+        /// How many tasks there are, of any kind: the first brings the starter egg
+        /// (Game.starter).
+        public var tasks: Int
 
-        public init(streak: Int, project: Int, daily: Int) {
-            self.streak = streak; self.project = project; self.daily = daily
+        public init(streak: Int, project: Int, daily: Int, tasks: Int = 0) {
+            self.streak = streak; self.project = project; self.daily = daily; self.tasks = tasks
         }
     }
 
-    public static func facts(days: [DateKey: Day], recurring: [RepeatingTask], goals: [Goal], today: DateKey) -> Facts {
+    public static func facts(days: [DateKey: Day], recurring: [RepeatingTask], goals: [Goal], today: DateKey,
+                             undated: Int = 0) -> Facts {
         let streak = Streak(days: days, today: today).longest
 
         // Which goal each task belongs to: repeating tasks by their goalId, one-off tasks by
@@ -79,7 +83,8 @@ public enum Achievements {
                 date = Dates.addDays(date, 1)
             }
         }
-        return Facts(streak: streak, project: project, daily: daily)
+        let tasks = recurring.count + undated + days.values.reduce(0) { $0 + $1.oneOff.count }
+        return Facts(streak: streak, project: project, daily: daily, tasks: tasks)
     }
 
     /// The achievements met, in order.
@@ -110,12 +115,20 @@ public enum Achievements {
 
 extension Game {
     /// The eggs earned and not yet arrived: an achievement met, a pet drawn that comes from it,
-    /// and its egg not yet given. In achievement order.
+    /// and its egg not yet given. In achievement order — after the starter egg: the first
+    /// task's gift to a hatchery with no pets at all, so one started before it never gets one.
     public func giftsWaiting(_ facts: Achievements.Facts, from: [String: String] = Sprites.from) -> [Achievements.Gift] {
         let given = Set(gifts)
-        return Achievements.earned(facts).filter { !given.contains($0) }.compactMap { id in
+        let starter = facts.tasks > 0 && !given.contains(Game.starterGift) && eggs.isEmpty && creatures.isEmpty
+            ? [Achievements.Gift(id: Game.starterGift, species: Game.starter)] : []
+        return starter + Achievements.earned(facts).filter { !given.contains($0) }.compactMap { id in
             Sprites.speciesIds.first { from[$0] == id }.map { Achievements.Gift(id: id, species: $0) }
         }
+    }
+
+    /// The starter egg, while it waits to hatch: given, still an egg.
+    public var starterEgg: Entry? {
+        gifts.contains(Game.starterGift) ? eggs.first { $0.species == Game.starter } : nil
     }
 
     /// Taking an earned egg in: an opened egg of its pet, from scratch, and the achievement
@@ -128,6 +141,8 @@ extension Game {
         var next = self
         next.eggs.append(Entry(id: eggId, species: gift.species, progress: 0))
         next.gifts.append(id)
+        // The starter goes on show at once, so the Pet tab's hatch button is waiting for it.
+        if id == Game.starterGift { next.activeId = eggId }
         return next
     }
 

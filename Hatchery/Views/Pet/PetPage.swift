@@ -69,8 +69,8 @@ private struct FeedingCard: View {
         let game = world.game
         if let active = game.activeEntry, let species = active.species {
             let tier = Tier.of(species)
-            let stage = Game.stage(active.progress, tier: tier)
-            let step = Game.nextStage(active.progress, tier: tier)
+            let stage = Game.stage(active.progress, tier: tier, species: active.species)
+            let step = Game.nextStage(active.progress, tier: tier, species: active.species)
             let balance = world.balance
             let canFeed = step != nil && balance >= Game.feedCost
             HStack(spacing: 14) {
@@ -175,7 +175,7 @@ private struct CollectionGrid: View {
                             // Rarity shows as soon as the egg is opened, before the name does.
                             if let tier = row.tier { TierBadge(tier: tier) }
                             // Fully grown, it has earned its name, and the card shows it.
-                            if Game.isFullyGrown(row.progress, tier: row.tier ?? .common) {
+                            if Game.isFullyGrown(row.progress, tier: row.tier ?? .common, species: row.species) {
                                 Text(world.creatureName(species, lang)).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
                                     .lineLimit(1).minimumScaleFactor(0.7)
                             }
