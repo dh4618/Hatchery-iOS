@@ -113,6 +113,7 @@ shot first-ready -fresh 1 -firstStep ready
 shot first-plans -fresh 1 -tab missions
 shot form -form add
 shot form-repeat -form repeat
+shot form-mission -form mission
 shot form-monthly -form monthly
 
 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true

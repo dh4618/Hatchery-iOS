@@ -186,7 +186,9 @@ struct TaskFormView: View {
         field(lang.t("task.when")) {
             let other = !form.repeats && !form.noDay && form.date != world.today
             let adding = form.mode == .add
-            let canRepeat = adding && !(form.lockRepeats && !form.repeats)
+            // A mission has no repeats, so its task is never offered one.
+            let forMission = world.goal(form.goalId)?.isMission == true
+            let canRepeat = adding && !forMission && !(form.lockRepeats && !form.repeats)
             let canOnce = !(adding && form.lockRepeats && form.repeats)
             var options: [(value: Int, label: String)] = []
             if canOnce {
@@ -242,79 +244,85 @@ struct TaskFormView: View {
         }
     }
 
-    /// Where the task belongs: no category, a category, or a mission under its category (a
-    /// one-off only). One choice in one tree, as Plans draws it, so a task and its mission can
-    /// never disagree. Closed, it is a row naming the choice; open, the tree.
+    /// Where the task belongs. A task for a mission takes its mission's category and shows it
+    /// as a fixed line: it was added from the mission, and stays in it. Any other task picks a
+    /// category, or none, from a list of categories only. Closed, it is a row naming the
+    /// choice; open, the list.
+    @ViewBuilder
     private var categoryField: some View {
-        let oneOff = !form.repeats && !form.presetMode
         let chosen = world.goal(form.goalId)
         let category = world.category(of: form.goalId)
-        let mission = chosen.flatMap { $0.isMission ? $0 : nil }
-        let known = Set(world.categories.map(\.id))
-        return field(lang.t("task.goal")) {
-            VStack(spacing: 0) {
-                Button { withAnimation { choosingCategory.toggle() } } label: {
-                    HStack(spacing: 8) {
-                        categoryMark(category)
-                        Text((category?.name ?? lang.t("common.others")) + (oneOff && mission != nil ? " › \(mission!.name)" : ""))
-                            .font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
-                            .rotationEffect(.degrees(choosingCategory ? 90 : 0))
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 11)
-                    .contentShape(Rectangle())
+        if let mission = chosen.flatMap({ $0.isMission ? $0 : nil }) {
+            field(lang.t("task.goal")) {
+                HStack(spacing: 8) {
+                    categoryMark(category)
+                    Text(category?.name ?? lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
+                    Text("›").font(palette.ui(15)).foregroundStyle(palette.muted)
+                    Image(systemName: "flag").font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(category.map { palette.goal(world.colorSlot($0)) } ?? palette.muted)
+                    Text(mission.name).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
+                .background(palette.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("category-field")
-                if choosingCategory {
-                    treeRow(lang.t("common.others"), on: chosen == nil, indent: false) { pick(nil) } mark: { categoryMark(nil) }
-                    // An achieved category or mission takes no new work, but stays for a task
-                    // that already belongs to it, so editing can't silently strip it.
-                    ForEach(world.categories.filter { !$0.isAchieved || category?.id == $0.id }, id: \.id) { c in
-                        treeRow(c.name, on: chosen?.id == c.id, indent: false) { pick(c.id) } mark: { categoryMark(c) }
-                        if oneOff {
-                            ForEach(world.missions.filter { $0.parentId == c.id && (!$0.isAchieved || $0.id == chosen?.id) }, id: \.id) { m in
-                                treeRow(m.name, on: chosen?.id == m.id, indent: true) { pick(m.id) } mark: {
-                                    Image(systemName: "flag").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.goal(world.colorSlot(c)))
-                                }
-                            }
-                        }
-                    }
-                    if oneOff {
-                        ForEach(world.missions.filter { ($0.parentId.map { !known.contains($0) } ?? true) && (!$0.isAchieved || $0.id == chosen?.id) }, id: \.id) { m in
-                            treeRow(m.name, on: chosen?.id == m.id, indent: false) { pick(m.id) } mark: {
-                                Image(systemName: "flag").font(.system(size: 11, weight: .semibold)).foregroundStyle(palette.muted)
-                            }
-                        }
-                    }
-                    Button { withAnimation { addingCategory.toggle() } } label: {
+                Hint(text: lang.t("task.goalFromMission", ["name": mission.name]))
+                    .padding(.top, 4)
+            }
+        } else {
+            field(lang.t("task.goal")) {
+                VStack(spacing: 0) {
+                    Button { withAnimation { choosingCategory.toggle() } } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: "plus").font(.system(size: 12, weight: .bold))
-                            Text(lang.t("plans.newCategory")).font(palette.ui(14, weight: .medium))
+                            categoryMark(category)
+                            Text(category?.name ?? lang.t("common.others"))
+                                .font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
                             Spacer()
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.muted)
+                                .rotationEffect(.degrees(choosingCategory ? 90 : 0))
                         }
-                        .foregroundStyle(palette.accent)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 11)
                         .contentShape(Rectangle())
-                        .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
                     }
                     .buttonStyle(.plain)
-                    if addingCategory {
-                        NewCategoryField { id in
-                            addingCategory = false
-                            pick(id)
+                    .accessibilityIdentifier("category-field")
+                    if choosingCategory {
+                        treeRow(lang.t("common.others"), on: chosen == nil, indent: false) { pick(nil) } mark: { categoryMark(nil) }
+                        // An achieved category takes no new work, but stays for a task that
+                        // already belongs to it, so editing can't silently strip it.
+                        ForEach(world.categories.filter { !$0.isAchieved || category?.id == $0.id }, id: \.id) { c in
+                            treeRow(c.name, on: chosen?.id == c.id, indent: false) { pick(c.id) } mark: { categoryMark(c) }
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
+                        Button { withAnimation { addingCategory.toggle() } } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus").font(.system(size: 12, weight: .bold))
+                                Text(lang.t("plans.newCategory")).font(palette.ui(14, weight: .medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 11)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .top) { Rectangle().fill(palette.line).frame(height: 1) }
+                        }
+                        .buttonStyle(.plain)
+                        if addingCategory {
+                            NewCategoryField { id in
+                                addingCategory = false
+                                pick(id)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.bottom, 10)
+                        }
                     }
                 }
+                .background(palette.bg, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.line, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            .background(palette.bg, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.line, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
         }
     }
 
@@ -390,7 +398,7 @@ struct TaskFormView: View {
                     VStack(spacing: 4) {
                         // A task with no day already waits until it is done.
                         if !form.noDay { Toggle(lang.t("task.keepUntilComplete"), isOn: $form.carryOver) }
-                        if !form.presetMode { Toggle(lang.t("task.saveAsPreset"), isOn: $form.saveAsPreset) }
+                        if !form.presetMode && world.goal(form.goalId)?.isMission != true { Toggle(lang.t("task.saveAsPreset"), isOn: $form.saveAsPreset) }
                     }
                     .font(palette.ui(14))
                     .foregroundStyle(palette.ink)
