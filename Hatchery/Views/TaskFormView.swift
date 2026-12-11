@@ -244,8 +244,8 @@ struct TaskFormView: View {
         }
     }
 
-    /// Where the task belongs. A task for a mission takes its mission's category and shows it
-    /// as a fixed line: it was added from the mission, and stays in it. Any other task picks a
+    /// Where the task belongs. A task for a mission takes its mission's category, shown as a
+    /// fixed line: it was added from the mission, and stays in it. Any other task picks a
     /// category, or none, from a list of categories only. Closed, it is a row naming the
     /// choice; open, the list.
     @ViewBuilder
@@ -257,10 +257,6 @@ struct TaskFormView: View {
                 HStack(spacing: 8) {
                     categoryMark(category)
                     Text(category?.name ?? lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
-                    Text("›").font(palette.ui(15)).foregroundStyle(palette.muted)
-                    Image(systemName: "flag").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(category.map { palette.goal(world.colorSlot($0)) } ?? palette.muted)
-                    Text(mission.name).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 12)
