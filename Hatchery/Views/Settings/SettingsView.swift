@@ -37,16 +37,15 @@ private struct SettingsList: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Rows that each open a page of their own, so there is room for more settings as
                 // they come. Together under no title: each row's name already says what it is.
-                // Plain rows with a line between, as a list. Preferences shows no value beside
-                // it, since it holds several.
+                // Plain rows with a line between, as a list. Preferences and Notifications
+                // show no value beside them, since each holds several.
                 section(nil, first: true) {
                     VStack(spacing: 0) {
                         PageRow(title: lang.t("manage.language"), value: model.language.nativeName, route: LanguagePage.route)
                             .hairline()
                         PageRow(title: lang.t("manage.preferences"), route: PreferencesPage.route)
                             .hairline()
-                        PageRow(title: lang.t("manage.notifications"),
-                                value: lang.t(model.streakReminder || model.deadlineReminder || model.sundayNudge ? "notify.on" : "notify.off"), route: NotificationsPage.route)
+                        PageRow(title: lang.t("manage.notifications"), route: NotificationsPage.route)
                     }
                 }
                 section(lang.t("manage.account")) { AccountSection() }

@@ -445,6 +445,12 @@ final class AppModel {
     private func settleStars() throws {
         guard store.isComplete else { return }
         if World(snapshot: snapshot, today: today).game.missionsFrom == nil { try convertToMissions(); return }
+        // Once: every category's colour written down as it is now, so none moves again.
+        let unwritten = Goals.unwritten(snapshot.goals)
+        if !unwritten.isEmpty {
+            for goal in unwritten { try store.save(goal) }
+            return
+        }
         let w = World(snapshot: snapshot, today: today)
         if let next = w.game.startingQuest(snapshot.days, today: today) { try store.save(next); return }
         if let next = w.game.settlingDebt(total: w.total) { try store.save(next) }
@@ -782,11 +788,7 @@ final class AppModel {
         return true
     }
 
-    /// A new category gets the colour after the last goal's, so neighbours differ.
-    func newCategory(name: String = "") -> CategoryDraft {
-        let count = (try? world().goals.count) ?? 0
-        return CategoryDraft(name: name, colorSlot: count % Goals.colorSlots)
-    }
+    func newCategory(name: String = "") -> CategoryDraft { CategoryDraft(name: name) }
 
     /// Saves a category from its sheet: its id, or nil when it is not fit to save.
     @discardableResult
@@ -794,11 +796,13 @@ final class AppModel {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         if let id = draft.categoryId {
-            changeGoal(id) { $0.name = name; $0.colorSlot = draft.colorSlot; $0.icon = draft.icon }
+            changeGoal(id) { $0.name = name; $0.icon = draft.icon }
             return id
         }
+        // The colour fewest categories wear, so they stay apart.
         let id = newId()
-        perform { try store.save(Goal(id: id, name: name, kind: "ongoing", colorSlot: draft.colorSlot, icon: draft.icon)) }
+        let color = Goals.freshColor((try? world().goals) ?? [])
+        perform { try store.save(Goal(id: id, name: name, kind: "ongoing", icon: draft.icon, color: color)) }
         return id
     }
 
@@ -809,15 +813,6 @@ final class AppModel {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         changeGoal(goalId) { $0.name = trimmed }
-    }
-
-    func cycleColor(_ goalId: String) {
-        perform {
-            let w = try world()
-            guard var goal = w.goal(goalId) else { return }
-            goal.colorSlot = Goals.nextColorSlot(of: goal, in: w.goals)
-            try store.save(goal)
-        }
     }
 
     /// The same icon again clears it, so a goal can always go back to its dot.

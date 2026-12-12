@@ -27,6 +27,8 @@ import HatcheryCore
     /// A mission's category and deadline. Added with missions: nil in a store from before.
     public var parentId: String? = nil
     public var deadline: String? = nil
+    /// Its colour, counted in eights. Added with eight colours: nil in a store from before.
+    public var color: Int? = nil
 
     public init(_ goal: Goal, position: Double) {
         uid = goal.id
@@ -36,12 +38,12 @@ import HatcheryCore
 
     func update(_ goal: Goal) {
         name = goal.name; kind = goal.kind; achievedDate = goal.achievedDate; colorSlot = goal.colorSlot; icon = goal.icon
-        parentId = goal.parentId; deadline = goal.deadline
+        parentId = goal.parentId; deadline = goal.deadline; color = goal.color
     }
 
     public var value: Goal {
         Goal(id: uid, name: name, kind: kind, achievedDate: achievedDate, colorSlot: colorSlot, icon: icon,
-             parentId: parentId, deadline: deadline)
+             parentId: parentId, deadline: deadline, color: color)
     }
 }
 

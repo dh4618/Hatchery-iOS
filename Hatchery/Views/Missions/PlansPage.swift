@@ -274,28 +274,34 @@ struct CategoryCard: View {
 
 // ---- the category form ----
 
-/// A category being made or changed: its name, colour and icon.
+/// A category being made or changed: its name and icon. Its colour is the app's to give
+/// (Goals.freshColor), not chosen.
 struct CategoryDraft: Identifiable {
     let id = UUID()
     var categoryId: String?
     var name = ""
-    var colorSlot = 0
     var icon: String?
 
-    init(name: String = "", colorSlot: Int = 0) { self.name = name; self.colorSlot = colorSlot }
-    init(_ goal: Goal, slot: Int) {
-        categoryId = goal.id; name = goal.name; colorSlot = slot; icon = goal.icon
+    init(name: String = "") { self.name = name }
+    init(_ goal: Goal) {
+        categoryId = goal.id; name = goal.name; icon = goal.icon
     }
 }
 
-/// New category, or changing one: its name, colour and icon.
+/// New category, or changing one: its name and icon. Its colour is given, not chosen: its
+/// own, or for a new one the colour it will get.
 struct CategoryFormSheet: View {
     @State var draft: CategoryDraft
     @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
+
+    private var slot: Int {
+        draft.categoryId.flatMap { world.colorSlot(world.goal($0)) } ?? Goals.freshColor(world.goals)
+    }
 
     var body: some View {
         NavigationStack {
@@ -304,25 +310,6 @@ struct CategoryFormSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldLabel(text: lang.t("category.name"))
                         TextField(lang.t("manage.newGoalName"), text: $draft.name).focused($nameFocused).inputBox()
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        FieldLabel(text: lang.t("category.colour"))
-                        HStack(spacing: 12) {
-                            ForEach(0..<Goals.colorSlots, id: \.self) { slot in
-                                let on = slot == draft.colorSlot
-                                Button { draft.colorSlot = slot } label: {
-                                    ZStack {
-                                        Circle().fill(palette.goal(slot)).frame(width: 28, height: 28)
-                                        if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(palette.onAccent) }
-                                    }
-                                    .frame(width: 36, height: 36)
-                                    .overlay(Circle().stroke(on ? palette.ink : .clear, lineWidth: 2))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(lang.t("manage.changeColour"))
-                                .accessibilityAddTraits(on ? .isSelected : [])
-                            }
-                        }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         FieldLabel(text: lang.t("category.icon"))
@@ -336,8 +323,8 @@ struct CategoryFormSheet: View {
                                         .foregroundStyle(on ? palette.onAccent : palette.muted)
                                         .frame(maxWidth: .infinity)
                                         .aspectRatio(1, contentMode: .fit)
-                                        .background(on ? palette.goal(draft.colorSlot) : palette.bg, in: RoundedRectangle(cornerRadius: 8))
-                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? palette.goal(draft.colorSlot) : palette.line, lineWidth: 1))
+                                        .background(on ? palette.goal(slot) : palette.bg, in: RoundedRectangle(cornerRadius: 8))
+                                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(on ? palette.goal(slot) : palette.line, lineWidth: 1))
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(lang.t("goalIcon.\(choice.id)"))

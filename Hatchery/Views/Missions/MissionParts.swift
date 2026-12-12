@@ -119,6 +119,23 @@ struct WaitingRow: View {
     }
 }
 
+/// A date that matters, as a small label: in the accent when it is close or gone, else
+/// quiet on the page's colour, so it still stands out on Up next's grey.
+struct DateChip: View {
+    let text: String
+    let hot: Bool
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(text)
+            .font(palette.ui(11, weight: .semibold))
+            .foregroundStyle(hot ? palette.accent : palette.ink)
+            .padding(.vertical, 2)
+            .padding(.horizontal, 7)
+            .background(hot ? palette.accentSoft : palette.bg, in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
 /// A row of Up next, on today's page: tick it to do it now, or put it on today.
 struct UpNextRow: View {
     let item: Waiting
@@ -145,10 +162,14 @@ struct UpNextRow: View {
                                 }
                                 .foregroundStyle(palette.muted)
                             }
-                            if let deadline = item.deadline { DeadlineText(deadline: deadline) }
+                            // When it is due, and a day it missed, stand out as labels: they
+                            // are why it is up next.
+                            if let deadline = item.deadline {
+                                let (text, hot) = DeadlineText.words(deadline, today: world.today, lang: lang)
+                                DateChip(text: text, hot: hot)
+                            }
                             if let missed = item.missedOn {
-                                Text(lang.t("waiting.missed", ["date": lang.shortDate(missed)]))
-                                    .font(palette.ui(11)).foregroundStyle(palette.muted)
+                                DateChip(text: lang.t("waiting.missed", ["date": lang.shortDate(missed)]), hot: true)
                             } else if let waited = Missions.waited(since: item.addedOn, today: world.today) {
                                 Text(lang.t("waiting.weeks", ["n": "\(max(1, waited / 7))"]))
                                     .font(palette.ui(11)).foregroundStyle(palette.muted)

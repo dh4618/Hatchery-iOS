@@ -78,7 +78,7 @@ struct CategoryPage: View {
             if let goal {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button(lang.t("category.edit")) { model.editingCategory = CategoryDraft(goal, slot: world.colorSlot(goal) ?? 0) }
+                        Button(lang.t("category.edit")) { model.editingCategory = CategoryDraft(goal) }
                         Button(lang.t("category.delete"), role: .destructive) { model.deleteGoal(goal.id) }
                     } label: {
                         Text(lang.t("mission.edit")).foregroundStyle(palette.accent)

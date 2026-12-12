@@ -178,14 +178,20 @@ public struct Goal: Codable, Hashable, Sendable {
     public var parentId: String?
     /// For a mission: when it must be finished by, if anything.
     public var deadline: DateKey?
+    /// The colour it wears, of Goals.colorSlots: given when a category is made, and written
+    /// once on one from before, so it never moves. Takes the place of `colorSlot`, which
+    /// counted in fives.
+    public var color: Int?
 
     public init(id: String, name: String, kind: String? = nil, achievedDate: DateKey? = nil,
-                colorSlot: Int? = nil, icon: String? = nil, parentId: String? = nil, deadline: DateKey? = nil) {
+                colorSlot: Int? = nil, icon: String? = nil, parentId: String? = nil, deadline: DateKey? = nil,
+                color: Int? = nil) {
         self.id = id; self.name = name; self.kind = kind; self.achievedDate = achievedDate
         self.colorSlot = colorSlot; self.icon = icon; self.parentId = parentId; self.deadline = deadline
+        self.color = color
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, kind, achievedDate, colorSlot, icon, parentId, deadline }
+    enum CodingKeys: String, CodingKey { case id, name, kind, achievedDate, colorSlot, icon, parentId, deadline, color }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -200,5 +206,6 @@ public struct Goal: Codable, Hashable, Sendable {
         icon = c.nonEmptyString(.icon)
         parentId = c.nonEmptyString(.parentId)
         deadline = c.nonEmptyString(.deadline)
+        color = c.int(.color)
     }
 }

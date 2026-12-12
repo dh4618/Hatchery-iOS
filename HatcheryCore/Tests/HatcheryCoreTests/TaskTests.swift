@@ -177,6 +177,27 @@ struct DayViewTests {
         #expect(Goals.colorIndex(of: Goal(id: "x", name: "", colorSlot: -1), in: goals) == 4)
         #expect(Goals.nextColorSlot(of: goals[1], in: goals) == 2)
     }
+
+    @Test func aNewCategoryGetsTheLeastUsedOfEightColoursAndOldOnesAreWrittenDown() throws {
+        // A colour written as `color` counts in eights; an old one keeps counting in fives.
+        #expect(Goals.colorIndex(of: Goal(id: "x", name: "", color: 7), in: []) == 7)
+        #expect(Goals.colorIndex(of: Goal(id: "x", name: "", colorSlot: 7), in: []) == 2, "an old slot still wraps in fives")
+        #expect(Goals.colorIndex(of: Goal(id: "x", name: "", colorSlot: 2, color: 5), in: []) == 5, "color wins")
+        let goals = [Goal(id: "a", name: "", color: 0), Goal(id: "b", name: "", color: 2), Goal(id: "m", name: "", kind: "project", color: 1)]
+        #expect(Goals.freshColor(goals) == 1, "missions don't count; the first free one")
+        let eight = (0..<8).map { Goal(id: "c\($0)", name: "", color: $0) }
+        #expect(Goals.freshColor(eight) == 0, "all used once: the first again")
+        #expect(Goals.freshColor(eight + [Goal(id: "c8", name: "", color: 0)]) == 1, "then the next least used")
+        #expect(Goals.freshColor([Goal(id: "old", name: "", achievedDate: "2026-01-01", color: 0)]) == 0, "an achieved category frees its colour")
+        let old = [Goal(id: "a", name: ""), Goal(id: "m", name: "", kind: "project"), Goal(id: "b", name: "", colorSlot: 6), Goal(id: "c", name: "", color: 4)]
+        let written = Goals.unwritten(old)
+        #expect(written == [Goal(id: "a", name: "", color: 0), Goal(id: "b", name: "", colorSlot: 6, color: 1)])
+        let after = [written[0], old[1], written[1], old[3]]
+        #expect(old.map { Goals.colorIndex(of: $0, in: old) } == after.map { Goals.colorIndex(of: $0, in: after) }, "nobody's colour changes")
+        #expect(Goals.unwritten(after).isEmpty, "once")
+        let round = try JSONDecoder().decode(Goal.self, from: JSONEncoder().encode(Goal(id: "a", name: "", color: 3)))
+        #expect(round == Goal(id: "a", name: "", color: 3))
+    }
 }
 
 @Suite("Reading stored data forgivingly")
