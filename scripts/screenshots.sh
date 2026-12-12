@@ -34,6 +34,12 @@ if xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; then
 else
   echo "::warning::the simulator would not open Settings either"
 fi
+# The keyboard's one-time "slide to type" tip would otherwise cover the first screen that
+# opens the keyboard (the same setting fastlane's snapshot turns off).
+xcrun simctl spawn "$UDID" plutil -replace DidShowContinuousPathIntroduction -bool true \
+  /Library/Preferences/com.apple.keyboard.ContinuousPath.plist >/dev/null 2>&1 \
+  || xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.ContinuousPath DidShowContinuousPathIntroduction -bool true \
+  || true
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
   --cellularBars 4 --wifiBars 3 >/dev/null 2>&1 || true
 
