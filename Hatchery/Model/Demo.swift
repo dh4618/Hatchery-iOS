@@ -75,6 +75,8 @@ enum Demo {
         }
         switch defaults.string(forKey: "form") {
         case "add": model.openAddTask(goalId: "g-home")
+        // Added from a mission's page: its category is fixed, and there is no Repeat.
+        case "mission": model.openAddTask(goalId: "m-hall", noDay: true)
         case "repeat": model.openAddTask(goalId: "g-home", repeats: true)
         case "monthly":
             model.openAddTask(goalId: "g-home", repeats: true)
