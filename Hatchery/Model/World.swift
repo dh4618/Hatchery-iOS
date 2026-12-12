@@ -76,12 +76,6 @@ struct World: Sendable {
     func waiting(in missionId: String?) -> [Waiting] {
         waitingInOrder.filter { $0.missionId == missionId }
     }
-    /// Something on the Missions tab wants a look: a task missed, or a mission gone quiet.
-    /// A dot on the tab says so.
-    var missionsNeedLook: Bool {
-        waiting.contains { $0.missedOn != nil }
-            || missions.contains { !$0.isAchieved && Missions.isQuiet($0.id, log: log, undated: undated) }
-    }
     /// Plan today's list and which are ticked to start with.
     var planToday: (show: Bool, items: [Waiting], preticked: Set<String>) {
         Missions.planToday(waiting, lastTicked: lastTicked, today: today)

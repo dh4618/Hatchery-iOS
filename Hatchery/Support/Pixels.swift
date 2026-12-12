@@ -85,11 +85,16 @@ enum PixelCache {
         return UInt32(paint.dropFirst(), radix: 16)
     }
 
-    /// The pixel egg, as a tab bar icon: drawn three times over so it stays crisp on a
-    /// three-times screen, where the bar would otherwise smooth it.
+    /// The pixel egg, as a tab bar icon. Cropped to its drawn pixels, which fill only part of
+    /// its frame, and drawn at four screen pixels a pixel on a three-times screen: about 21
+    /// points tall, as tall as the bar's other icons, and still crisp.
     static func tabIcon(_ sprite: Sprite) -> Image {
-        guard let cg = image(sprite, tint: 0x000000, upscale: 3) else { return Image(systemName: "circle") }
-        return Image(decorative: cg, scale: 3).renderingMode(.template)
+        let k = 4
+        let box = Sprites.contentBox(sprite.pixels(.still), w: sprite.w, h: sprite.h)
+        guard let cg = image(sprite, tint: 0x000000, upscale: k),
+              let cropped = cg.cropping(to: CGRect(x: box.x * k, y: box.y * k, width: box.w * k, height: box.h * k))
+        else { return Image(systemName: "circle") }
+        return Image(decorative: cropped, scale: 3).renderingMode(.template)
     }
 }
 
