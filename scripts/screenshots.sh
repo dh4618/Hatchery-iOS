@@ -34,12 +34,6 @@ if xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null; then
 else
   echo "::warning::the simulator would not open Settings either"
 fi
-# The keyboard's one-time "slide to type" tip would otherwise cover the first screen that
-# opens the keyboard. Slide to type is turned off (as fastlane's snapshot does), and the
-# tip marked as seen.
-xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.ContinuousPath EnabledKey -bool false >/dev/null 2>&1 || true
-xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.ContinuousPath DidShowContinuousPathIntroduction -bool true >/dev/null 2>&1 || true
-xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true >/dev/null 2>&1 || true
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
   --cellularBars 4 --wifiBars 3 >/dev/null 2>&1 || true
 
@@ -111,6 +105,10 @@ shot store -tab store
 shot progress -tab progress
 shot settings -settings 1
 shot category -goal g-home
+# The keyboard shows a one-time "slide to type" tip over the first screen that opens it;
+# settings did not stop it, so a throwaway screen with a keyboard takes it first.
+shot keyboard-tip -form add
+rm -f "$OUT/keyboard-tip.png" "$OUT/keyboard-tip.log"
 shot category-form -categoryForm 1
 shot first-day -fresh 1
 shot first-gift -fresh 1 -firstStep gift
