@@ -46,6 +46,31 @@ struct MissionTag: View {
 }
 
 /// A task waiting on a list with no day: tick it to do it now, or plan it for a day.
+/// Which mission a one-off task is in, as a submenu of the task's menu: none, or any mission
+/// still open (and the one it is in, even achieved). Picking moves it at once. Nothing shows
+/// when there is no mission to move it to.
+struct MissionMenu: View {
+    let current: String?
+    let pick: (String?) -> Void
+    @Environment(\.world) private var world
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let missions = world.missions.filter { !$0.isAchieved || $0.id == current }
+        if current != nil || !missions.isEmpty {
+            Menu(lang.t(current == nil ? "task.addToMission" : "task.changeMission")) {
+                Picker(selection: Binding(get: { current }, set: { pick($0) })) {
+                    Text(lang.t("task.outOfMission")).tag(String?.none)
+                    ForEach(missions, id: \.id) { m in
+                        Label(m.name, systemImage: "flag").tag(String?.some(m.id))
+                    }
+                } label: { EmptyView() }
+                .pickerStyle(.inline)
+            }
+        }
+    }
+}
+
 struct WaitingRow: View {
     let item: Waiting
     /// On a mission's own page the mission goes without saying.
@@ -88,6 +113,7 @@ struct WaitingRow: View {
         .hairline()
         .contextMenu {
             Button(lang.t("plan.title")) { model.planning = item }
+            MissionMenu(current: item.missionId) { model.setMission(item.id, missionId: $0) }
             if let undated = world.undated.first(where: { $0.id == item.id }) {
                 Button(lang.t("common.edit")) { model.openEdit(undated) }
                 Button(lang.t("common.delete"), role: .destructive) { model.deleteUndated(undated.id) }

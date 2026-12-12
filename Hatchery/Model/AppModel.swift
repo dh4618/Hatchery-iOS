@@ -705,6 +705,29 @@ final class AppModel {
         }
     }
 
+    /// Puts a one-off task, on a day or waiting, into a mission, or takes it out with nil. Taken
+    /// out, it stays in the mission's category. It keeps its day, or keeps waiting, as it was:
+    /// out of a mission, a task with no day waits in Someday.
+    func setMission(_ taskId: String, missionId: String?) {
+        perform {
+            let w = try world()
+            func goal(_ current: String?) -> String? {
+                if let missionId { return missionId }
+                if let mission = w.goal(current), mission.isMission { return mission.parentId }
+                return current
+            }
+            if let entry = w.log.dates.lazy.compactMap({ d in w.log.day(d).oneOff.first { $0.id == taskId }.map { (d, $0) } }).first {
+                var moved = entry.1
+                moved.goalId = goal(moved.goalId)
+                try store.save(moved, on: entry.0)
+                return
+            }
+            guard var waiting = w.undated.first(where: { $0.id == taskId }) else { return }
+            waiting.goalId = goal(waiting.goalId)
+            try store.save(waiting)
+        }
+    }
+
     func deleteUndated(_ id: String) {
         perform { try store.deleteUndated(id) }
     }

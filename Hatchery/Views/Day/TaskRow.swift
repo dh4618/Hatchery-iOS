@@ -46,6 +46,9 @@ struct TaskRow: View {
                     if !world.log.isDone(date, task.id) {
                         // The plan sheet: another day, or no day at all.
                         Button(lang.t("plan.move")) { model.planning = waiting }
+                        MissionMenu(current: world.goal(task.goalId).flatMap { $0.isMission ? $0.id : nil }) {
+                            model.setMission(task.id, missionId: $0)
+                        }
                     }
                     Button(lang.t("common.delete"), role: .destructive) { model.deleteTask(task.id) }
                 }
