@@ -16,6 +16,9 @@ struct TaskFormView: View {
     @State private var addingCategory = false
     /// The Category tree is open.
     @State private var choosingCategory = false
+    /// A tap on a mission task's fixed category: it shakes, and says why for a few seconds.
+    @State private var lockedTaps = 0
+    @State private var showingLockedNote = false
     /// Advanced settings are open.
     @State private var advanced = false
     @FocusState private var nameFocused: Bool
@@ -222,7 +225,7 @@ struct TaskFormView: View {
                 }
                 if form.noDay && !form.repeats {
                     let mission = world.goal(form.goalId).flatMap { $0.isMission ? $0 : nil }
-                    Hint(text: lang.t("task.noDayHint", ["name": mission?.name ?? lang.t("someday.title")]))
+                    Hint(text: mission.map { lang.t("task.waitsInMission", ["name": $0.name]) } ?? lang.t("task.waitsInSomeday"))
                         .padding(.top, 4)
                 }
             }
@@ -254,18 +257,44 @@ struct TaskFormView: View {
         let category = world.category(of: form.goalId)
         if let mission = chosen.flatMap({ $0.isMission ? $0 : nil }) {
             field(lang.t("task.goal")) {
-                HStack(spacing: 8) {
-                    categoryMark(category)
-                    Text(category?.name ?? lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
-                    Spacer(minLength: 0)
+                Button {
+                    lockedTaps += 1
+                    let tap = lockedTaps
+                    withAnimation { showingLockedNote = true }
+                    Task {
+                        try? await Task.sleep(for: .seconds(4))
+                        if tap == lockedTaps { withAnimation { showingLockedNote = false } }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        categoryMark(category)
+                        Text(category?.name ?? lang.t("common.others")).font(palette.ui(15)).foregroundStyle(palette.ink).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "lock.fill").font(.system(size: 12)).foregroundStyle(palette.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .background(palette.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 11)
-                .background(palette.line.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                .keyframeAnimator(initialValue: CGFloat(0), trigger: lockedTaps) { content, x in
+                    content.offset(x: x)
+                } keyframes: { _ in
+                    KeyframeTrack {
+                        LinearKeyframe(-6, duration: 0.05)
+                        LinearKeyframe(6, duration: 0.1)
+                        LinearKeyframe(-4, duration: 0.1)
+                        LinearKeyframe(0, duration: 0.05)
+                    }
+                }
                 .accessibilityIdentifier("category-field")
-                Hint(text: lang.t("task.goalFromMission", ["name": mission.name]))
-                    .padding(.top, 4)
+                .accessibilityHint(lang.t("task.goalFromMission", ["name": mission.name]))
+                if showingLockedNote {
+                    Hint(text: lang.t("task.goalFromMission", ["name": mission.name]))
+                        .padding(.top, 4)
+                        .transition(.opacity)
+                }
             }
         } else {
             field(lang.t("task.goal")) {
