@@ -17,8 +17,6 @@ struct AppShell: View {
             MissionsPage()
                 .tabItem { Label(lang.t("tab.missions"), systemImage: "flag") }
                 .tag(AppTab.missions)
-                // A dot when something is missed or a mission has gone quiet.
-                .badge(world.missionsNeedLook ? Text("") : nil)
             PetPage()
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
