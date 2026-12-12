@@ -105,6 +105,10 @@ shot store -tab store
 shot progress -tab progress
 shot settings -settings 1
 shot category -goal g-home
+# The keyboard shows a one-time "slide to type" tip over the first screen that opens it;
+# settings did not stop it, so a throwaway screen with a keyboard takes it first.
+shot keyboard-tip -form add
+rm -f "$OUT/keyboard-tip.png" "$OUT/keyboard-tip.log"
 shot category-form -categoryForm 1
 shot first-day -fresh 1
 shot first-gift -fresh 1 -firstStep gift
