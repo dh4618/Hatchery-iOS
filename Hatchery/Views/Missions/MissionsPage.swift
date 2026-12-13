@@ -64,9 +64,16 @@ struct MissionCard: View {
                     .frame(width: 28, height: 28).background(color, in: Circle())
                 Text(mission.name).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink).lineLimit(2)
                 Spacer()
-                Text("\(progress.done)/\(progress.total)").font(.system(size: 13, design: .monospaced)).foregroundStyle(palette.muted)
+                if progress.total > 0 {
+                    Text("\(progress.done)/\(progress.total)").font(.system(size: 13, design: .monospaced)).foregroundStyle(palette.muted)
+                }
             }
-            ProgressBar(fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total), color: color)
+            // With nothing in it yet, a count and a bar would claim progress there is none of.
+            if progress.total > 0 {
+                ProgressBar(fraction: Double(progress.done) / Double(progress.total), color: color)
+            } else {
+                Text(lang.t("mission.noTasks")).font(palette.ui(13)).foregroundStyle(palette.muted)
+            }
             FlowLayout(spacing: 6, lineSpacing: 6) {
                 if let achieved = mission.achievedDate {
                     Badge(text: lang.t("goal.achievedOn", ["date": lang.shortDate(achieved)]), hot: false)
@@ -223,7 +230,9 @@ struct MissionPage: View {
             .padding(.top, 8)
 
             HStack {
-                Text(lang.t("mission.progress", ["done": "\(progress.done)", "total": "\(progress.total)"]))
+                Text(progress.total > 0
+                     ? lang.t("mission.progress", ["done": "\(progress.done)", "total": "\(progress.total)"])
+                     : lang.t("mission.noTasks"))
                 Spacer()
                 if let deadline = mission.deadline, !mission.isAchieved,
                    let pace = Missions.pace(left: progress.total - progress.done, deadline: deadline, today: world.today) {
@@ -233,8 +242,10 @@ struct MissionPage: View {
             .font(palette.ui(13))
             .foregroundStyle(palette.muted)
             .padding(.top, 14)
-            ProgressBar(fraction: progress.total == 0 ? 0 : Double(progress.done) / Double(progress.total), color: color)
-                .padding(.top, 6)
+            if progress.total > 0 {
+                ProgressBar(fraction: Double(progress.done) / Double(progress.total), color: color)
+                    .padding(.top, 6)
+            }
             if !mission.isAchieved && progress.total > 0 && progress.done == progress.total {
                 MissionDoneOffer(missionId: mission.id).padding(.top, 14)
             }
