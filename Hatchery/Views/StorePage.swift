@@ -12,6 +12,9 @@ struct StorePage: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
 
+    @State private var eggFrame: CGRect = .zero
+    @State private var justBought = false
+
     var body: some View {
         let balance = world.balance
         let spaces = world.game.eggsLeft
@@ -34,6 +37,7 @@ struct StorePage: View {
                             .saturation(0.45)
                             .opacity(0.75)
                             .frame(width: 56, height: 56)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { eggFrame = $0 }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(lang.t("game.mysteryEgg")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
                             // The cap, in the open: a limit you only meet when the button
@@ -41,13 +45,28 @@ struct StorePage: View {
                             Text(lang.t("game.eggSpaces", ["n": "\(spaces)", "max": "\(Game.maxEggs)"]))
                                 .font(palette.ui(12))
                                 .foregroundStyle(palette.muted)
+                            // Where the egg went, for a few seconds after buying it.
+                            if justBought {
+                                Label(lang.t("game.eggAdded"), systemImage: "checkmark")
+                                    .font(palette.ui(12, weight: .medium))
+                                    .foregroundStyle(palette.accent)
+                                    .transition(.opacity)
+                            }
                         }
                         Spacer(minLength: 0)
-                        Button { model.buyEgg() } label: { StarPrice(amount: Game.eggPrice, tint: palette.onAccentHex) }
+                        Button { model.buyEgg(from: eggFrame) } label: { StarPrice(amount: Game.eggPrice, tint: palette.onAccentHex) }
                             .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
                             .disabled(block != nil || spaces == 0 || balance < Game.eggPrice)
                     }
                     .pixelCard(padding: 14)
+                    // Only just after buying: coming back to the store later doesn't say it again.
+                    .task(id: model.eggsBought) {
+                        let left = 3 - Date().timeIntervalSince(model.eggBoughtAt)
+                        guard model.eggsBought > 0, left > 0 else { return }
+                        withAnimation { justBought = true }
+                        try? await Task.sleep(for: .seconds(left))
+                        withAnimation { justBought = false }
+                    }
                     // Two reasons the button can be off that need words: no new pet for an egg
                     // to hold, or a full shelf — in that order, since room doesn't help the
                     // first. Too few stars needs none: the greyed price says it.

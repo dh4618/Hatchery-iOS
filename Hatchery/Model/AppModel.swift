@@ -41,6 +41,8 @@ struct StarFlight: Identifiable {
     let steps: Int
     /// How high it is thrown: a flick for a tick near the counter, a lob from the bottom.
     let lift: CGFloat
+    /// A bought egg on its way from the store to the Pet tab, rather than a star.
+    var egg = false
 
     static let duration: TimeInterval = 0.58
 }
@@ -376,6 +378,10 @@ final class AppModel {
     var counterFrame: CGRect = .zero
     /// Bumped as each star lands, so the counter can squeeze.
     var landings = 0
+    /// Counts eggs bought, so the store card can say where the last one went.
+    var eggsBought = 0
+    /// When the last egg was bought, so its note shows only for a few seconds after.
+    private(set) var eggBoughtAt = Date.distantPast
 
     static let themeKey = "theme"
     static let themeByTimeKey = "themeByTime"
@@ -935,7 +941,24 @@ final class AppModel {
         }
     }
 
-    func buyEgg() { play { [self] game, total in game.buyingEgg(total: total, id: newId()) } }
+    /// Buys an egg, and throws it from `origin` (the store's egg) down to the Pet tab, where it
+    /// goes.
+    func buyEgg(from origin: CGRect? = nil) {
+        guard let before = try? world().game.eggsLeft else { return }
+        play { [self] game, total in game.buyingEgg(total: total, id: newId()) }
+        guard let after = try? world().game.eggsLeft, after < before else { return }
+        eggBoughtAt = Date()
+        eggsBought += 1
+        if let origin, let to = petTabPoint() { launch(from: origin, to: to, egg: true) }
+    }
+
+    /// The Pet tab's icon, on screen. The system draws the tab bar, so it is worked out from the
+    /// window: the middle of five tabs, just above the home indicator.
+    private func petTabPoint() -> CGPoint? {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first
+        else { return nil }
+        return CGPoint(x: window.bounds.midX, y: window.bounds.maxY - window.safeAreaInsets.bottom - 28)
+    }
     func buyItem(_ itemId: String) { play { game, total in game.buyingItem(itemId, total: total) } }
     func open(_ eggId: String) { play { game, _ in game.openingEgg(eggId, pick: Int.random(in: 0..<100_000)) } }
     func select(_ id: String) { play { game, _ in game.selecting(id) } }
@@ -1144,23 +1167,27 @@ final class AppModel {
 
     private func launchStar(from origin: CGRect, delay: TimeInterval = 0) {
         // The count still goes up; it just arrives without the journey.
-        guard !UIAccessibility.isReduceMotionEnabled, counterFrame != .zero else { return }
+        guard counterFrame != .zero else { return }
+        launch(from: origin, to: CGPoint(x: counterFrame.midX, y: counterFrame.midY), delay: delay)
+    }
+
+    private func launch(from origin: CGRect, to: CGPoint, delay: TimeInterval = 0, egg: Bool = false) {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         let from = CGPoint(x: origin.midX, y: origin.midY)
-        let to = CGPoint(x: counterFrame.midX, y: counterFrame.midY)
         let span = hypot(to.x - from.x, to.y - from.y)
         let flight = StarFlight(from: from, to: to, start: Date().addingTimeInterval(delay),
                                 steps: min(26, max(9, Int((span / 14).rounded()))),
-                                lift: min(130, 36 + span * 0.24).rounded())
+                                lift: min(130, 36 + span * 0.24).rounded(), egg: egg)
         flights.append(flight)
         let id = flight.id
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(StarFlight.duration + delay))
-            self?.land(id)
+            self?.land(id, egg: egg)
         }
     }
 
-    private func land(_ id: UUID) {
+    private func land(_ id: UUID, egg: Bool) {
         flights.removeAll { $0.id == id }
-        landings += 1
+        if !egg { landings += 1 }
     }
 }

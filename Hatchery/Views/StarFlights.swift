@@ -2,7 +2,8 @@ import SwiftUI
 import HatcheryStore
 
 /// Collecting a quest reward earns stars, and each flies from the Collect button to the
-/// counter so you can see where it went. Nothing about a flight is stored; it is gone when it lands.
+/// counter so you can see where it went; a bought egg flies the same way from the store
+/// down to the Pet tab. Nothing about a flight is stored; it is gone when it lands.
 ///
 /// Thrown, not dragged: it travels the straight line between the two points in whole-
 /// point hops, while a rise and fall bends that line into an arc, and it pops on launch
@@ -37,11 +38,16 @@ struct StarFlightLayer: View {
         let x = f.from.x + (f.to.x - f.from.x) * travel - origin.x
         let y = f.from.y + (f.to.y - f.from.y) * travel - f.lift * rise - origin.y
         return ZStack(alignment: .topTrailing) {
-            PixelView(sprite: Sprites.star, size: 27)
-            PixelView(sprite: Sprites.plusOne, size: 21)
-                .offset(x: 18, y: -12)
+            if f.egg {
+                PixelView(sprite: Sprites.mysteryEgg, size: 36)
+            } else {
+                PixelView(sprite: Sprites.star, size: 27)
+                PixelView(sprite: Sprites.plusOne, size: 21)
+                    .offset(x: 18, y: -12)
+            }
         }
-        .scaleEffect(p < 0.10 ? 0.667 : 1)
+        // An egg can't make the system's tab bar bounce, so it squashes itself as it lands.
+        .scaleEffect(p < 0.10 ? 0.667 : (f.egg && p >= 0.92 ? 1.25 : 1))
         .opacity(p < 0.97 ? 1 : 0)
         .position(x: x, y: y)
     }
