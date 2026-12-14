@@ -13,6 +13,7 @@ struct TaskFormView: View {
     @State private var form: TaskForm
     /// The calendar under When is open.
     @State private var pickingDay = false
+    @State private var pickingTime = false
     @State private var addingCategory = false
     /// The Category tree is open.
     @State private var choosingCategory = false
@@ -171,13 +172,31 @@ struct TaskFormView: View {
         }
     }
 
+    /// Any time, or a time. Once set, the second choice shows the time itself, as Pick a day
+    /// shows the day; choosing it opens the wheel under it, and choosing it again closes it.
     private var timeField: some View {
         field(lang.t("task.time")) {
-            Segmented(options: [(value: false, label: lang.t("task.anyTime")), (value: true, label: lang.t("task.setTime"))], selection: $form.hasTime)
-            if form.hasTime {
+            Segmented(
+                options: [(value: false, label: lang.t("task.anyTime")),
+                          (value: true, label: form.hasTime ? form.time : lang.t("task.setTime"))],
+                selection: Binding(
+                    get: { form.hasTime },
+                    set: { on in
+                        if on && form.hasTime {
+                            withAnimation { pickingTime.toggle() }
+                        } else {
+                            form.hasTime = on
+                            withAnimation { pickingTime = on }
+                        }
+                    }
+                )
+            )
+            if form.hasTime && pickingTime {
                 DatePicker("", selection: timeBinding, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel)
                     .labelsHidden()
-                    .padding(.top, 4)
+                    .frame(maxWidth: .infinity)
+                    .transition(.opacity)
             }
         }
     }

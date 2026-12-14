@@ -83,6 +83,13 @@ public enum Dates {
         return addDays(key, w == 0 ? -6 : 1 - w)
     }
 
+    /// Where the week strip's arrows go from `key`: the Monday of the week `by` weeks on (or
+    /// back), or today if that week holds today, so the way back to today is one tap.
+    public static func weekJump(_ key: DateKey, by weeks: Int, today: DateKey) -> DateKey {
+        let monday = addDays(startOfWeek(key), weeks * 7)
+        return startOfWeek(today) == monday ? today : monday
+    }
+
     /// Every key from `start` to `end` inclusive, ascending; empty if the range runs
     /// backwards, which is what a period starting after today does.
     public static func range(_ start: DateKey, _ end: DateKey) -> [DateKey] {

@@ -139,17 +139,18 @@ private struct WeekStrip: View {
     var body: some View {
         let monday = Dates.startOfWeek(date)
         HStack(spacing: 4) {
-            arrow("chevron.left", by: -7)
+            arrow("chevron.left", by: -1)
             ForEach(0..<7, id: \.self) { i in
                 day(Dates.addDays(monday, i), letter: lang.weekdayLetters[i])
             }
-            arrow("chevron.right", by: 7)
+            arrow("chevron.right", by: 1)
         }
     }
 
-    private func arrow(_ symbol: String, by days: Int) -> some View {
+    /// To the start of the week before or after, or to today in today's week.
+    private func arrow(_ symbol: String, by weeks: Int) -> some View {
         Button {
-            model.selectedDate = Dates.addDays(date, days)
+            model.selectedDate = Dates.weekJump(date, by: weeks, today: world.today)
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .medium))
