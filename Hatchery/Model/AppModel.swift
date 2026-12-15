@@ -622,12 +622,48 @@ final class AppModel {
     }
 
     /// From the day it is stored on, which for a carried task is not the day it is shown.
+    /// Deletes a task at once, and offers to put it back: on its day again, ticked if it was.
     func deleteTask(_ taskId: String) {
+        let r = try? store.records()
+        let stored = r?.tasks.first { $0.task.id == taskId }
+        let tick = stored.flatMap { s in r?.ticks.first { $0.date == s.date && $0.taskId == taskId } }
         perform { try store.deleteTask(taskId) }
+        guard let stored else { return }
+        offerUndo(stored.task.name) { store in
+            try store.save(stored.task, on: stored.date)
+            if let tick { try store.setDone(tick.done, task: taskId, on: tick.date, tickedOn: tick.on) }
+        }
     }
 
     func deletePreset(_ presetId: String) {
+        let preset = (try? store.records())?.presets.first { $0.value.id == presetId }?.value
         perform { try store.deletePreset(presetId) }
+        guard let preset else { return }
+        offerUndo(preset.name) { store in try store.save(preset) }
+    }
+
+    // MARK: - Undo
+
+    /// A delete that can still be taken back, offered at the foot of the screen for a moment.
+    struct Undo: Identifiable {
+        let id = UUID()
+        let message: String
+        let restore: @MainActor (any RecordStore) throws -> Void
+    }
+
+    var undo: Undo?
+    /// For the screenshots: the Undo bar stays rather than going after a few seconds.
+    var holdUndo = false
+
+    private func offerUndo(_ name: String, restore: @escaping @MainActor (any RecordStore) throws -> Void) {
+        undo = Undo(message: lang.t("undo.deleted", ["name": name]), restore: restore)
+    }
+
+    /// Puts back what was just deleted.
+    func takeBack() {
+        guard let u = undo else { return }
+        undo = nil
+        perform { try u.restore(store) }
     }
 
     func togglePreset(for task: OneOffTask) {
@@ -735,7 +771,10 @@ final class AppModel {
     }
 
     func deleteUndated(_ id: String) {
+        let task = (try? store.records())?.undated.first { $0.value.id == id }?.value
         perform { try store.deleteUndated(id) }
+        guard let task else { return }
+        offerUndo(task.name) { store in try store.save(task) }
     }
 
     /// A new mission, under a category or none, with a deadline or none.

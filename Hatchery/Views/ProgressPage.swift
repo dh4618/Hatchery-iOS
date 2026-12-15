@@ -101,14 +101,14 @@ private struct StreakCard: View {
                     .font(palette.display(16))
                 Text(!live ? lang.t("streak.startToday")
                      : !streak.includesToday ? lang.t("streak.keepGoing")
-                     : lang.t("streak.best", n: streak.longest))
+                     : lang.bestRunText(streak.longest))
                     .font(palette.ui(12))
                     .foregroundStyle(palette.muted)
             }
             Spacer(minLength: 0)
             // The best run only earns its space once it is better than now.
             if live && !streak.includesToday && streak.longest > streak.current {
-                Text(lang.t("streak.best", n: streak.longest)).font(palette.mono(11)).foregroundStyle(palette.muted)
+                Text(lang.bestRunText(streak.longest)).font(palette.mono(11)).foregroundStyle(palette.muted)
             }
         }
         .foregroundStyle(live ? palette.accent : palette.muted)
@@ -190,4 +190,9 @@ private struct ReportSection: View {
     private func kind(_ text: String) -> some View {
         SectionLabel(text: text, size: 10).padding(.top, 14).padding(.bottom, 6)
     }
+}
+
+private extension Lang {
+    /// "Best: 3 days", or "Best: 1 day".
+    func bestRunText(_ n: Int) -> String { n == 1 ? t("streak.bestOne") : t("streak.best", n: n) }
 }

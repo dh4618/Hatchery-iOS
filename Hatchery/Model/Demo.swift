@@ -58,6 +58,11 @@ enum Demo {
             // The egg in the nest, about to hatch: where will it live?
             if defaults.bool(forKey: "hatchRoom") { model.hatching = "e-inky" }
         }
+        // Just deleted, with the Undo bar held on screen for the picture.
+        if defaults.bool(forKey: "undo"), let task = try? model.world().log.tasks(on: model.today).first(where: { $0.name == "Call the plumber" }) {
+            model.deleteTask(task.id)
+            model.holdUndo = true
+        }
         switch defaults.string(forKey: "tab") {
         case "missions": model.tab = .missions
         case "pet": model.tab = .pet

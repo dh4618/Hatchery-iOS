@@ -216,7 +216,8 @@ struct CategoryPage: View {
                         instance(group.rows[0], single: true)
                     } else {
                         let open = openGroups.contains(group.id)
-                        let notDone = group.rows.filter { !$0.completed }.count
+                        // Today's are still to do, not missed.
+                        let notDone = group.rows.filter { !$0.completed && $0.date < model.today }.count
                         Button {
                             if open { openGroups.remove(group.id) } else { openGroups.insert(group.id) }
                         } label: {
@@ -256,9 +257,11 @@ struct CategoryPage: View {
             Text(lang.shortDate(row.date)).font(palette.ui(12)).foregroundStyle(palette.muted)
             if let time = row.task.time { TimeBadge(time: time) }
             if !row.completed {
-                Text(lang.t("manage.notDone"))
+                // Not ticked: today it is still to do; before today it was missed.
+                let today = row.date >= model.today
+                Text(lang.t(today ? "manage.today" : "manage.notDone"))
                     .font(palette.ui(11))
-                    .foregroundStyle(palette.accent)
+                    .foregroundStyle(today ? palette.muted : palette.accent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(palette.mutedSoft, in: RoundedRectangle(cornerRadius: 4))
