@@ -114,7 +114,7 @@ extension StorePage {
 
 /// A room for sale: a look at its scene, its name, and its price or that it is yours.
 private struct SceneRow: View {
-    let scene: Scene
+    let scene: RoomScene
     let balance: Int
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world

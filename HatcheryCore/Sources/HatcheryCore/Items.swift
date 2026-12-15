@@ -97,7 +97,7 @@ public struct Item: Hashable, Sendable, Identifiable {
 /// A place pets live. The living room has the nest, and its wall and floor come from the
 /// wallpaper slot; every other room is bought in the store and has its own fixed scene, a
 /// 128-wide wall over a floor, each drawn again for night.
-public struct Scene: Hashable, Sendable, Identifiable {
+public struct RoomScene: Hashable, Sendable, Identifiable {
     public var id: String
     /// 0 for the living room, which everyone has.
     public var price: Int
@@ -120,14 +120,14 @@ public enum Scenes {
     public static let floorHeight = 26
 
     // TESTING VALUES, like the egg's price: a room should be something you save up for.
-    public static let all: [Scene] = [
-        Scene(id: livingRoom, price: 0),
-        Scene(id: "garden", price: 3, wall: "garden_wall", floor: "garden_floor"),
-        Scene(id: "attic", price: 3, wall: "attic_wall", floor: "attic_floor"),
-        Scene(id: "kitchen", price: 3, wall: "kitchen_wall", floor: "kitchen_floor"),
+    public static let all: [RoomScene] = [
+        RoomScene(id: livingRoom, price: 0),
+        RoomScene(id: "garden", price: 3, wall: "garden_wall", floor: "garden_floor"),
+        RoomScene(id: "attic", price: 3, wall: "attic_wall", floor: "attic_floor"),
+        RoomScene(id: "kitchen", price: 3, wall: "kitchen_wall", floor: "kitchen_floor"),
     ]
 
-    public static func scene(_ id: String?) -> Scene? { all.first { $0.id == id } }
+    public static func scene(_ id: String?) -> RoomScene? { all.first { $0.id == id } }
 }
 
 public enum Catalogue {

@@ -368,7 +368,7 @@ public struct Game: Codable, Hashable, Sendable {
     }
 
     /// The rooms you have, in the store's order.
-    public var scenes: [Scene] { Scenes.all.filter { ownsScene($0.id) } }
+    public var scenes: [RoomScene] { Scenes.all.filter { ownsScene($0.id) } }
 
     /// Where a pet lives: the room it was sent to, or the living room — always for an egg,
     /// in the nest, and for a pet whose room is not yours.
@@ -382,7 +382,7 @@ public struct Game: Codable, Hashable, Sendable {
 
     public func hasSpace(_ scene: String) -> Bool { ownsScene(scene) && livingIn(scene).count < Scenes.capacity }
 
-    public var scenesWithSpace: [Scene] { scenes.filter { hasSpace($0.id) } }
+    public var scenesWithSpace: [RoomScene] { scenes.filter { hasSpace($0.id) } }
 
     /// Who is out on the floor on one visit. A room never takes more than it has space for,
     /// but a hatchery from before rooms, or two joined, can have more in the living room:

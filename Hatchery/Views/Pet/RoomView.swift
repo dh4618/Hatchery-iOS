@@ -245,7 +245,7 @@ struct RoomView: View {
 /// A bought room's own scene: its wall over its floor, each 128 wide and repeated across
 /// the room's width, the night drawing in the dark theme.
 private struct Backdrop: View {
-    let scene: Scene
+    let scene: RoomScene
     let night: Bool
     let s: CGFloat
 
