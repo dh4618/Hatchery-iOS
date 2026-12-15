@@ -104,6 +104,7 @@ shot pet-dark -tab pet -theme dark
 shot pet-garden -tab pet -rooms 1
 shot pet-garden-night -tab pet -rooms 1 -theme dark
 shot hatch-room -tab pet -rooms 1 -hatchRoom 1
+shot undo -undo 1
 shot store -tab store
 shot progress -tab progress
 shot settings -settings 1

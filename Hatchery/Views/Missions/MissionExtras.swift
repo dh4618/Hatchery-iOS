@@ -42,7 +42,7 @@ struct MissionChestPopup: View {
                     .font(palette.pixel(30, weight: .bold))
                     .foregroundStyle(palette.accent)
                     .padding(.top, 12)
-                Text(lang.t("chest.missionTasks", ["name": chest.name, "n": "\(chest.tasks)"]))
+                Text(lang.t(chest.tasks == 1 ? "chest.missionTasksOne" : "chest.missionTasks", ["name": chest.name, "n": "\(chest.tasks)"]))
                     .font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
                     .multilineTextAlignment(.center)
                 if let started = chest.started {

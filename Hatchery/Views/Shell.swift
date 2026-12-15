@@ -12,20 +12,25 @@ struct AppShell: View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
             DayPage()
+                .undoBar()
                 .tabItem { Label(lang.t("tab.day"), systemImage: "calendar") }
                 .tag(AppTab.day)
             MissionsPage()
+                .undoBar()
                 .tabItem { Label(lang.t("tab.missions"), systemImage: "flag") }
                 .tag(AppTab.missions)
             PetPage()
+                .undoBar()
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
                 // A dot when the starter egg can be hatched.
                 .badge(world.starterReady ? Text("") : nil)
             StorePage()
+                .undoBar()
                 .tabItem { Label(lang.t("tab.store"), systemImage: "storefront") }
                 .tag(AppTab.store)
             ProgressPage()
+                .undoBar()
                 .tabItem { Label(lang.t("tab.progress"), systemImage: "chart.bar") }
                 .tag(AppTab.progress)
         }
@@ -270,5 +275,47 @@ private struct Presenters: ViewModifier {
                 Button(c.label, role: c.destructive ? .destructive : nil) { c.action() }
                 Button(lang.t("common.cancel"), role: .cancel) {}
             }
+    }
+}
+
+/// "Deleted “Call the plumber” · Undo", for a few seconds after a delete: in each tab's
+/// bottom inset, so it sits above the tabs and a page's + button moves up out of its way.
+private struct UndoBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        if let undo = model.undo {
+            HStack(spacing: 8) {
+                Text(undo.message)
+                    .font(palette.ui(14))
+                    .foregroundStyle(palette.bg)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                Button(lang.t("undo.action")) { model.takeBack() }
+                    .font(palette.ui(14, weight: .semibold))
+                    .foregroundStyle(palette.bg)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 14)
+            .padding(.vertical, 12)
+            .background(palette.ink, in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: undo.id) {
+                guard !model.holdUndo else { return }
+                try? await Task.sleep(for: .seconds(5))
+                if model.undo?.id == undo.id { model.undo = nil }
+            }
+        }
+    }
+}
+
+private extension View {
+    func undoBar() -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { UndoBar() }
     }
 }
