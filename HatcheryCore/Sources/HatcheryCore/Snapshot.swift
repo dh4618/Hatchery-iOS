@@ -191,6 +191,10 @@ extension Game {
         var owned: [String] = []
         for id in byRecency.flatMap(\.game.owned) where !owned.contains(id) { owned.append(id) }
         next.owned = owned
+        // Where each pet lives is a choice, so the newest copy that says, per pet.
+        next.homes = byRecency.reversed().reduce(into: [String: String]()) { all, copy in
+            all.merge(copy.game.homes) { _, newer in newer }
+        }
         next.activeFrom = nil
         return next.settled()
     }

@@ -188,7 +188,19 @@ struct ParityTests {
             }
             let rows = g.collection(tiers: t).map { RarityFixture.Row(id: $0.id, tier: $0.tier?.rawValue, stage: $0.stage.rawValue) }
             #expect(rows == c.collection, "case \(n): collection")
-            let fed = (g.eggs + g.creatures).map { g.feeding(total: 100, id: $0.id, tiers: t).map(GameShape.init) }
+            // The web prototype has no rooms, so it hatches into any number of pets; here a pet
+            // can't hatch with every room full. Its growth is checked with rooms to spare, the
+            // rooms and where it went left out.
+            var roomy = g
+            roomy.owned += Scenes.all.map(\.id)
+            let fed = (g.eggs + g.creatures).map { e -> GameShape? in
+                let full = g.hatchesWhenFed(e.id, tiers: t) && g.scenesWithSpace.isEmpty
+                guard full else { return g.feeding(total: 100, id: e.id, tiers: t).map(GameShape.init) }
+                guard var grown = roomy.feeding(total: 100, id: e.id, tiers: t) else { return nil }
+                grown.owned = g.owned
+                grown.homes = [:]
+                return GameShape(grown)
+            }
             #expect(fed == c.fed, "case \(n): feeding")
         }
     }

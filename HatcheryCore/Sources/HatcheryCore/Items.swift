@@ -86,10 +86,48 @@ public struct Item: Hashable, Sendable, Identifiable {
     /// Takes the colour theme: a plain wall has a tile per theme.
     public var themed = false
     public var shadow: ItemShadow?
+    /// The room it belongs in, and the only one it shows in.
+    public var scene: String = Scenes.livingRoom
 
     public var isAccessory: Bool { slot == "accessory" }
     /// The widest piece, which is how much floor it covers.
     public var width: Int { pieces.map(\.w).max() ?? 0 }
+}
+
+/// A place pets live. The living room has the nest, and its wall and floor come from the
+/// wallpaper slot; every other room is bought in the store and has its own fixed scene, a
+/// 128-wide wall over a floor, each drawn again for night.
+public struct Scene: Hashable, Sendable, Identifiable {
+    public var id: String
+    /// 0 for the living room, which everyone has.
+    public var price: Int
+    /// The wall and floor pictures' names, without "_night"; nil for the living room.
+    public var wall: String?
+    public var floor: String?
+
+    public var isLivingRoom: Bool { id == Scenes.livingRoom }
+    public func wallArt(night: Bool) -> String? { wall.map { night ? "\($0)_night" : $0 } }
+    public func floorArt(night: Bool) -> String? { floor.map { night ? "\($0)_night" : $0 } }
+}
+
+public enum Scenes {
+    public static let livingRoom = "room"
+    /// How many hatched pets a room has space for. Eggs sit in the living room's nest and
+    /// take none.
+    public static let capacity = 4
+    /// The scene art's size, in base pixels: the wall's height is the floor's top.
+    public static let wallHeight = 46
+    public static let floorHeight = 26
+
+    // TESTING VALUES, like the egg's price: a room should be something you save up for.
+    public static let all: [Scene] = [
+        Scene(id: livingRoom, price: 0),
+        Scene(id: "garden", price: 3, wall: "garden_wall", floor: "garden_floor"),
+        Scene(id: "attic", price: 3, wall: "attic_wall", floor: "attic_floor"),
+        Scene(id: "kitchen", price: 3, wall: "kitchen_wall", floor: "kitchen_floor"),
+    ]
+
+    public static func scene(_ id: String?) -> Scene? { all.first { $0.id == id } }
 }
 
 public enum Catalogue {
@@ -124,6 +162,23 @@ public enum Catalogue {
         Item(
             id: "cushion", slot: "accessory", price: 3, at: 0.52,
             pieces: [ItemPiece(art: "cushion", w: 16, h: 9, y: 46, layer: Layer.floor)]
+        ),
+        // One for each room you can buy, in its own room only. TESTING VALUES, like the
+        // cushion's.
+        Item(
+            id: "planter-tulips", slot: "accessory", price: 3, at: 0.925,
+            pieces: [ItemPiece(art: "planter_tulips", w: 18, h: 16, y: 36, layer: Layer.furnitureBack)],
+            scene: "garden"
+        ),
+        Item(
+            id: "rocking-horse", slot: "accessory", price: 3, at: 0.46,
+            pieces: [ItemPiece(art: "rocking_horse", w: 20, h: 22, y: 30, layer: Layer.furnitureBack)],
+            scene: "attic"
+        ),
+        Item(
+            id: "kitchen-shelf", slot: "accessory", price: 3, at: 0.83,
+            pieces: [ItemPiece(art: "kitchen_shelf", w: 24, h: 24, y: 12, layer: Layer.furnitureBack)],
+            scene: "kitchen"
         ),
     ]
 

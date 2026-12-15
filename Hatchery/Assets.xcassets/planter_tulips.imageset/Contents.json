@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "planter_tulips.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "make-sprites",
+    "version" : 1
+  }
+}
