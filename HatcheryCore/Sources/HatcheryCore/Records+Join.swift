@@ -155,6 +155,7 @@ extension Game {
         next.activeId = activeId ?? other.activeId
         next.icon = icon ?? other.icon
         next.room = other.room.merging(room) { _, mine in mine }
+        next.homes = other.homes.merging(homes) { _, mine in mine }
         next.activeFrom = nil
         return next.settled()
     }

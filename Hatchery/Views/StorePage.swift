@@ -77,10 +77,19 @@ struct StorePage: View {
                     }
                     Hint(text: lang.t("game.storeHint")).padding(.top, 14)
 
-                    if !Catalogue.forSale.isEmpty {
+                    // Rooms: more places for pets to live, each with its own scene.
+                    FieldLabel(text: lang.t("game.rooms")).padding(.top, 20).padding(.bottom, 6)
+                    Hint(text: lang.t("game.roomsHint", ["n": "\(Scenes.capacity)"])).padding(.bottom, 10)
+                    VStack(spacing: 12) {
+                        ForEach(Scenes.all.filter { !$0.isLivingRoom }) { scene in SceneRow(scene: scene, balance: balance) }
+                    }
+
+                    // Decorations for the rooms you have, each for its own room.
+                    let forSale = Catalogue.forSale.filter { world.game.ownsScene($0.scene) }
+                    if !forSale.isEmpty {
                         FieldLabel(text: lang.t("game.furniture")).padding(.top, 20).padding(.bottom, 10)
                         VStack(spacing: 12) {
-                            ForEach(Catalogue.forSale) { item in ItemRow(item: item, balance: balance) }
+                            ForEach(forSale) { item in ItemRow(item: item, balance: balance) }
                         }
                     }
                 }
@@ -103,6 +112,40 @@ extension StorePage {
     }
 }
 
+/// A room for sale: a look at its scene, its name, and its price or that it is yours.
+private struct SceneRow: View {
+    let scene: RoomScene
+    let balance: Int
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        HStack(spacing: 14) {
+            // The scene itself, small: its wall over its floor.
+            VStack(spacing: 0) {
+                if let wall = scene.wallArt(night: palette.isDark) { ArtView(name: wall, w: Room.baseWidth, h: Scenes.wallHeight, scale: 0.5) }
+                if let floor = scene.floorArt(night: palette.isDark) { ArtView(name: floor, w: Room.baseWidth, h: Scenes.floorHeight, scale: 0.5) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(lang.t("scene.\(scene.id)")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
+                Text(lang.t("game.roomSpace", ["n": "\(Scenes.capacity)"])).font(palette.ui(12)).foregroundStyle(palette.muted)
+            }
+            Spacer(minLength: 0)
+            if world.game.ownsScene(scene.id) {
+                Text(lang.t("game.owned")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
+            } else {
+                Button { model.buyScene(scene.id) } label: { StarPrice(amount: scene.price, tint: palette.onAccentHex) }
+                    .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
+                    .disabled(balance < scene.price)
+            }
+        }
+        .pixelCard(padding: 14)
+    }
+}
+
 private struct ItemRow: View {
     let item: Item
     let balance: Int
@@ -116,7 +159,10 @@ private struct ItemRow: View {
             thumb.frame(width: 56, height: 56).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 Text(lang.t("item.\(item.id)")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
-                Text(lang.t("slot.\(item.slot)")).font(palette.ui(12)).foregroundStyle(palette.muted)
+                // Which room it goes in, once there is more than one; until then, what kind of
+                // thing.
+                Text(world.game.scenes.count > 1 ? lang.t("scene.\(item.scene)") : lang.t("slot.\(item.slot)"))
+                    .font(palette.ui(12)).foregroundStyle(palette.muted)
             }
             Spacer(minLength: 0)
             // Bought once, and no selling it back, so an owned row is a label rather than

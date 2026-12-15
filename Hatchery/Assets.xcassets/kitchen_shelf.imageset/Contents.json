@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "kitchen_shelf.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "make-sprites",
+    "version" : 1
+  }
+}

@@ -146,22 +146,25 @@ public struct Game: Codable, Hashable, Sendable {
     /// The mission chests collected (Missions.swift): what each mission's paid, by its id.
     /// Kept as paid, so deleting a mission's tasks afterwards doesn't change it.
     public var missionChests: [String: Int]
+    /// Which room each hatched pet lives in, by its id (Scenes in Items.swift). A pet not
+    /// listed lives in the living room. Written only once a pet lives elsewhere.
+    public var homes: [String: String]
 
     public init(baseline: Int? = nil, spent: Int = 0, eggs: [Entry] = [], creatures: [Entry] = [],
                 activeId: String? = nil, icon: Icon? = nil, owned: [String] = [], room: [String: String] = [:],
                 activeFrom: Int? = nil, debts: [DateKey: Int] = [:], forgiven: Int = 0,
                 questFrom: DateKey? = nil, claims: [DateKey: [Int]] = [:], bonus: [DateKey] = [], gifts: [String] = [],
-                missionsFrom: DateKey? = nil, missionChests: [String: Int] = [:]) {
+                missionsFrom: DateKey? = nil, missionChests: [String: Int] = [:], homes: [String: String] = [:]) {
         self.baseline = baseline; self.spent = spent; self.eggs = eggs; self.creatures = creatures
         self.activeId = activeId; self.icon = icon; self.owned = owned; self.room = room
         self.activeFrom = activeFrom; self.debts = debts; self.forgiven = forgiven
         self.questFrom = questFrom; self.claims = claims; self.bonus = bonus; self.gifts = gifts
-        self.missionsFrom = missionsFrom; self.missionChests = missionChests
+        self.missionsFrom = missionsFrom; self.missionChests = missionChests; self.homes = homes
     }
 
     enum CodingKeys: String, CodingKey {
         case baseline, spent, eggs, creatures, activeId, icon, owned, room, activeFrom, debts, forgiven
-        case questFrom, claims, bonus, gifts, missionsFrom, missionChests
+        case questFrom, claims, bonus, gifts, missionsFrom, missionChests, homes
     }
 
     /// Reading a save is normalising it: a field of the wrong shape takes its default, an
@@ -201,6 +204,8 @@ public struct Game: Codable, Hashable, Sendable {
         let chests = (try? c.decodeIfPresent([String: Lossy<Int>].self, forKey: .missionChests)) ?? nil
         missionChests = (chests ?? [:]).compactMapValues { $0.value.flatMap { (1 ... Missions.chestMax).contains($0) ? $0 : nil } }
             .filter { !$0.key.isEmpty }
+        let rawHomes = (try? c.decodeIfPresent([String: Lossy<String>].self, forKey: .homes)) ?? nil
+        homes = (rawHomes ?? [:]).compactMapValues { $0.value.flatMap { $0.isEmpty ? nil : $0 } }.filter { !$0.key.isEmpty }
     }
 
     static func isDateKey(_ s: String) -> Bool {
@@ -229,6 +234,7 @@ public struct Game: Codable, Hashable, Sendable {
         if !gifts.isEmpty { try c.encode(gifts, forKey: .gifts) }
         try c.encodeIfPresent(missionsFrom, forKey: .missionsFrom)
         if !missionChests.isEmpty { try c.encode(missionChests, forKey: .missionChests) }
+        if !homes.isEmpty { try c.encode(homes, forKey: .homes) }
     }
 
     // ---- stars ----
@@ -321,16 +327,95 @@ public struct Game: Codable, Hashable, Sendable {
 
     /// Feed the one on show (or `id`): one star, one step of growth. The only way
     /// anything grows.
-    public func feeding(total: Int, id: String? = nil, tiers: [String: String] = Sprites.tiers) -> Game? {
+    public func feeding(total: Int, id: String? = nil, tiers: [String: String] = Sprites.tiers, home: String? = nil) -> Game? {
         guard let target = (id.flatMap { $0.isEmpty ? nil : $0 }) ?? activeId else { return nil }
         let entry = creatures.first { $0.id == target } ?? eggs.first { $0.id == target }
         guard let entry, entry.species != nil, !Game.isFullyGrown(entry.progress, tier: Tier.of(entry.species, tiers: tiers), species: entry.species),
               stars(total: total).balance >= Game.feedCost else { return nil }
+        // An egg this meal hatches needs a room with space to live in: the one asked for, or
+        // the first with space. With none, it can't hatch until a room is bought or freed.
+        var livesIn: String?
+        if hatchesWhenFed(target, tiers: tiers) {
+            if let home {
+                guard hasSpace(home) else { return nil }
+                livesIn = home
+            } else {
+                guard let first = scenesWithSpace.first?.id else { return nil }
+                livesIn = first
+            }
+        }
         var next = self
         next.spent += Game.feedCost
         for i in next.eggs.indices where next.eggs[i].id == target { next.eggs[i].progress += 1 }
         for i in next.creatures.indices where next.creatures[i].id == target { next.creatures[i].progress += 1 }
-        return next.settled(tiers: tiers)
+        next = next.settled(tiers: tiers)
+        if let livesIn, livesIn != Scenes.livingRoom { next.homes[target] = livesIn }
+        return next
+    }
+
+    /// Whether one more meal hatches it: an opened egg one step short of its first stage.
+    public func hatchesWhenFed(_ id: String? = nil, tiers: [String: String] = Sprites.tiers) -> Bool {
+        guard let target = id ?? activeId, let egg = eggs.first(where: { $0.id == target }), let species = egg.species
+        else { return false }
+        return egg.progress + 1 >= Game.stageAt(Tier.of(species, tiers: tiers), species: species)[1]
+    }
+
+    // ---- rooms ----
+
+    /// The living room is everyone's; the others are bought (Scenes in Items.swift).
+    public func ownsScene(_ id: String) -> Bool {
+        id == Scenes.livingRoom || (Scenes.scene(id) != nil && owned.contains(id))
+    }
+
+    /// The rooms you have, in the store's order.
+    public var scenes: [RoomScene] { Scenes.all.filter { ownsScene($0.id) } }
+
+    /// Where a pet lives: the room it was sent to, or the living room — always for an egg,
+    /// in the nest, and for a pet whose room is not yours.
+    public func homeOf(_ id: String) -> String {
+        if let home = homes[id], ownsScene(home), creatures.contains(where: { $0.id == id }) { return home }
+        return Scenes.livingRoom
+    }
+
+    /// The hatched pets living in a room.
+    public func livingIn(_ scene: String) -> [Entry] { creatures.filter { homeOf($0.id) == scene } }
+
+    public func hasSpace(_ scene: String) -> Bool { ownsScene(scene) && livingIn(scene).count < Scenes.capacity }
+
+    public var scenesWithSpace: [RoomScene] { scenes.filter { hasSpace($0.id) } }
+
+    /// Who is out on the floor on one visit. A room never takes more than it has space for,
+    /// but a hatchery from before rooms, or two joined, can have more in the living room:
+    /// then they take turns, the pet on show always among them. The rest are waiting for a
+    /// room.
+    public func showing(_ scene: String, visit: UInt32) -> [Entry] {
+        let all = livingIn(scene)
+        if all.count <= Scenes.capacity { return all }
+        let shown = all.filter { $0.id == activeId }
+        let others = all.filter { $0.id != activeId }.sorted {
+            let a = Seeds.fromId("\($0.id)#\(visit)"), b = Seeds.fromId("\($1.id)#\(visit)")
+            return a != b ? a < b : $0.id < $1.id
+        }
+        return shown + others.prefix(Scenes.capacity - shown.count)
+    }
+
+    /// Buy a room. Nil when it does not exist, is free, is already yours, or costs more than
+    /// you have.
+    public func buyingScene(_ id: String, total: Int) -> Game? {
+        guard let scene = Scenes.scene(id), scene.price > 0, !owned.contains(id),
+              stars(total: total).balance >= scene.price else { return nil }
+        var next = self
+        next.spent += scene.price
+        next.owned.append(id)
+        return next
+    }
+
+    /// Send a hatched pet to live in another room with space.
+    public func moving(_ id: String, to: String) -> Game? {
+        guard creatures.contains(where: { $0.id == id }), homeOf(id) != to, hasSpace(to) else { return nil }
+        var next = self
+        if to == Scenes.livingRoom { next.homes[id] = nil } else { next.homes[id] = to }
+        return next
     }
 
     /// An egg that reaches its first threshold — its tier's — becomes a creature, keeping

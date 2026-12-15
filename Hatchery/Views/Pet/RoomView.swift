@@ -33,14 +33,24 @@ struct RoomView: View {
                     }
                 }
             }
+            .overlay(alignment: .top) { SceneSwitcher().padding(.top, 6) }
     }
 
     private func room(width: CGFloat, s: CGFloat, now: Date) -> some View {
         let game = world.game
+        // The room on screen. One you no longer have (a sync from a phone that never bought
+        // it) falls back to the living room.
+        let scene = Scenes.scene(model.viewingScene).flatMap { game.ownsScene($0.id) ? $0 : nil } ?? Scenes.all[0]
+        let living = scene.isLivingRoom
         let furnishing = game.furnishing
-        let nest = Catalogue.item(furnishing.slots["nest"])
+        // The nest, the carpet and the wallpaper are the living room's; every room has its own
+        // decorations.
+        let nest = living ? Catalogue.item(furnishing.slots["nest"]) : nil
         let wall = Catalogue.item(furnishing.slots["wallpaper"])
-        let residents = game.residents
+        // Eggs sit in the living room's nest; each room has the pets that live in it, no more
+        // than it has space for at a time.
+        let onFloor = Set(game.showing(scene.id, visit: model.roomVisit).map(\.id))
+        let residents = game.residents.filter { $0.stage == .egg ? living : onFloor.contains($0.id) }
         let clutch = residents.filter { $0.stage == .egg }.sorted { $0.id < $1.id }
         let spots = Placement.clutchSpots(nest, clutch.count)
         let walkers = residents.filter { $0.stage != .egg }
@@ -59,14 +69,19 @@ struct RoomView: View {
             floor[spot.id] = (spot.x, lanes[i] == .back ? Room.backLane : Room.frontLane)
         }
         let floorSpots = floor
-        let items = (Catalogue.slots.compactMap { furnishing.slots[$0] } + furnishing.accessories).compactMap { Catalogue.item($0) }
+        let items = ((living ? Catalogue.slots.compactMap { furnishing.slots[$0] } : []) + furnishing.accessories)
+            .compactMap { Catalogue.item($0) }.filter { $0.scene == scene.id }
         let shade = Color.black.opacity(palette.isDark ? 0.38 : 0.2)
         let pieces = items.flatMap { item in item.pieces.map { (item: item, piece: $0) } }
             .filter { !$0.piece.overNested || !clutch.isEmpty }
             .sorted { $0.piece.layer < $1.piece.layer }
 
         return ZStack(alignment: .topLeading) {
-            Wallpaper(name: wall?.themed == false ? wall!.id.replacingOccurrences(of: "-", with: "_") : model.theme.roomTile, s: s)
+            if living {
+                Wallpaper(name: wall?.themed == false ? wall!.id.replacingOccurrences(of: "-", with: "_") : model.theme.roomTile, s: s)
+            } else {
+                Backdrop(scene: scene, night: palette.isDark, s: s)
+            }
 
             ForEach(Array(pieces.enumerated()), id: \.offset) { _, entry in
                 ArtView(name: entry.piece.art, w: entry.piece.w, h: entry.piece.h, scale: s)
@@ -112,7 +127,7 @@ struct RoomView: View {
             }
 
             if residents.isEmpty {
-                Text(lang.t("game.habitatEmpty"))
+                Text(lang.t(living ? "game.habitatEmpty" : "game.roomEmpty"))
                     .font(palette.mono(12, weight: .regular))
                     .foregroundStyle(palette.ink)
                     .multilineTextAlignment(.center)
@@ -227,6 +242,63 @@ struct RoomView: View {
 }
 
 /// The wall: one tile, repeated across the room's width.
+/// A bought room's own scene: its wall over its floor, each 128 wide and repeated across
+/// the room's width, the night drawing in the dark theme.
+private struct Backdrop: View {
+    let scene: RoomScene
+    let night: Bool
+    let s: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let tile = CGFloat(Room.baseWidth) * s
+            let n = Int((proxy.size.width / tile).rounded(.up))
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(0..<n, id: \.self) { _ in
+                        if let wall = scene.wallArt(night: night) { ArtView(name: wall, w: Room.baseWidth, h: Scenes.wallHeight, scale: s) }
+                    }
+                }
+                HStack(spacing: 0) {
+                    ForEach(0..<n, id: \.self) { _ in
+                        if let floor = scene.floorArt(night: night) { ArtView(name: floor, w: Room.baseWidth, h: Scenes.floorHeight, scale: s) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Which room is on screen, with the way to the others, over the top of the room: only
+/// once there is more than one.
+private struct SceneSwitcher: View {
+    @Environment(\.world) private var world
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let scenes = world.game.scenes
+        if scenes.count > 1 {
+            let at = scenes.firstIndex { $0.id == model.viewingScene } ?? 0
+            let scene = scenes[at]
+            HStack(spacing: 2) {
+                IconButton(symbol: "chevron.left", size: 13, label: lang.t("common.previous")) {
+                    model.viewingScene = scenes[(at + scenes.count - 1) % scenes.count].id
+                }
+                Text("\(lang.t("scene.\(scene.id)")) · \(world.game.livingIn(scene.id).count)/\(Scenes.capacity)")
+                    .font(palette.pixel(12, weight: .semibold))
+                    .foregroundStyle(palette.ink)
+                IconButton(symbol: "chevron.right", size: 13, label: lang.t("common.next")) {
+                    model.viewingScene = scenes[(at + 1) % scenes.count].id
+                }
+            }
+            .padding(.horizontal, 2)
+            .background(palette.surface.opacity(0.88), in: Capsule())
+        }
+    }
+}
+
 private struct Wallpaper: View {
     let name: String
     let s: CGFloat

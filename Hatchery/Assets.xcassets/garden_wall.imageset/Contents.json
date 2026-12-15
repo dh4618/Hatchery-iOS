@@ -1,0 +1,13 @@
+{
+  "images" : [
+    {
+      "filename" : "garden_wall.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    }
+  ],
+  "info" : {
+    "author" : "make-sprites",
+    "version" : 1
+  }
+}

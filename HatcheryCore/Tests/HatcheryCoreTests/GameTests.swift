@@ -306,7 +306,8 @@ struct CatalogueTests {
         }
         var clashes: [String] = []
         for (i, a) in drawn.enumerated() {
-            for b in drawn[(i + 1)...] where a.solid || b.solid || (a.isAccessory && b.isAccessory) {
+            // Things in different rooms never stand side by side.
+            for b in drawn[(i + 1)...] where a.scene == b.scene && (a.solid || b.solid || (a.isAccessory && b.isAccessory)) {
                 let (a0, a1) = span(a), (b0, b1) = span(b)
                 if a0 < b1 && b0 < a1 { clashes.append("\(a.id)/\(b.id)") }
             }
