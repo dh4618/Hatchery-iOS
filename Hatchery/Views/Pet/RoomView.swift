@@ -58,8 +58,8 @@ struct RoomView: View {
         // piece of furniture, and choosing one moves nobody. Where each stands changes with
         // every visit to the tab, as if they moved about while nobody was looking.
         let roomW = Double(width / s)
-        let placed = Placement.scattered(walkers.map(\.id),
-                                         in: Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW),
+        let area = Placement.playArea(nestAt: nest?.at, nestWidth: nest?.pieces.first?.w ?? 0, roomWidth: roomW)
+        let placed = Placement.scattered(walkers.map(\.id), in: area,
                                          visit: model.roomVisit, keep: model.roomKeep)
         // Remembered, so a pet asleep next time stays here.
         model.roomSpots = Dictionary(uniqueKeysWithValues: placed.map { ($0.id, $0.x) })
@@ -104,7 +104,13 @@ struct RoomView: View {
             // Siblings of the furniture, so one table of depths orders the lot: an egg goes
             // under the nest's near rim, and every pet stands in front of the furniture.
             ForEach(residents) { who in
-                let place = spot(who, clutch: clutch, spots: spots, nest: nest, floor: floorSpots)
+                // A room with no nest is all floor: there each pet walks from spot to spot
+                // anywhere on it (Roaming in HatcheryCore). In the living room it sways where
+                // it stands.
+                let roams = !living && walks(who)
+                let place = roams
+                    ? Self.roaming(who.id, now: now, area: area, roomWidth: roomW)
+                    : spot(who, clutch: clutch, spots: spots, nest: nest, floor: floorSpots)
                 let half = CGFloat(Room.sprite) / 2 * s
                 // Its shadow follows its walk but not its bob, so it stays on the floor; an egg
                 // sits in the nest's.
@@ -112,7 +118,7 @@ struct RoomView: View {
                     let sprite = Sprites.sprite(who.species, who.stage)
                     let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
                     let shadow = Shadows.pet(contentWidth: box.w, floats: Sprites.floating.contains(who.species))
-                    let walk: CGSize = walkOffset(who, s: s, now: now)
+                    let walk: CGSize = roams ? .zero : walkOffset(who, s: s, now: now)
                     let left: CGFloat = CGFloat(place.centre) * width - half + place.dx * s + walk.width
                     let middle: CGFloat = CGFloat(box.x * 2 + box.w) * s / 2
                     let x: CGFloat = left + middle - CGFloat(shadow.width) * s / 2
@@ -121,7 +127,7 @@ struct RoomView: View {
                         .offset(x: x, y: y)
                         .zIndex(Double(Layer.floor) + 0.5)
                 }
-                resident(who, s: s, now: now)
+                resident(who, s: s, now: now, roams: roams)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
             }
@@ -171,16 +177,16 @@ struct RoomView: View {
             centre = 0.5
         }
         // The furniture's front layer sits under every pet; the stack above it is by depth.
-        return Spot(centre: centre, top: top, depth: Double(Layer.pets + max(0, top - Room.backLane)))
+        return Spot(centre: centre, top: top, depth: Self.depth(top))
     }
 
-    private func resident(_ who: Resident, s: CGFloat, now: Date) -> some View {
+    private func resident(_ who: Resident, s: CGFloat, now: Date, roams: Bool) -> some View {
         let sprite = Sprites.sprite(who.species, who.stage)
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         // Asleep, with "Pets can sleep" on, in its sleeping hours (Sleep in HatcheryCore): it
         // stays where it stands, and a tap does nothing.
         let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
-        let wander = walkOffset(who, s: s, now: now)
+        let wander = roams ? .zero : walkOffset(who, s: s, now: now)
         let name = world.creatureName(who.species, lang)
         return ZStack(alignment: .topLeading) {
             PetView(sprite: sprite, size: CGFloat(sprite.w) * s, seed: who.seed, isEgg: who.stage == .egg,
@@ -202,12 +208,25 @@ struct RoomView: View {
         .offset(x: wander.width, y: wander.height)
     }
 
-    /// Where its walk has taken it: nowhere for an egg, an asleep pet, or with less motion.
-    private func walkOffset(_ who: Resident, s: CGFloat, now: Date) -> CGSize {
+    /// Whether it moves about: not an egg, an asleep pet, or with less motion.
+    private func walks(_ who: Resident) -> Bool {
         let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
-        let walks = who.stage != .egg && !reduceMotion && !asleep
-        return walks ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
+        return who.stage != .egg && !reduceMotion && !asleep
     }
+
+    /// Where its sway has taken it: nowhere if it doesn't move about.
+    private func walkOffset(_ who: Resident, s: CGFloat, now: Date) -> CGSize {
+        walks(who) ? Self.wander(who.seed, s: s, at: now.timeIntervalSinceReferenceDate) : .zero
+    }
+
+    /// Where a pet walking about a room with no nest is now.
+    private static func roaming(_ id: String, now: Date, area: (lo: Double, hi: Double), roomWidth: Double) -> Spot {
+        let at = Roaming.at(id, t: now.timeIntervalSinceReferenceDate, in: area, roomWidth: roomWidth)
+        return Spot(centre: at.x, top: at.top, depth: depth(at.top))
+    }
+
+    /// Further down the room is nearer: in front of whoever stands behind.
+    private static func depth(_ top: Int) -> Double { Double(Layer.pets + max(0, top - Roaming.back)) }
 
     private func pet(_ id: String) {
         petted = (id, Date())
