@@ -961,8 +961,44 @@ final class AppModel {
     }
     func buyItem(_ itemId: String) { play { game, total in game.buyingItem(itemId, total: total) } }
     func open(_ eggId: String) { play { game, _ in game.openingEgg(eggId, pick: Int.random(in: 0..<100_000)) } }
-    func select(_ id: String) { play { game, _ in game.selecting(id) } }
-    func feed() { play { game, total in game.feeding(total: total) } }
+    /// Putting a pet on show takes the room to where it lives.
+    func select(_ id: String) {
+        play { game, _ in game.selecting(id) }
+        if let game = try? world().game { viewingScene = game.homeOf(id) }
+    }
+
+    /// Feed the pet on show. A meal that hatches an egg first asks where it will live, when
+    /// there is more than one room to choose from, or none with space.
+    func feed() {
+        if let game = try? world().game, game.hatchesWhenFed(), game.scenes.count > 1 || game.scenesWithSpace.isEmpty {
+            hatching = game.activeId
+            return
+        }
+        play { game, total in game.feeding(total: total) }
+    }
+
+    /// The egg about to hatch, while the room it will live in is asked for.
+    var hatching: String?
+
+    /// Hatch it into a room with space, and show that room.
+    func hatch(into scene: String) {
+        guard let id = hatching else { return }
+        hatching = nil
+        play { game, total in game.feeding(total: total, id: id, home: scene) }
+        viewingScene = scene
+    }
+
+    /// The room on screen on the Pet tab.
+    var viewingScene = Scenes.livingRoom
+
+    /// Send the pet on show to live in another room, and go with it.
+    func move(to scene: String) {
+        guard let id = try? world().game.activeId else { return }
+        play { game, _ in game.moving(id, to: scene) }
+        if let game = try? world().game { viewingScene = game.homeOf(id) }
+    }
+
+    func buyScene(_ id: String) { play { game, total in game.buyingScene(id, total: total) } }
     func pin(_ species: String, _ stage: Stage) { play { game, _ in game.pinning(species, stage) } }
     func unpin() { play { game, _ in game.unpinned() } }
 

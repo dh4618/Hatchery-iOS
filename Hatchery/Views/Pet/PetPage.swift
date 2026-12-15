@@ -5,6 +5,7 @@ import HatcheryStore
 /// own, and every picture collected. It only ever reads the task log; nothing in here can
 /// tick a task, which keeps the report and the streak honest while this sits on top.
 struct PetPage: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
@@ -21,7 +22,9 @@ struct PetPage: View {
         TabScaffold {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RoomView().padding(.bottom, 16)
+                    RoomView()
+                    WaitingForRoom()
+                        .padding(.bottom, 16)
                     PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                     VStack(alignment: .leading, spacing: 0) {
                         FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
@@ -42,6 +45,13 @@ struct PetPage: View {
                     .transition(.opacity)
             }
         }
+        // The tab opens on the room the pet on show lives in.
+        .onAppear { if let id = world.game.activeId { model.viewingScene = world.game.homeOf(id) } }
+        .sheet(isPresented: Binding(get: { model.hatching != nil }, set: { if !$0 { model.hatching = nil } })) {
+            HatchSheet()
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+                .presentationDetents([.medium])
+        }
         // Watches every entry's stage, not only the one on show, so it does not quietly
         // depend on feeding growing only that one.
         .onChange(of: stages) { before, after in
@@ -55,6 +65,129 @@ struct PetPage: View {
                 }
                 return
             }
+        }
+    }
+}
+
+/// A living room from before rooms, or two hatcheries joined, can hold more than a room has
+/// space for: they take turns on the floor, and this says how many are waiting.
+private struct WaitingForRoom: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let extra = world.game.livingIn(model.viewingScene).count - Scenes.capacity
+        if extra > 0 {
+            Button { model.tab = .store } label: {
+                HStack {
+                    Text(lang.t("game.waiting", ["n": "\(extra)"])).foregroundStyle(palette.muted)
+                    Spacer()
+                    Text(lang.t("tab.store") + " ›").fontWeight(.semibold).foregroundStyle(palette.accent)
+                }
+                .font(palette.ui(13))
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// An egg about to hatch: which room it will live in, from those with space. With none, it
+/// can't hatch, and the way to a new room is the store.
+private struct HatchSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let game = world.game
+        let none = game.scenesWithSpace.isEmpty
+        VStack(alignment: .leading, spacing: 10) {
+            Text(lang.t(none ? "hatch.noRoomTitle" : "hatch.title")).font(palette.ui(18, weight: .semibold)).foregroundStyle(palette.ink)
+            Text(lang.t(none ? "hatch.noRoomBody" : "hatch.body")).font(palette.ui(14)).foregroundStyle(palette.muted)
+            ForEach(game.scenes) { scene in
+                let full = !game.hasSpace(scene.id)
+                Button { model.hatch(into: scene.id) } label: {
+                    HStack {
+                        Text(lang.t("scene.\(scene.id)")).font(palette.ui(15, weight: .medium))
+                            .foregroundStyle(full ? palette.muted : palette.ink)
+                        Spacer()
+                        Text(full ? lang.t("game.full") : "\(game.livingIn(scene.id).count)/\(Scenes.capacity)")
+                            .font(palette.ui(13)).foregroundStyle(palette.muted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(full)
+            }
+            HStack {
+                Spacer()
+                Button(lang.t("common.cancel")) { model.hatching = nil }
+                    .foregroundStyle(palette.muted)
+                if none {
+                    Button(lang.t("hatch.toStore")) {
+                        model.hatching = nil
+                        model.tab = .store
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(palette.accent)
+                    .padding(.leading, 16)
+                }
+            }
+            .font(palette.ui(15))
+            .padding(.top, 6)
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(palette.bg.ignoresSafeArea())
+    }
+}
+
+/// Where the pet on show lives, and the way to move it to another room with space: only once
+/// there is more than one room.
+private struct LivesIn: View {
+    let id: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let game = world.game
+        if game.scenes.count > 1 {
+            let home = game.homeOf(id)
+            Menu {
+                ForEach(game.scenes) { scene in
+                    let here = scene.id == home
+                    let full = !here && !game.hasSpace(scene.id)
+                    Button {
+                        if !here { model.move(to: scene.id) }
+                    } label: {
+                        if here {
+                            Label(lang.t("scene.\(scene.id)"), systemImage: "checkmark")
+                        } else {
+                            Text(lang.t("scene.\(scene.id)") + (full ? " · " + lang.t("game.full") : ""))
+                        }
+                    }
+                    .disabled(full)
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(lang.t("game.livesIn")).foregroundStyle(palette.muted)
+                    Text(lang.t("scene.\(home)")).fontWeight(.semibold).foregroundStyle(palette.accent)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(palette.accent)
+                }
+                .font(palette.ui(12))
+            }
+            .padding(.top, 4)
         }
     }
 }
@@ -83,6 +216,7 @@ private struct FeedingCard: View {
                         TierBadge(tier: tier, size: 14)
                     }
                     Text(lang.t("stage.\(stage.rawValue)")).font(palette.pixel(12)).foregroundStyle(palette.accent).padding(.top, 1)
+                    if stage != .egg { LivesIn(id: active.id) }
                     // Every pet's card is the same size, whatever it shows, so choosing another
                     // pet never moves what is under it: two lines are kept for the line about
                     // the pet, and room for the bar and the button once it is fully grown.

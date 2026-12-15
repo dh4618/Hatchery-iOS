@@ -48,6 +48,16 @@ enum Demo {
         } catch { print("Demo: could not seed: \(error)") }
         model.refresh()
         if fresh, let step = defaults.string(forKey: "firstStep") { firstSteps(model, upTo: step) }
+        // Rooms: a garden bought, with the tulip planter, and two pets moved into it.
+        if defaults.bool(forKey: "rooms"), var game = try? model.world().game {
+            game.owned += ["garden", "planter-tulips"]
+            game.homes = ["c-cloudlet": "garden", "c-ember": "garden"]
+            try? model.local.ledger.save(game)
+            model.refresh()
+            model.viewingScene = "garden"
+            // The egg in the nest, about to hatch: where will it live?
+            if defaults.bool(forKey: "hatchRoom") { model.hatching = "e-inky" }
+        }
         switch defaults.string(forKey: "tab") {
         case "missions": model.tab = .missions
         case "pet": model.tab = .pet
