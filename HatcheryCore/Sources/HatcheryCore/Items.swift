@@ -294,3 +294,52 @@ public enum Placement {
         return (0..<n).map { row[min($0, row.count - 1)] }
     }
 }
+
+/// How pets get about a room with no nest in it (the garden, the attic, the kitchen): the
+/// whole floor is theirs, so each one stands a while, then walks to a new spot anywhere on it,
+/// across and front to back, and stands there. Worked out from the clock alone, so every look
+/// at the room agrees and nothing needs remembering. The Android app has the same rule.
+public enum Roaming {
+    /// One leg: stand, then walk to the next spot, in seconds.
+    public static let leg = 12.0
+    /// The longest walk in a leg; a longer way is walked faster.
+    public static let maxWalk = 9.0
+    /// Walking pace, in base pixels a second.
+    public static let speed = 12.0
+    /// How far back and how far forward a pet can stand: the top of its sprite's box.
+    public static let back = Room.backLane - 3
+    public static let front = Room.frontLane + 1
+
+    /// Where a pet is: `x` is the centre of its sprite as a fraction of the room's width,
+    /// `top` the top of its box in base pixels.
+    public struct At: Equatable, Sendable {
+        public var x: Double
+        public var top: Int
+    }
+
+    /// The spot a pet walks to at the end of leg `leg`.
+    public static func spot(_ id: String, leg: Int64, in area: (lo: Double, hi: Double)) -> At {
+        let h = Seeds.fromId("\(id)~\(leg)")
+        let x = area.lo + Double(h % 1001) / 1000 * (area.hi - area.lo)
+        let top = back + Int((h / 1001) % UInt32(front - back + 1))
+        return At(x: x, top: top)
+    }
+
+    /// Where it is at `t` seconds, in a room `roomWidth` base pixels wide. It moves a whole
+    /// base pixel at a time, like everything else in the room.
+    public static func at(_ id: String, t: Double, in area: (lo: Double, hi: Double), roomWidth: Double) -> At {
+        // So pets don't all set off together.
+        let s = t + Double(Seeds.fromId(id) % 120) / 10
+        let n = Int64((s / leg).rounded(.down))
+        let into = s - Double(n) * leg
+        let a = spot(id, leg: n, in: area)
+        let b = spot(id, leg: n + 1, in: area)
+        let dx = (b.x - a.x) * roomWidth
+        let dy = Double(b.top - a.top)
+        let walk = min(maxWalk, (dx * dx + dy * dy).squareRoot() / speed)
+        let start = leg - walk
+        let f = walk <= 0 || into <= start ? 0 : (into - start) / walk
+        let px = (a.x * roomWidth + dx * f + 0.5).rounded(.down)
+        return At(x: px / roomWidth, top: Int((Double(a.top) + dy * f + 0.5).rounded(.down)))
+    }
+}
