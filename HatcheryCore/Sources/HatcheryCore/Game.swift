@@ -418,6 +418,34 @@ public struct Game: Codable, Hashable, Sendable {
         return next
     }
 
+    /// A pet moved to another room by `rehoming()`.
+    public struct Move: Equatable, Sendable {
+        public var id: String
+        public var to: String
+        public init(id: String, to: String) { self.id = id; self.to = to }
+    }
+
+    /// Pets beyond a room's space moved to rooms with space, in the store's order. The pet on
+    /// show stays where it is, and the last to arrive go first. A hatchery from before rooms,
+    /// or two joined, can have more than fit in the living room; once another room has space,
+    /// they move there. Nil when nobody needs to move or there is nowhere to go.
+    public func rehoming() -> (game: Game, moves: [Move])? {
+        var game = self
+        var moves: [Move] = []
+        for scene in scenes {
+            let living = game.livingIn(scene.id)
+            let extra = living.count - Scenes.capacity
+            guard extra > 0 else { continue }
+            for who in living.filter({ $0.id != activeId }).reversed().prefix(extra) {
+                guard let to = game.scenesWithSpace.first(where: { $0.id != scene.id }),
+                      let next = game.moving(who.id, to: to.id) else { break }
+                game = next
+                moves.append(Move(id: who.id, to: to.id))
+            }
+        }
+        return moves.isEmpty ? nil : (game, moves)
+    }
+
     /// An egg that reaches its first threshold — its tier's — becomes a creature, keeping
     /// its id and so its place on show. Unchanged when there is nothing to do.
     public func settled(tiers: [String: String] = Sprites.tiers) -> Game {

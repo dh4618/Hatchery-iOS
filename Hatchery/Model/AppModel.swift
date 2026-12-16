@@ -1048,6 +1048,17 @@ final class AppModel {
         if let game = try? world().game { viewingScene = game.homeOf(id) }
     }
 
+    /// Pets just moved to a room with space (Game.rehoming), told on the Pet tab.
+    var moved: [Game.Move]?
+
+    /// Moves the pets a room can't fit to rooms with space, if there are any; on opening the
+    /// Pet tab.
+    func settleRooms() {
+        guard let moves = (try? world().game.rehoming())?.moves else { return }
+        play { game, _ in game.rehoming()?.game }
+        moved = moves
+    }
+
     func buyScene(_ id: String) {
         play { game, total in game.buyingScene(id, total: total) }
         if (try? world().game.ownsScene(id)) == true { bought = Bought(id: id, at: Date()) }

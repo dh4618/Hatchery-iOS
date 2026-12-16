@@ -277,9 +277,18 @@ private struct SceneSwitcher: View {
                 IconButton(symbol: "chevron.left", size: 13, label: lang.t("common.previous")) {
                     model.viewingScene = scenes[(at + scenes.count - 1) % scenes.count].id
                 }
-                Text("\(lang.t("scene.\(scene.id)")) · \(world.game.livingIn(scene.id).count)/\(Scenes.capacity)")
-                    .font(palette.pixel(12, weight: .semibold))
-                    .foregroundStyle(palette.ink)
+                // The room's name, and a dot for each room you have: where you are among them.
+                VStack(spacing: 3) {
+                    Text(lang.t("scene.\(scene.id)"))
+                        .font(palette.pixel(12, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                    HStack(spacing: 4) {
+                        ForEach(scenes.indices, id: \.self) { i in
+                            Circle().fill(i == at ? palette.ink : palette.line).frame(width: 5, height: 5)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
                 IconButton(symbol: "chevron.right", size: 13, label: lang.t("common.next")) {
                     model.viewingScene = scenes[(at + 1) % scenes.count].id
                 }

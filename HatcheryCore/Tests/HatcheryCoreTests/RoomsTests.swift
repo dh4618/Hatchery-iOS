@@ -111,4 +111,40 @@ import Testing
         #expect(merged.homes["c-cloudlet"] == Scenes.livingRoom)
         #expect(merged.homes["c-pebble"] == "garden")
     }
+
+    /// `names` hatched pets, all in the living room, and the first on show.
+    func crowded(_ names: [String], owned: [String] = []) -> Game {
+        Game(
+            baseline: 0,
+            creatures: names.map { Entry(id: "c-\($0)", species: $0, progress: hatchAt) },
+            activeId: "c-\(names[0])",
+            owned: owned
+        )
+    }
+
+    @Test func theExtraPetsMoveToARoomWithSpace() throws {
+        let five = ["cloudlet", "pebble", "ember", "sprig", "puddi"]
+        #expect(crowded(five).rehoming() == nil, "nowhere to go")
+        #expect(crowded(Array(five.prefix(4)), owned: ["garden"]).rehoming() == nil, "nobody over")
+
+        let (moved, moves) = try #require(crowded(five, owned: ["garden"]).rehoming())
+        // The last to arrive goes.
+        #expect(moves == [Game.Move(id: "c-puddi", to: "garden")])
+        #expect(moved.livingIn(Scenes.livingRoom).count == 4)
+        #expect(moved.livingIn("garden").map(\.id) == ["c-puddi"])
+        #expect(moved.rehoming() == nil, "settled")
+    }
+
+    @Test func thePetOnShowStaysAndTheRoomsFillInTheStoresOrder() throws {
+        let names = ["cloudlet", "pebble", "ember", "sprig", "puddi", "inky", "lune", "toast", "wobbly", "lumi"]
+        // The last on show: it stays, and the next ones back go.
+        var game = crowded(names, owned: ["kitchen", "garden"])
+        game.activeId = "c-lumi"
+        let (moved, moves) = try #require(game.rehoming())
+        #expect(moves.count == 6)
+        #expect(moves.map(\.to) == ["garden", "garden", "garden", "garden", "kitchen", "kitchen"])
+        #expect(moves.map(\.id) == ["c-wobbly", "c-toast", "c-lune", "c-inky", "c-puddi", "c-sprig"])
+        #expect(moved.homeOf("c-lumi") == Scenes.livingRoom)
+        #expect(moved.livingIn(Scenes.livingRoom).count == 4)
+    }
 }
