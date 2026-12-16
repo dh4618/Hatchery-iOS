@@ -147,8 +147,8 @@ struct World: Sendable {
     /// The starter egg waits and there is a star to hatch it: the Pet tab's dot.
     var starterReady: Bool { game.starterEgg != nil && balance >= Game.feedCost }
 
-    func dayView(_ date: DateKey, filter: GoalFilter?) -> DayView {
-        DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter, missions: true)
+    func dayView(_ date: DateKey, filter: GoalFilter?, holding: [String: Bool] = [:]) -> DayView {
+        DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter, missions: true, holding: holding)
     }
 
     /// The preset a task was made from, if one matches it exactly.

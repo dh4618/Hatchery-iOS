@@ -159,6 +159,17 @@ struct DayViewTests {
         #expect(DayView(tasks: timed, completed: ["x": true], goals: [], filter: nil).sections[0].tasks.map(\.id) == ["y", "x"])
     }
 
+    @Test func aTaskJustTickedOrUntickedHoldsItsPlaceForAMoment() {
+        let tasks = [task("a", goal: "g1"), task("b", goal: "g1"), task("c", goal: "g1")]
+        let ticked = DayView(tasks: tasks, completed: ["a": true], goals: [home], filter: nil, holding: ["a": false])
+        #expect(ticked.sections[0].tasks.map(\.id) == ["a", "b", "c"], "still where it was")
+        #expect(ticked.done == 1, "but counted as done")
+        let unticked = DayView(tasks: tasks, completed: ["c": true], goals: [home], filter: nil, holding: ["a": true])
+        #expect(unticked.sections[0].tasks.map(\.id) == ["b", "a", "c"], "an untick waits down with the done ones")
+        let timed = [task("x", time: "08:00"), task("y", time: "09:00")]
+        #expect(DayView(tasks: timed, completed: ["x": true], goals: [], filter: nil, holding: ["x": false]).sections[0].tasks.map(\.id) == ["x", "y"])
+    }
+
     @Test func theFilterAndTheCounts() {
         let tasks = [task("h1", goal: "g1"), task("h2", goal: "g1"), task("w1", goal: "g2"), task("loose"), task("orphan", goal: "deleted")]
         let done: [String: Bool] = ["h1": true, "loose": true]
