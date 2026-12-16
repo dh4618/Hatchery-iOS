@@ -41,8 +41,12 @@ public struct DayView: Sendable {
     /// `missions` lays the page out as the apps do since missions: carried tasks first in
     /// "From earlier", and sections and pills by category. Without it, the web prototype's
     /// layout, which the parity cases hold it to: every goal its own section and pill.
+    ///
+    /// `holding`: tasks just ticked or unticked, by id, with whether they were done before.
+    /// They keep the place they had for a moment, so the row doesn't jump from under the
+    /// finger; the counts go by what is done now.
     public init(tasks all: [TaskInstance], completed: [String: Bool], goals allGoals: [Goal], filter: GoalFilter?,
-                missions: Bool = false) {
+                missions: Bool = false, holding: [String: Bool] = [:]) {
         let isDone = { (t: TaskInstance) in completed[t.id] == true }
         let goals = missions ? allGoals.filter { !$0.isMission } : allGoals
         let parent = missions
@@ -66,13 +70,14 @@ public struct DayView: Sendable {
         // order, then anything without a goal. Done tasks sink to the bottom of their own
         // section rather than leaving it, and tasks that tie keep the order they were
         // added in.
-        let doneLast = { (a: TaskInstance, b: TaskInstance) in !isDone(a) && isDone(b) }
+        let sunk = { (t: TaskInstance) in holding[t.id] ?? isDone(t) }
+        let doneLast = { (a: TaskInstance, b: TaskInstance) in !sunk(a) && sunk(b) }
         var sections: [Section] = []
         let earlier = missions ? tasks.filter { $0.carriedFrom != nil }.stableSorted(by: doneLast) : []
         if !earlier.isEmpty { sections.append(Section(kind: .earlier, tasks: earlier)) }
         let own = missions ? tasks.filter { $0.carriedFrom == nil } : tasks
         let timed = own.filter { $0.time != nil }.stableSorted { a, b in
-            if isDone(a) != isDone(b) { return !isDone(a) }
+            if sunk(a) != sunk(b) { return !sunk(a) }
             return a.time! < b.time!
         }
         if !timed.isEmpty { sections.append(Section(kind: .timed, tasks: timed)) }

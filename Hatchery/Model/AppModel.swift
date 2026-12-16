@@ -596,8 +596,28 @@ final class AppModel {
                 return
             }
             // A tick earns no star of its own: it moves the daily quest on, and a milestone it
-            // reaches pops up a reward to collect.
+            // reaches is collected in a banner.
+            hold(taskId, wasDone: wasDone)
             try store.setDone(!wasDone, task: taskId, on: date, tickedOn: wasDone ? nil : today)
+        }
+    }
+
+    /// Tasks just ticked or unticked, with whether they were done before: they keep their
+    /// place on the day for a moment (DayView), so the row doesn't jump from under the finger.
+    var holding: [String: Bool] = [:]
+    @ObservationIgnored private var holdUntil: [String: Date] = [:]
+    /// How long a just-ticked task keeps its place.
+    static let holdSeconds = 1.2
+
+    private func hold(_ taskId: String, wasDone: Bool) {
+        if holding[taskId] == nil { holding[taskId] = wasDone }
+        let until = Date().addingTimeInterval(Self.holdSeconds)
+        holdUntil[taskId] = until
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.holdSeconds))
+            guard let self, self.holdUntil[taskId] == until else { return }
+            self.holdUntil[taskId] = nil
+            withAnimation(.easeInOut(duration: 0.3)) { self.holding[taskId] = nil }
         }
     }
 

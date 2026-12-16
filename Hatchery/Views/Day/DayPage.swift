@@ -14,7 +14,7 @@ struct DayPage: View {
 
     var body: some View {
         let date = model.selectedDate
-        let view = world.dayView(date, filter: model.goalFilter)
+        let view = world.dayView(date, filter: model.goalFilter, holding: model.holding)
         TabScaffold(cheer: view.isFinished) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

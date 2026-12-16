@@ -35,18 +35,20 @@ struct AppShell: View {
                 .tag(AppTab.progress)
         }
         .tint(palette.accent)
-        // A reached milestone covers everything until it is collected — over the tabs and
-        // under the stars it throws. Not while the account is still arriving.
+        // Not while the account is still arriving.
         .overlay {
-            if model.isStoreComplete, let reward = world.pending.first {
-                RewardPopup(reward: reward)
-            } else if model.isStoreComplete, let chest = world.chests.first {
-                // A finished mission's chest, after any quest reward.
+            if model.isStoreComplete, let chest = world.chests.first {
+                // A finished mission's chest covers everything until it is opened.
                 MissionChestPopup(chest: chest)
             } else if model.isStoreComplete, let gift = world.gift, world.giftFits {
-                // A hidden achievement's egg, after any quest reward, once there is room.
+                // A hidden achievement's egg, once there is room.
                 GiftPopup(gift: gift)
             }
+        }
+        // A quest milestone: a banner under the header that collects itself.
+        .overlay(alignment: .top) {
+            RewardBanner(next: model.isStoreComplete ? world.pending.first : nil)
+                .padding(.top, 64)
         }
         .overlay { StarFlightLayer().allowsHitTesting(false).ignoresSafeArea() }
         .sheet(isPresented: $model.showQuest) {

@@ -5,7 +5,7 @@ import HatcheryStore
 //
 //   QuestRing     today's progress, drawn round the star in the header's counter
 //   QuestSheet    the quest itself, opened from that counter
-//   RewardPopup   a reached milestone, which stays until you collect it
+//   RewardBanner  a reached milestone, under the header, which collects itself
 //   BonusChest    the all-done bonus, at the end of today's progress bar
 //
 // The rules are in HatcheryCore (Quest.swift); nothing here decides anything about stars.
@@ -155,56 +155,61 @@ struct CollectButton: View {
     }
 }
 
-/// A milestone reached. It covers everything until it is collected: nothing to tap away and
-/// no close button, because the reward is the point. One at a time, oldest first.
-struct RewardPopup: View {
-    let reward: Quest.Reward
+/// A quest milestone reached: a banner under the header says so, then collects it by itself
+/// (its stars fly to the counter) and goes. Nothing to tap, and nothing stops the next tick.
+struct RewardBanner: View {
+    let next: Quest.Reward?
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
-    @State private var shown = Date()
+    @State private var shown: Quest.Reward?
+    @State private var starFrame: CGRect?
+
+    /// How long a reached milestone shows before it collects itself, and stays after.
+    static let collectsAfter = 0.9
+    static let staysAfter = 1.6
 
     var body: some View {
         ZStack {
-            palette.bg.opacity(0.88).ignoresSafeArea()
-            VStack(spacing: 2) {
-                TimelineView(.periodic(from: shown, by: 1.0 / 20)) { context in
-                    let e = context.date.timeIntervalSince(shown)
-                    ZStack {
-                        ForEach(0..<8, id: \.self) { i in
-                            Rectangle().fill(palette.accent).frame(width: 6, height: 6)
-                                .offset(y: -min(110, 20 + e * 160))
-                                .rotationEffect(.degrees(Double(i) * 45))
-                                .opacity(e < 0.7 ? 1 : 0)
+            if let reward = shown {
+                HStack(spacing: 12) {
+                    HStack(spacing: 2) {
+                        ForEach(0..<reward.stars, id: \.self) { i in
+                            PixelView(sprite: Sprites.star, size: 22)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if i == 0 { starFrame = $0 } }
                         }
-                        HStack(spacing: 8) {
-                            ForEach(0..<reward.stars, id: \.self) { _ in PixelView(sprite: Sprites.star, size: 54) }
-                        }
-                        .scaleEffect(e < 0.12 ? 0.4 : e < 0.25 ? 1.18 : e < 0.4 ? 0.94 : 1)
                     }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(lang.t("quest.complete")).font(palette.pixel(15, weight: .bold)).foregroundStyle(palette.accent)
+                        Text(when(reward)).font(palette.ui(12)).foregroundStyle(palette.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Text(lang.t(reward.stars == 1 ? "quest.rewardOne" : "quest.reward", n: reward.stars))
+                        .font(palette.pixel(13, weight: .semibold)).foregroundStyle(palette.accent)
                 }
-                .frame(height: 120)
-                Text(lang.t("quest.complete"))
-                    .font(palette.pixel(32, weight: .bold))
-                    .foregroundStyle(palette.accent)
-                    .padding(.top, 12)
-                Text(when).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
-                Text(lang.t(reward.stars == 1 ? "quest.rewardOne" : "quest.reward", n: reward.stars))
-                    .font(palette.pixel(15, weight: .semibold)).foregroundStyle(palette.accent).padding(.top, 4)
-                CollectButton(label: lang.t("quest.collect"), large: true) { origin in
-                    model.collect(reward, from: origin)
-                }
-                .padding(.top, 18)
+                .pixelCard(on: true, padding: 12)
+                .padding(.horizontal, 20)
+                .accessibilityElement(children: .combine)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
-            .padding(24)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .onChange(of: reward) { shown = Date() }
+        .animation(.spring(response: 0.35, dampingFraction: 0.55), value: shown)
+        .task(id: next) {
+            guard let next else {
+                // Collected: it stays a moment so it can be read, then goes.
+                try? await Task.sleep(for: .seconds(Self.staysAfter))
+                if !Task.isCancelled { shown = nil }
+                return
+            }
+            shown = next
+            try? await Task.sleep(for: .seconds(Self.collectsAfter))
+            if Task.isCancelled { return }
+            model.collect(next, from: starFrame)
+        }
     }
 
-    private var when: String {
+    private func when(_ reward: Quest.Reward) -> String {
         let one = reward.at == 1
         if reward.date == world.today {
             return lang.t(one ? "quest.reachedOne" : "quest.reached", n: reward.at)
