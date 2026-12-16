@@ -25,7 +25,7 @@ struct StorePage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         PixelView(sprite: Sprites.star, size: 18).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-                        Text("\(balance)")
+                        CountedStars(target: balance)
                             .font(palette.pixel(28, weight: .semibold))
                             .foregroundStyle(palette.accent)
                         Text(lang.t("game.starsLabel")).font(palette.ui(12)).foregroundStyle(palette.muted)
@@ -135,14 +135,14 @@ private struct SceneRow: View {
             }
             Spacer(minLength: 0)
             if world.game.ownsScene(scene.id) {
-                Text(lang.t("game.owned")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
+                OwnedStamp(id: scene.id)
             } else {
                 Button { model.buyScene(scene.id) } label: { StarPrice(amount: scene.price, tint: palette.onAccentHex) }
                     .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
                     .disabled(balance < scene.price)
             }
         }
-        .pixelCard(padding: 14)
+        .celebratedCard(scene.id)
     }
 }
 
@@ -168,14 +168,14 @@ private struct ItemRow: View {
             // Bought once, and no selling it back, so an owned row is a label rather than
             // a dead button.
             if world.game.isOwned(item.id) {
-                Text(lang.t("game.owned")).font(palette.pixel(12, weight: .semibold)).foregroundStyle(palette.muted)
+                OwnedStamp(id: item.id)
             } else {
                 Button { model.buyItem(item.id) } label: { StarPrice(amount: item.price, tint: palette.onAccentHex) }
                     .buttonStyle(FilledButtonStyle(size: 14, pixel: true))
                     .disabled(balance < item.price)
             }
         }
-        .pixelCard(padding: 14)
+        .celebratedCard(item.id)
     }
 
     /// The art at the largest whole scale that fits the box. A wallpaper is its tile; any

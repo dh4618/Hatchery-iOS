@@ -998,7 +998,18 @@ final class AppModel {
         else { return nil }
         return CGPoint(x: window.bounds.midX, y: window.bounds.maxY - window.safeAreaInsets.bottom - 28)
     }
-    func buyItem(_ itemId: String) { play { game, total in game.buyingItem(itemId, total: total) } }
+    func buyItem(_ itemId: String) {
+        play { game, total in game.buyingItem(itemId, total: total) }
+        if (try? world().game.isOwned(itemId)) == true { bought = Bought(id: itemId, at: Date()) }
+    }
+
+    /// A room or decoration just bought: its row in the store celebrates for a moment.
+    struct Bought: Equatable {
+        let id: String
+        let at: Date
+    }
+
+    var bought: Bought?
     func open(_ eggId: String) { play { game, _ in game.openingEgg(eggId, pick: Int.random(in: 0..<100_000)) } }
     /// Putting a pet on show takes the room to where it lives.
     func select(_ id: String) {
@@ -1037,7 +1048,10 @@ final class AppModel {
         if let game = try? world().game { viewingScene = game.homeOf(id) }
     }
 
-    func buyScene(_ id: String) { play { game, total in game.buyingScene(id, total: total) } }
+    func buyScene(_ id: String) {
+        play { game, total in game.buyingScene(id, total: total) }
+        if (try? world().game.ownsScene(id)) == true { bought = Bought(id: id, at: Date()) }
+    }
     func pin(_ species: String, _ stage: Stage) { play { game, _ in game.pinning(species, stage) } }
     func unpin() { play { game, _ in game.unpinned() } }
 

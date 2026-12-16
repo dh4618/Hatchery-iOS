@@ -24,7 +24,8 @@ struct PetPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     RoomView()
                     WaitingForRoom()
-                        .padding(.bottom, 16)
+                    // Clear of the room, whether or not the waiting line is there.
+                    Color.clear.frame(height: 16)
                     PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                     VStack(alignment: .leading, spacing: 0) {
                         FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
