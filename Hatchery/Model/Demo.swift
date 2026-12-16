@@ -58,6 +58,14 @@ enum Demo {
             // The egg in the nest, about to hatch: where will it live?
             if defaults.bool(forKey: "hatchRoom") { model.hatching = "e-inky" }
         }
+        // Five in the living room, which fits four, and a Garden with space: opening the Pet
+        // tab moves the last to arrive there, and says so.
+        if defaults.bool(forKey: "crowded"), var game = try? model.world().game {
+            game.owned += ["garden"]
+            game.creatures += [Entry(id: "c-sprig", species: "sprig", progress: 99), Entry(id: "c-pebble", species: "pebble", progress: 99)]
+            try? model.local.ledger.save(game)
+            model.refresh()
+        }
         // Just deleted, with the Undo bar held on screen for the picture.
         if defaults.bool(forKey: "undo"), let task = try? model.world().log.tasks(on: model.today).first(where: { $0.name == "Call the plumber" }) {
             model.deleteTask(task.id)

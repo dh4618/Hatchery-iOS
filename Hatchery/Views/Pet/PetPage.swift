@@ -23,8 +23,10 @@ struct PetPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     RoomView()
-                    WaitingForRoom()
-                        .padding(.bottom, 16)
+                    RoomStatus()
+                    // Clear of the room, whether or not the line under it is there.
+                    Color.clear.frame(height: 16)
+                    MovedNote().padding(.horizontal, 20).padding(.bottom, 16)
                     PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                     VStack(alignment: .leading, spacing: 0) {
                         FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
@@ -45,8 +47,12 @@ struct PetPage: View {
                     .transition(.opacity)
             }
         }
-        // The tab opens on the room the pet on show lives in.
-        .onAppear { if let id = world.game.activeId { model.viewingScene = world.game.homeOf(id) } }
+        // Pets a room can't fit move first, to rooms with space; then the tab opens on the room
+        // the pet on show lives in.
+        .onAppear {
+            model.settleRooms()
+            if let game = try? model.world().game, let id = game.activeId { model.viewingScene = game.homeOf(id) }
+        }
         .sheet(isPresented: Binding(get: { model.hatching != nil }, set: { if !$0 { model.hatching = nil } })) {
             HatchSheet()
                 .ambient(model: model, world: world, palette: palette, lang: lang)
@@ -69,20 +75,25 @@ struct PetPage: View {
     }
 }
 
-/// A living room from before rooms, or two hatcheries joined, can hold more than a room has
-/// space for: they take turns on the floor, and this says how many are waiting.
-private struct WaitingForRoom: View {
+/// Under the room, once there is more than one: how many of its spaces are taken. A room can
+/// hold more than it has space for (a living room from before rooms, or two hatcheries
+/// joined) when no other room has space: then they take turns on the floor, and the way to
+/// another room is the store.
+private struct RoomStatus: View {
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
 
     var body: some View {
-        let extra = world.game.livingIn(model.viewingScene).count - Scenes.capacity
-        if extra > 0 {
+        let game = world.game
+        let scene = Scenes.scene(model.viewingScene).flatMap { game.ownsScene($0.id) ? $0 : nil } ?? Scenes.all[0]
+        let n = game.livingIn(scene.id).count
+        let counts = ["n": "\(n)", "cap": "\(Scenes.capacity)"]
+        if n > Scenes.capacity {
             Button { model.tab = .store } label: {
                 HStack {
-                    Text(lang.t("game.waiting", ["n": "\(extra)"])).foregroundStyle(palette.muted)
+                    Text(lang.t("game.overfull", counts)).foregroundStyle(palette.muted)
                     Spacer()
                     Text(lang.t("tab.store") + " ›").fontWeight(.semibold).foregroundStyle(palette.accent)
                 }
@@ -92,7 +103,64 @@ private struct WaitingForRoom: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        } else if game.scenes.count > 1 {
+            Text(lang.t("game.spaces", counts))
+                .font(palette.ui(13))
+                .foregroundStyle(palette.muted)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
         }
+    }
+}
+
+/// "Blip moved to the Garden, where there's more room.": after `settleRooms` moved someone.
+private struct MovedNote: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        if let moves = model.moved, let firstMove = moves.first {
+            let rows = Dictionary(world.game.collection.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let first = rows[firstMove.id]
+            HStack(alignment: .top, spacing: 12) {
+                if let species = first?.species, let stage = first?.stage {
+                    PixelView(sprite: Sprites.sprite(species, stage), size: 40)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(text(moves, rows: rows)).font(palette.ui(15)).foregroundStyle(palette.ink)
+                    HStack(spacing: 8) {
+                        Button(lang.t("moved.go")) {
+                            model.viewingScene = firstMove.to
+                            model.moved = nil
+                        }
+                        .buttonStyle(FilledButtonStyle(size: 13))
+                        Button(lang.t("moved.ok")) { model.moved = nil }
+                            .buttonStyle(QuietButtonStyle())
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(palette.surface, in: RoundedRectangle(cornerRadius: 12))
+        }
+    }
+
+    private func text(_ moves: [Game.Move], rows: [String: Owned]) -> String {
+        var rooms: [String] = []
+        var names: [String: [String]] = [:]
+        for move in moves {
+            if names[move.to] == nil { rooms.append(move.to) }
+            names[move.to, default: []].append(world.creatureName(rows[move.id]?.species, lang))
+        }
+        return rooms.map { room in
+            let here = names[room] ?? []
+            let place = lang.t("scene.\(room)")
+            if here.count == 1 { return lang.t("moved.one", ["name": here[0], "room": place]) }
+            let list = here.dropLast().joined(separator: lang.t("moved.comma")) + lang.t("moved.and") + (here.last ?? "")
+            return lang.t("moved.many", ["names": list, "room": place])
+        }.joined(separator: " ")
     }
 }
 
@@ -117,7 +185,7 @@ private struct HatchSheet: View {
                         Text(lang.t("scene.\(scene.id)")).font(palette.ui(15, weight: .medium))
                             .foregroundStyle(full ? palette.muted : palette.ink)
                         Spacer()
-                        Text(full ? lang.t("game.full") : "\(game.livingIn(scene.id).count)/\(Scenes.capacity)")
+                        Text(full ? lang.t("game.full") : lang.t("game.spaces", ["n": "\(game.livingIn(scene.id).count)", "cap": "\(Scenes.capacity)"]))
                             .font(palette.ui(13)).foregroundStyle(palette.muted)
                     }
                     .padding(.horizontal, 12)
