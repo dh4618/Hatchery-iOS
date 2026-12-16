@@ -608,17 +608,18 @@ final class AppModel {
     /// Ends the repeat the day before, so it is gone from the day you stopped it on and
     /// stays in the history of every day before.
     func stopRepeating(_ repeatId: String, on date: DateKey) {
-        perform {
-            guard var r = try world().recurring.first(where: { $0.id == repeatId }) else { return }
-            r.endDate = Dates.addDays(date, -1)
-            try store.save(r)
-        }
+        guard let was = (try? store.records())?.repeats.first(where: { $0.value.id == repeatId })?.value else { return }
+        var stopped = was
+        stopped.endDate = Dates.addDays(date, -1)
+        perform { try store.save(stopped) }
+        offerUndo(was.name, message: "undo.stopped") { store in try store.save(was) }
     }
 
+    /// Deletes a repeat at once, and offers to put it back as it was. Its ticks stay either way.
     func deleteRepeat(_ repeatId: String) {
-        ask(lang.t("task.deleteRepeatingConfirm")) { [weak self] in
-            self?.perform { try self?.store.deleteRepeat(repeatId) }
-        }
+        guard let was = (try? store.records())?.repeats.first(where: { $0.value.id == repeatId })?.value else { return }
+        perform { try store.deleteRepeat(repeatId) }
+        offerUndo(was.name) { store in try store.save(was) }
     }
 
     /// From the day it is stored on, which for a carried task is not the day it is shown.
@@ -655,8 +656,8 @@ final class AppModel {
     /// For the screenshots: the Undo bar stays rather than going after a few seconds.
     var holdUndo = false
 
-    private func offerUndo(_ name: String, restore: @escaping @MainActor (any RecordStore) throws -> Void) {
-        undo = Undo(message: lang.t("undo.deleted", ["name": name]), restore: restore)
+    private func offerUndo(_ name: String, message: String = "undo.deleted", restore: @escaping @MainActor (any RecordStore) throws -> Void) {
+        undo = Undo(message: lang.t(message, ["name": name]), restore: restore)
     }
 
     /// Puts back what was just deleted.
