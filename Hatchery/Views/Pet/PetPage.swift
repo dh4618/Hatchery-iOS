@@ -132,7 +132,7 @@ private struct MovedNote: View {
                     Text(text(moves, rows: rows)).font(palette.ui(15)).foregroundStyle(palette.ink)
                     HStack(spacing: 8) {
                         Button(lang.t("moved.go")) {
-                            model.viewingScene = firstMove.to
+                            model.showRoom(firstMove.to)
                             model.moved = nil
                         }
                         .buttonStyle(FilledButtonStyle(size: 13))

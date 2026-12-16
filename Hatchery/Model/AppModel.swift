@@ -1015,6 +1015,25 @@ final class AppModel {
     func select(_ id: String) {
         play { game, _ in game.selecting(id) }
         if let game = try? world().game { viewingScene = game.homeOf(id) }
+        lastShown[viewingScene] = id
+    }
+
+    /// The pet last on show in each room, so going back to a room brings it back too.
+    @ObservationIgnored private var lastShown: [String: String] = [:]
+
+    /// Going to another room: the pet on show goes with it, so the feeding card is always
+    /// about a pet in the room on screen. The one last on show there, or else the first who
+    /// lives there (in the living room, an egg in the nest counts). A room with nobody in it
+    /// leaves the pet on show as it is.
+    func showRoom(_ scene: String) {
+        viewingScene = scene
+        guard let game = try? world().game else { return }
+        if let active = game.activeId, game.homeOf(active) == scene { return }
+        let here = game.collection.filter { $0.species != nil && game.homeOf($0.id) == scene }
+        let remembered = lastShown[scene].flatMap { id in here.contains { $0.id == id } ? id : nil }
+        guard let pick = remembered ?? here.first(where: \.isCreature)?.id ?? here.first?.id else { return }
+        play { g, _ in g.selecting(pick) }
+        lastShown[scene] = pick
     }
 
     /// Feed the pet on show. A meal that hatches an egg first asks where it will live, when
