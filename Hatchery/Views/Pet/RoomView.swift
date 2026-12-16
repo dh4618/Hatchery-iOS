@@ -275,7 +275,7 @@ private struct SceneSwitcher: View {
             let scene = scenes[at]
             HStack(spacing: 2) {
                 IconButton(symbol: "chevron.left", size: 13, label: lang.t("common.previous")) {
-                    model.viewingScene = scenes[(at + scenes.count - 1) % scenes.count].id
+                    model.showRoom(scenes[(at + scenes.count - 1) % scenes.count].id)
                 }
                 // The room's name, and a dot for each room you have: where you are among them.
                 VStack(spacing: 3) {
@@ -290,7 +290,7 @@ private struct SceneSwitcher: View {
                 }
                 .padding(.vertical, 4)
                 IconButton(symbol: "chevron.right", size: 13, label: lang.t("common.next")) {
-                    model.viewingScene = scenes[(at + 1) % scenes.count].id
+                    model.showRoom(scenes[(at + 1) % scenes.count].id)
                 }
             }
             .padding(.horizontal, 2)
