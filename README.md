@@ -213,11 +213,13 @@ Other arguments open it on a particular screen — `-tab pet`, `-theme dark`,
 
 ### Screenshots
 
-CI runs the app on the demo week in a simulator and photographs every tab, Settings, a
-goal's page and the task form, in both themes and in Chinese. They are kept with each
-run, as the **screenshots** artifact on the run's page. To refresh the ones in
-`docs/screenshots/`, run **Build and test** by hand from the Actions tab with *commit the
-screenshots* ticked: it commits them, made smaller, to the branch it ran on.
+Run by hand from the Actions tab, **Build and test** also runs the app on the demo week in
+a simulator and photographs every tab, Settings, a goal's page and the task form, in both
+themes and in Chinese. (Pull requests and pushes to main only build and test, which keeps
+them quick: Macs are the scarce runners.) The pictures are kept with the run, as the
+**screenshots** artifact on its page. To refresh the ones in `docs/screenshots/`, tick
+*commit the screenshots* when you run it: it commits them, made smaller, to the branch it
+ran on.
 `scripts/screenshots.sh` does the same on a Mac.
 
 ## The art
