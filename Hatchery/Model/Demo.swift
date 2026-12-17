@@ -21,6 +21,8 @@ import HatcheryStore
 ///     -categoryForm 1         the new-category form open, over the Plans tab
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
+///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
+///                             (live: deleted two seconds after the Day tab opens)
 ///     -fresh 1                a brand-new account: nothing seeded, as a first launch sees it
 ///     -firstStep gift         with -fresh: the first task added, its starter egg arriving
 ///                             (egg: taken in; ready: and the first tick's star collected)
@@ -79,9 +81,17 @@ enum Demo {
             model.refresh()
         }
         // Just deleted, with the Undo bar held on screen for the picture.
-        if defaults.bool(forKey: "undo"), let task = try? model.world().log.tasks(on: model.today).first(where: { $0.name == "Call the plumber" }) {
-            model.deleteTask(task.id)
+        if defaults.string(forKey: "undo") != nil, let task = try? model.world().log.tasks(on: model.today).first(where: { $0.name == "Call the plumber" }) {
             model.holdUndo = true
+            if defaults.string(forKey: "undo") == "live" {
+                // As a person does it: on a screen already showing, a moment after it opens.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    model.deleteTask(task.id)
+                }
+            } else {
+                model.deleteTask(task.id)
+            }
         }
         switch defaults.string(forKey: "tab") {
         case "missions": model.tab = .missions
