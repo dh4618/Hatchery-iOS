@@ -24,7 +24,7 @@ struct AppShell: View {
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
                 // A dot when the starter egg can be hatched.
-                .badge(world.starterReady ? Text("") : nil)
+                .badge(world.starterReady || model.unseen != nil ? Text("") : nil)
             StorePage()
                 .undoBar()
                 .tabItem { Label(lang.t("tab.store"), systemImage: "storefront") }

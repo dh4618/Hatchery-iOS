@@ -19,6 +19,8 @@ import HatcheryStore
 ///     -settings 1             Settings open
 ///     -goal g-home            the Plans tab open on a category (or __no_goal__ for Others)
 ///     -categoryForm 1         the new-category form open, over the Plans tab
+///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
+///                             Pet tab (room: the Garden just bought)
 ///     -fresh 1                a brand-new account: nothing seeded, as a first launch sees it
 ///     -firstStep gift         with -fresh: the first task added, its starter egg arriving
 ///                             (egg: taken in; ready: and the first tick's star collected)
@@ -57,6 +59,16 @@ enum Demo {
             model.viewingScene = "garden"
             // The egg in the nest, about to hatch: where will it live?
             if defaults.bool(forKey: "hatchRoom") { model.hatching = "e-inky" }
+            // Just bought, and the Pet tab not yet opened: it opens on the Garden, showing it off.
+            switch defaults.string(forKey: "unseen") {
+            case "item": model.unseen = AppModel.Unseen(id: "planter-tulips", scene: "garden", isRoom: false)
+            case "room": model.unseen = AppModel.Unseen(id: "garden", scene: "garden", isRoom: true)
+            default: break
+            }
+            if model.unseen != nil {
+                model.viewingScene = Scenes.livingRoom
+                model.holdArrived = true
+            }
         }
         // Five in the living room, which fits four, and a Garden with space: opening the Pet
         // tab moves the last to arrive there, and says so.

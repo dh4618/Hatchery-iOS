@@ -1021,7 +1021,10 @@ final class AppModel {
     }
     func buyItem(_ itemId: String) {
         play { game, total in game.buyingItem(itemId, total: total) }
-        if (try? world().game.isOwned(itemId)) == true { bought = Bought(id: itemId, at: Date()) }
+        if (try? world().game.isOwned(itemId)) == true {
+            bought = Bought(id: itemId, at: Date())
+            unseen = Unseen(id: itemId, scene: Catalogue.item(itemId)?.scene ?? Scenes.livingRoom, isRoom: false)
+        }
     }
 
     /// A room or decoration just bought: its row in the store celebrates for a moment.
@@ -1101,7 +1104,43 @@ final class AppModel {
 
     func buyScene(_ id: String) {
         play { game, total in game.buyingScene(id, total: total) }
-        if (try? world().game.ownsScene(id)) == true { bought = Bought(id: id, at: Date()) }
+        if (try? world().game.ownsScene(id)) == true {
+            bought = Bought(id: id, at: Date())
+            unseen = Unseen(id: id, scene: id, isRoom: true)
+        }
+    }
+
+    /// A room or decoration bought and not yet seen on the Pet tab, which has a dot until it is.
+    struct Unseen: Equatable {
+        let id: String
+        /// The room it is in, or is.
+        let scene: String
+        let isRoom: Bool
+    }
+
+    var unseen: Unseen?
+    /// The purchase just shown on the Pet tab: a new room has "New" by its name, a new
+    /// decoration sparkles, for a moment.
+    var arrived: Unseen?
+    /// How long a purchase is shown off on the Pet tab.
+    static let arrivedSeconds = 3.0
+    /// For the demo's screenshots: what was bought stays shown off.
+    var holdArrived = false
+
+    /// Opening the Pet tab after buying something goes to the room it is in, once. False when
+    /// there is nothing new to show.
+    @discardableResult
+    func showUnseen() -> Bool {
+        guard let new = unseen else { return false }
+        unseen = nil
+        showRoom(new.scene)
+        arrived = new
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.arrivedSeconds))
+            guard let self, !self.holdArrived, self.arrived == new else { return }
+            self.arrived = nil
+        }
+        return true
     }
     func pin(_ species: String, _ stage: Stage) { play { game, _ in game.pinning(species, stage) } }
     func unpin() { play { game, _ in game.unpinned() } }
