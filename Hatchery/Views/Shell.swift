@@ -7,34 +7,44 @@ struct AppShell: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @Environment(\.world) private var world
+    /// How far up from the foot of the screen the tab bar reaches, as the tabs measure it:
+    /// where the Undo bar sits.
+    @State private var tabBarTop: CGFloat = 83
 
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
             DayPage()
-                .undoBar()
+                .measuresTabBar($tabBarTop)
                 .tabItem { Label(lang.t("tab.day"), systemImage: "calendar") }
                 .tag(AppTab.day)
             MissionsPage()
-                .undoBar()
+                .measuresTabBar($tabBarTop)
                 .tabItem { Label(lang.t("tab.missions"), systemImage: "flag") }
                 .tag(AppTab.missions)
             PetPage()
-                .undoBar()
+                .measuresTabBar($tabBarTop)
                 .tabItem { Label { Text(lang.t("tab.pet")) } icon: { PixelCache.tabIcon(Sprites.mysteryEgg) } }
                 .tag(AppTab.pet)
                 // A dot when the starter egg can be hatched.
                 .badge(world.starterReady ? Text("") : nil)
             StorePage()
-                .undoBar()
+                .measuresTabBar($tabBarTop)
                 .tabItem { Label(lang.t("tab.store"), systemImage: "storefront") }
                 .tag(AppTab.store)
             ProgressPage()
-                .undoBar()
+                .measuresTabBar($tabBarTop)
                 .tabItem { Label(lang.t("tab.progress"), systemImage: "chart.bar") }
                 .tag(AppTab.progress)
         }
         .tint(palette.accent)
+        // Over the whole app, just above the tabs, as the popups are: in each tab's own bottom
+        // inset, as it was, it never appeared on a phone.
+        .overlay(alignment: .bottom) {
+            UndoBar()
+                .padding(.bottom, tabBarTop)
+                .ignoresSafeArea(.container, edges: .bottom)
+        }
         // Not while the account is still arriving.
         .overlay {
             if model.isStoreComplete, let chest = world.chests.first {
@@ -280,9 +290,11 @@ private struct Presenters: ViewModifier {
     }
 }
 
-/// "Deleted “Call the plumber” · Undo", for a few seconds after a delete: in each tab's
-/// bottom inset, so it sits above the tabs and a page's + button moves up out of its way.
-private struct UndoBar: View {
+/// "Deleted “Call the plumber” · Undo", for a few seconds after a delete, just above the tabs;
+/// the Day tab's + button moves up out of its way.
+struct UndoBar: View {
+    /// Its height, with the space around it.
+    static let height: CGFloat = 58
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
@@ -317,7 +329,9 @@ private struct UndoBar: View {
 }
 
 private extension View {
-    func undoBar() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { UndoBar() }
+    /// The tab bar's top, from the foot of the screen: a tab's bottom safe area, which is the
+    /// tab bar and what is under it.
+    func measuresTabBar(_ top: Binding<CGFloat>) -> some View {
+        onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { if $0 > 0 { top.wrappedValue = $0 } }
     }
 }

@@ -395,7 +395,9 @@ private struct AddButton: View {
         }
         .buttonStyle(.plain)
         .padding(.trailing, 20)
-        .padding(.bottom, 14)
+        // Up out of the Undo bar's way while it shows.
+        .padding(.bottom, 14 + (model.undo != nil ? UndoBar.height : 0))
+        .animation(.easeOut(duration: 0.2), value: model.undo != nil)
         .accessibilityLabel(lang.t("task.new"))
     }
 }
