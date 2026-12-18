@@ -106,6 +106,7 @@ shot pet-garden-night -tab pet -rooms 1 -theme dark
 shot hatch-room -tab pet -rooms 1 -hatchRoom 1
 shot pet-new-item -tab pet -rooms 1 -unseen item
 shot pet-new-room -tab pet -rooms 1 -unseen room
+shot store-new -tab store -rooms 1 -unseen item
 shot undo -undo 1
 shot undo-live -undo live
 shot pet-moved -tab pet -crowded 1

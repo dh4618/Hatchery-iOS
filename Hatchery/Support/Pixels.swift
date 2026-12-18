@@ -96,6 +96,36 @@ enum PixelCache {
         else { return Image(systemName: "circle") }
         return Image(decorative: cropped, scale: 3).renderingMode(.template)
     }
+
+    /// The same egg with a small dot at its top right, for something new on the Pet tab. The tab
+    /// bar's own badge is a large red circle, with no way to make it smaller. The bar can't tint
+    /// part of an icon, so this one is coloured in here instead: `color` is what the bar would
+    /// have tinted the egg (its accent when the tab is on, the label colour when not).
+    static func tabIcon(_ sprite: Sprite, color: UIColor, dot: UIColor) -> Image {
+        let key = "\(sprite.w)x\(sprite.h) \(color.hexKey) \(dot.hexKey)"
+        if let done = dotted[key] { return done }
+        let k = 4
+        let box = Sprites.contentBox(sprite.pixels(.still), w: sprite.w, h: sprite.h)
+        guard let cg = image(sprite, tint: 0x000000, upscale: k),
+              let cropped = cg.cropping(to: CGRect(x: box.x * k, y: box.y * k, width: box.w * k, height: box.h * k))
+        else { return Image(systemName: "circle") }
+        let egg = UIImage(cgImage: cropped, scale: 3, orientation: .up).withTintColor(color, renderingMode: .alwaysOriginal)
+        // Room on every side for the dot, so the egg stays in the middle of its place.
+        let pad: CGFloat = 3, side: CGFloat = 7
+        let size = CGSize(width: egg.size.width + pad * 2, height: egg.size.height + pad * 2)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        let drawn = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            egg.draw(at: CGPoint(x: pad, y: pad))
+            dot.setFill()
+            UIBezierPath(ovalIn: CGRect(x: size.width - side, y: 0, width: side, height: side)).fill()
+        }
+        let done = Image(uiImage: drawn.withRenderingMode(.alwaysOriginal))
+        dotted[key] = done
+        return done
+    }
+
+    private static var dotted: [String: Image] = [:]
 }
 
 /// A sprite, `size` points across its larger side.
@@ -138,5 +168,14 @@ struct ArtView: View {
             .interpolation(.none)
             .frame(width: CGFloat(w) * scale, height: CGFloat(h) * scale)
             .accessibilityHidden(true)
+    }
+}
+
+private extension UIColor {
+    /// Its red, green, blue and alpha, to tell one colour from another in a cache.
+    var hexKey: String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a)
+        return String(format: "%02x%02x%02x%02x", Int(r * 255), Int(g * 255), Int(b * 255), Int(a * 255))
     }
 }
