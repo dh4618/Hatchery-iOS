@@ -143,17 +143,6 @@ struct RoomView: View {
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
             }
-
-            if residents.isEmpty {
-                Text(lang.t(living ? "game.habitatEmpty" : "game.roomEmpty"))
-                    .font(palette.mono(12, weight: .regular))
-                    .foregroundStyle(palette.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .frame(width: width, height: CGFloat(Room.baseHeight) * s)
-                    .background(palette.bg.opacity(0.78))
-                    .zIndex(100)
-            }
         }
         .frame(width: width, height: CGFloat(Room.baseHeight) * s, alignment: .topLeading)
         .clipped()
