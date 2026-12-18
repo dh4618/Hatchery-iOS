@@ -144,3 +144,37 @@ struct CountedStars: View {
             }
     }
 }
+
+/// Pixel sparkles bursting from a point, over and over: round a decoration just bought, on the
+/// Pet tab. `reach` is how far out from the middle the thing it surrounds goes; `t` runs 0–1
+/// through one burst, and moves in sixths, like the pixel art.
+struct ArrivalSparkles: View {
+    @Environment(\.palette) private var palette
+    let reach: CGFloat
+    let t: Double
+
+    var body: some View {
+        let side = (reach + 4 + 16 + 12) * 2
+        Canvas { context, size in
+            let step = (t * 6).rounded(.down) / 6
+            let u: CGFloat = 3
+            let e: CGFloat = 1
+            let r = reach + 4 + 16 * step
+            let alpha = 1 - step * 0.7
+            let mid = CGPoint(x: size.width / 2, y: size.height / 2)
+            for i in 0..<8 {
+                let a = 2 * Double.pi * Double(i) / 8 + Double.pi / 8
+                let x = mid.x + CGFloat(cos(a)) * r
+                let y = mid.y + CGFloat(sin(a)) * r * 0.8
+                let arm = i % 2 == 0 ? 2.5 * u : 1.5 * u
+                let edge = Color.white.opacity(alpha)
+                let fill = palette.accent.opacity(alpha)
+                context.fill(Path(CGRect(x: x - arm - e, y: y - u / 2 - e, width: arm * 2 + 2 * e, height: u + 2 * e)), with: .color(edge))
+                context.fill(Path(CGRect(x: x - u / 2 - e, y: y - arm - e, width: u + 2 * e, height: arm * 2 + 2 * e)), with: .color(edge))
+                context.fill(Path(CGRect(x: x - arm, y: y - u / 2, width: arm * 2, height: u)), with: .color(fill))
+                context.fill(Path(CGRect(x: x - u / 2, y: y - arm, width: u, height: arm * 2)), with: .color(fill))
+            }
+        }
+        .frame(width: side, height: side)
+    }
+}

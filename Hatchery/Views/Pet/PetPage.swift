@@ -48,10 +48,12 @@ struct PetPage: View {
             }
         }
         // Pets a room can't fit move first, to rooms with space; then the tab opens on the room
-        // the pet on show lives in.
+        // something just bought is in, or else the one the pet on show lives in.
         .onAppear {
             model.settleRooms()
-            if let game = try? model.world().game, let id = game.activeId { model.viewingScene = game.homeOf(id) }
+            if !model.showUnseen(), let game = try? model.world().game, let id = game.activeId {
+                model.viewingScene = game.homeOf(id)
+            }
         }
         .sheet(isPresented: Binding(get: { model.hatching != nil }, set: { if !$0 { model.hatching = nil } })) {
             HatchSheet()

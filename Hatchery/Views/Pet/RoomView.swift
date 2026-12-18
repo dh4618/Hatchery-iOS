@@ -92,6 +92,17 @@ struct RoomView: View {
                     .zIndex(Double(entry.piece.layer))
             }
 
+            // A decoration just bought sparkles where it stands, once.
+            if let new = model.arrived, !new.isRoom, let item = items.first(where: { $0.id == new.id }),
+               let piece = item.pieces.first {
+                ArrivalSparkles(reach: CGFloat(max(piece.w, piece.h)) * s / 2,
+                                t: reduceMotion ? 0.3 : now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9)
+                    .position(x: CGFloat(item.at ?? 0.5) * width,
+                              y: CGFloat(piece.y) * s + CGFloat(piece.h) * s / 2)
+                    .zIndex(150)
+                    .allowsHitTesting(false)
+            }
+
             // Shadows on the floor (Shadows in HatcheryCore): under every piece that stands on
             // it, over the rug, under everything else.
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -279,9 +290,20 @@ private struct SceneSwitcher: View {
                 }
                 // The room's name, and a dot for each room you have: where you are among them.
                 VStack(spacing: 3) {
-                    Text(lang.t("scene.\(scene.id)"))
-                        .font(palette.pixel(12, weight: .semibold))
-                        .foregroundStyle(palette.ink)
+                    HStack(spacing: 5) {
+                        Text(lang.t("scene.\(scene.id)"))
+                            .font(palette.pixel(12, weight: .semibold))
+                            .foregroundStyle(palette.ink)
+                        // Just bought: "New", once.
+                        if let new = model.arrived, new.isRoom, new.id == scene.id {
+                            Text(lang.t("room.new"))
+                                .font(palette.pixel(10, weight: .bold))
+                                .foregroundStyle(palette.onAccent)
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 1)
+                                .background(palette.accent, in: RoundedRectangle(cornerRadius: 4))
+                        }
+                    }
                     HStack(spacing: 4) {
                         ForEach(scenes.indices, id: \.self) { i in
                             Circle().fill(i == at ? palette.ink : palette.line).frame(width: 5, height: 5)
