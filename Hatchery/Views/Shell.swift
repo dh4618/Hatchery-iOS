@@ -11,6 +11,9 @@ struct AppShell: View {
     /// How far up from the foot of the screen the tab bar reaches, as the tabs measure it:
     /// where the Undo bar sits.
     @State private var tabBarTop: CGFloat = 83
+    /// The whole app's own bottom safe area (the home indicator), which the Undo bar already
+    /// stands on: the tab bar's top is that much less above it.
+    @State private var shellBottom: CGFloat = 34
 
     var body: some View {
         @Bindable var model = model
@@ -41,9 +44,9 @@ struct AppShell: View {
         // inset, as it was, it never appeared on a phone.
         .overlay(alignment: .bottom) {
             UndoBar()
-                .padding(.bottom, tabBarTop)
-                .ignoresSafeArea(.container, edges: .bottom)
+                .padding(.bottom, max(0, tabBarTop - shellBottom))
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { shellBottom = $0 }
         // Not while the account is still arriving.
         .overlay {
             if model.isStoreComplete, let chest = world.chests.first {
