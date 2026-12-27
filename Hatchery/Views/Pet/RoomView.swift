@@ -142,10 +142,33 @@ struct RoomView: View {
                 resident(who, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
+                // Which one is on show, when there is a choice: a pointer that goes with it.
+                if who.id == game.activeId, residents.count > 1, petted?.id != who.id {
+                    pointer(over: who, at: place, width: width, s: s, now: now)
+                }
             }
         }
         .frame(width: width, height: CGFloat(Room.baseHeight) * s, alignment: .topLeading)
         .clipped()
+    }
+
+    /// The pointer over the pet on show, bobbing just above its head, in front of everyone.
+    private func pointer(over who: Resident, at place: Spot, width: CGFloat, s: CGFloat, now: Date) -> some View {
+        let sprite = Sprites.sprite(who.species, who.stage)
+        let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
+        let arrow = Sprites.pointer
+        let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
+        let left: CGFloat = CGFloat(place.centre) * width - CGFloat(Room.sprite) / 2 * s + place.dx * s
+        let middle: CGFloat = left + CGFloat(box.x * 2 + box.w) * s / 2
+        // Aside for the zzz of a pet asleep, which rises from the same place.
+        let x: CGFloat = middle - CGFloat(arrow.w) * s / 2 - (asleep ? 5 * s : 0)
+        let bob: CGFloat = reduceMotion ? 0 : PetMotion.hover(0, at: now.timeIntervalSinceReferenceDate)
+        let y: CGFloat = (CGFloat(place.top + box.y - arrow.h - 3) + bob) * s
+        return PixelView(sprite: arrow, size: CGFloat(arrow.w) * s, fit: .canvas)
+            .offset(x: x, y: y)
+            .zIndex(140)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private struct Spot {

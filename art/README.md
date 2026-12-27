@@ -19,6 +19,7 @@ art/
     frog/  cat/  inky/         the same
   room/                        furniture and wallpaper, used as they are
   effects/                     drawn over a pet: the heart, and the zzz of one asleep
+  box/                         the egg blind box, and its opening
 ```
 
 ## Names
@@ -36,6 +37,19 @@ pictures, used everywhere so that a name is the same in both apps and in the cod
   `room_tile_<theme>`: the wall on top (y 0–45) and the floor under it (y 46–71), repeated
   across the room's width. It is one neutral room: `room_tile_light` by day for the Light
   theme, and `room_tile_dark`, the same pixels darker and bluer, for Dark.
+
+## The egg blind box
+
+One box for every pet, so no egg is drawn into it:
+
+- `box/egg_box.png` (32×36) is the box shut, for the store and the collection.
+- `box/unbox_back.png` and `box/unbox_front.png` (624×58) are its opening: thirteen frames of
+  48×58 side by side. The back is the glow and the inside of the foil bag; the front is the box,
+  the bag, the strip torn off it and the sparkles. The app draws the pet's own egg between them.
+
+Frames 0–10 play once: shut, two shakes, the flap, the bag coming out, the bag alone, the tear,
+and the egg jumping clear. 11 and 12 then take turns until a tap. How long each is held, and
+where the egg is in it, are in `Unboxing` (`PetPage.swift`, `Pet.kt`).
 
 ## Rarity
 

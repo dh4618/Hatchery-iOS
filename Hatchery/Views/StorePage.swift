@@ -33,13 +33,11 @@ struct StorePage: View {
 
                     FieldLabel(text: lang.t("game.store")).padding(.top, 20).padding(.bottom, 6)
                     HStack(spacing: 14) {
-                        PixelView(sprite: Sprites.mysteryEgg, size: 56)
-                            .saturation(0.45)
-                            .opacity(0.75)
-                            .frame(width: 56, height: 56)
+                        EggBoxView(height: 72)
+                            .frame(width: 64, height: 72)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { eggFrame = $0 }
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(lang.t("game.mysteryEgg")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
+                            Text(lang.t("game.blindBox")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
                             // The cap, in the open: a limit you only meet when the button
                             // stops working feels like a fault.
                             Text(lang.t("game.eggSpaces", ["n": "\(spaces)", "max": "\(Game.maxEggs)"]))

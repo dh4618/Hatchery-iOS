@@ -105,4 +105,19 @@ extension Sprites {
             "....000",
         ]
     )
+
+    /// The pointer over the pet on show, in its room: the accent, with a dark edge so it shows on any wall.
+    public static let pointer = Sprite(
+        w: 9,
+        h: 6,
+        palette: ["#2B1D27", "currentColor"],
+        rows: [
+            "000000000",
+            "011111110",
+            ".0111110.",
+            "..01110..",
+            "...010...",
+            "....0....",
+        ]
+    )
 }

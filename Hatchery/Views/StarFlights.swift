@@ -39,7 +39,7 @@ struct StarFlightLayer: View {
         let y = f.from.y + (f.to.y - f.from.y) * travel - f.lift * rise - origin.y
         return ZStack(alignment: .topTrailing) {
             if f.egg {
-                PixelView(sprite: Sprites.mysteryEgg, size: 36)
+                EggBoxView(height: 40)
             } else {
                 PixelView(sprite: Sprites.star, size: 27)
                 PixelView(sprite: Sprites.plusOne, size: 21)
