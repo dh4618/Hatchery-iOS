@@ -1155,6 +1155,8 @@ final class AppModel {
     var holdArrived = false
     /// For the screenshots: the Pet tab opens scrolled to the collection.
     var showCollection = false
+    /// For the demo's screenshots: the first hidden pet's hint, held on screen.
+    var holdHint = false
 
     /// Opening the Pet tab after buying something goes to the room it is in, once. False when
     /// there is nothing new to show.
