@@ -152,16 +152,15 @@ struct RoomView: View {
         .clipped()
     }
 
-    /// The pointer over the pet on show, bobbing just above its head, in front of everyone.
+    /// The pointer over the pet on show, bobbing just above the middle of its head, in front of
+    /// everyone. The zzz of a pet asleep starts below it and rises to its right, clear of it.
     private func pointer(over who: Resident, at place: Spot, width: CGFloat, s: CGFloat, now: Date) -> some View {
         let sprite = Sprites.sprite(who.species, who.stage)
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         let arrow = Sprites.pointer
-        let asleep = model.petsSleep && Sleep.isAsleep(who.species, stage: who.stage, hour: model.hour)
         let left: CGFloat = CGFloat(place.centre) * width - CGFloat(Room.sprite) / 2 * s + place.dx * s
         let middle: CGFloat = left + CGFloat(box.x * 2 + box.w) * s / 2
-        // Aside for the zzz of a pet asleep, which rises from the same place.
-        let x: CGFloat = middle - CGFloat(arrow.w) * s / 2 - (asleep ? 5 * s : 0)
+        let x: CGFloat = middle - CGFloat(arrow.w) * s / 2
         let bob: CGFloat = reduceMotion ? 0 : PetMotion.hover(0, at: now.timeIntervalSinceReferenceDate)
         let y: CGFloat = (CGFloat(place.top + box.y - arrow.h - 3) + bob) * s
         return PixelView(sprite: arrow, size: CGFloat(arrow.w) * s, fit: .canvas)
