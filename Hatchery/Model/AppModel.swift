@@ -1151,6 +1151,8 @@ final class AppModel {
     static let arrivedSeconds = 3.0
     /// For the demo's screenshots: what was bought stays shown off.
     var holdArrived = false
+    /// For the screenshots: the Pet tab opens scrolled to the collection.
+    var showCollection = false
 
     /// Opening the Pet tab after buying something goes to the room it is in, once. False when
     /// there is nothing new to show.
