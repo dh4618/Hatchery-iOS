@@ -384,7 +384,7 @@ private struct CollectionGrid: View {
                     // Holds the Open button, so it is a plain card: a button inside a button
                     // is not a thing.
                     VStack(spacing: 3) {
-                        PixelView(sprite: Sprites.blindBox, size: 56, fit: .canvas)
+                        EggBoxView(height: 60)
                         Button { model.open(row.id) } label: {
                             Label(lang.t("game.open"), systemImage: "sparkles").frame(maxWidth: .infinity)
                         }
@@ -563,13 +563,13 @@ private struct TadaView: View {
     }
 }
 
-/// A blind box opened: it shakes, its lid flies off, and the egg inside rises out, with its
-/// rarity. A tap while it plays skips to the egg; one after that closes it, and so does time.
+/// A blind box opened: it shakes, a foil bag slides out and tears, and the egg inside jumps
+/// clear, with its rarity. A tap while it plays skips to the egg, which then hovers until
+/// another closes it.
 private struct UnboxView: View {
     let unboxed: AppModel.Unboxed
     let close: () -> Void
     @State private var skipped = false
-    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -579,38 +579,20 @@ private struct UnboxView: View {
         let line = lang.t("box.reveal", ["tier": lang.t("tier.\(tier.rawValue)")])
         // Six points to a pixel: whole on every screen.
         let u: CGFloat = 6
-        let side = u * 24
-        TimelineView(.periodic(from: unboxed.at, by: 1.0 / 20)) { context in
-            let e = reduceMotion || skipped ? 10 : context.date.timeIntervalSince(unboxed.at)
-            let lid = Unboxing.lid(e)
-            let shake = Unboxing.shake(e)
+        TimelineView(.animation) { context in
+            let played = context.date.timeIntervalSince(unboxed.at)
+            let e = reduceMotion ? Unboxing.intro : skipped ? max(played, Unboxing.intro) : played
+            let told = e >= Unboxing.intro
+            let frame = Unboxing.frame(e)
             VStack(spacing: 0) {
-                ZStack {
-                    ForEach(0..<8, id: \.self) { i in
-                        let spark = TadaView.spark(e - Unboxing.opens)
-                        Rectangle()
-                            .fill(palette.accent)
-                            .frame(width: u, height: u)
-                            .scaleEffect(spark.scale)
-                            .offset(y: spark.y * 1.2)
-                            .rotationEffect(.degrees(Double(i) * 45 + 22.5))
-                            .opacity(spark.opacity)
+                ZStack(alignment: .topLeading) {
+                    ArtFrame(name: "unbox_back", w: 48, h: 58, frames: 13, frame: frame, scale: u)
+                    if let egg = Unboxing.egg[frame] {
+                        PixelView(sprite: Sprites.sprite(unboxed.species, .egg), size: 24 * u, fit: .canvas)
+                            .offset(x: egg.x * u, y: egg.y * u)
                     }
-                    Group {
-                        PixelView(sprite: Sprites.boxBack, size: side, fit: .canvas)
-                        // In the box until it opens: its top would show over the lid.
-                        PixelView(sprite: Sprites.sprite(unboxed.species, .egg), size: side, fit: .canvas)
-                            .offset(y: Unboxing.rise(e) * u)
-                            .opacity(e < Unboxing.opens ? 0 : 1)
-                        PixelView(sprite: Sprites.boxFront, size: side, fit: .canvas)
-                        PixelView(sprite: Sprites.boxLid, size: side, fit: .canvas)
-                            .offset(x: lid.x * u, y: lid.y * u)
-                            .opacity(lid.opacity)
-                    }
-                    .offset(x: shake * u)
+                    ArtFrame(name: "unbox_front", w: 48, h: 58, frames: 13, frame: frame, scale: u)
                 }
-                .frame(width: side, height: side)
-                .padding(.top, u * 12)
                 VStack(spacing: 6) {
                     Text(line).font(palette.pixel(28, weight: .bold)).foregroundStyle(palette.accent)
                     TierBadge(tier: tier, size: 14)
@@ -618,51 +600,37 @@ private struct UnboxView: View {
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .opacity(e < Unboxing.told ? 0 : 1)
+                .padding(.top, 8)
+                .opacity(told ? 1 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(palette.bg.opacity(0.9))
+            .background(palette.bg.opacity(0.96))
             .contentShape(Rectangle())
-            .onTapGesture { if e < Unboxing.told { skipped = true } else { close() } }
+            .onTapGesture { if told { close() } else { skipped = true } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(line) \(lang.t("box.nest"))")
             .accessibilityAddTraits(.isButton)
         }
-        .task {
-            guard !model.holdArrived else { return }
-            try? await Task.sleep(for: .seconds(Unboxing.lasts))
-            if !Task.isCancelled { close() }
-        }
     }
 }
 
-/// The opening, in held steps like everything pixel: where each part is, in sprite pixels.
+/// The opening's frames (art/box): how long each is held, and where the egg is in it, in
+/// pixels of the art, once it shows.
 private enum Unboxing {
-    /// When the lid goes, when the words come, and when it closes by itself.
-    static let opens: TimeInterval = 1.0
-    static let told: TimeInterval = 1.7
-    static let lasts: TimeInterval = 4.6
+    /// Frames 0 to 10, once; 11 and 12 then take turns.
+    static let holds: [TimeInterval] = [0.2, 0.07, 0.07, 0.11, 0.14, 0.2, 0.09, 0.09, 0.1, 0.09, 0.14]
+    static let hover: TimeInterval = 0.45
+    static let intro: TimeInterval = holds.reduce(0, +)
+    static let egg: [Int: (x: CGFloat, y: CGFloat)] = [8: (12, 15), 9: (12, 11), 10: (12, 3), 11: (12, 7), 12: (12, 6)]
 
-    /// The box rattles, harder as it goes.
-    static func shake(_ e: TimeInterval) -> CGFloat {
-        let steps: [CGFloat] = [0, -1, 1, 0, 0, -1, 1, -2, 2, -1]
-        let i = Int(e / 0.1)
-        return e >= 0 && i < steps.count ? steps[i] : 0
-    }
-
-    static func lid(_ e: TimeInterval) -> (x: CGFloat, y: CGFloat, opacity: Double) {
-        if e < opens { return (0, 0, 1) }
-        let steps: [(CGFloat, CGFloat, Double)] = [(1, -5, 1), (4, -11, 1), (8, -14, 1), (13, -14, 1), (18, -11, 0.6)]
-        let i = Int((e - opens) / 0.08)
-        return i < steps.count ? steps[i] : (18, -11, 0)
-    }
-
-    /// The egg, up out of the box until only its foot is behind the edge.
-    static func rise(_ e: TimeInterval) -> CGFloat {
-        if e < opens { return 0 }
-        let steps: [CGFloat] = [0, -2, -5, -8, -11, -13, -12]
-        return steps[min(steps.count - 1, Int((e - opens) / 0.09))]
+    static func frame(_ e: TimeInterval) -> Int {
+        if e >= intro { return holds.count + Int((e - intro) / hover) % 2 }
+        var end = 0.0
+        for (i, held) in holds.enumerated() {
+            end += held
+            if e < end { return i }
+        }
+        return holds.count
     }
 }
 

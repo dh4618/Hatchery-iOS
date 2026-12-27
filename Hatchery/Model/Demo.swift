@@ -74,11 +74,8 @@ enum Demo {
                 model.holdArrived = true
             }
         }
-        // The unopened blind box, opened: held at the egg it had inside.
-        if defaults.bool(forKey: "unbox") {
-            model.holdArrived = true
-            model.open("e-new", pick: 7)
-        }
+        // The unopened blind box, opened: its egg hovers until a tap.
+        if defaults.bool(forKey: "unbox") { model.open("e-new", pick: 7) }
         // Five in the living room, which fits four, and a Garden with space: opening the Pet
         // tab moves the last to arrive there, and says so.
         if defaults.bool(forKey: "crowded"), var game = try? model.world().game {

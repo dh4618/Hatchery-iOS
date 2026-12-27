@@ -171,6 +171,35 @@ struct ArtView: View {
     }
 }
 
+/// One frame of a strip of them, side by side in one picture.
+struct ArtFrame: View {
+    let name: String
+    let w: Int
+    let h: Int
+    let frames: Int
+    let frame: Int
+    let scale: CGFloat
+
+    var body: some View {
+        ArtView(name: name, w: w * frames, h: h, scale: scale)
+            .offset(x: -CGFloat(w * frame) * scale)
+            .frame(width: CGFloat(w) * scale, height: CGFloat(h) * scale, alignment: .leading)
+            .clipped()
+    }
+}
+
+/// The egg blind box, shut: as big as fits `height` with every pixel of it the same size.
+struct EggBoxView: View {
+    let height: CGFloat
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let size = (w: 32, h: 36) // art/box/egg_box.png
+        ArtView(name: "egg_box", w: size.w, h: size.h,
+                scale: max(1, (height * displayScale / CGFloat(size.h)).rounded(.down)) / displayScale)
+    }
+}
+
 private extension UIColor {
     /// Its red, green, blue and alpha, to tell one colour from another in a cache.
     var hexKey: String {

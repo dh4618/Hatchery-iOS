@@ -33,8 +33,8 @@ struct StorePage: View {
 
                     FieldLabel(text: lang.t("game.store")).padding(.top, 20).padding(.bottom, 6)
                     HStack(spacing: 14) {
-                        PixelView(sprite: Sprites.blindBox, size: 60)
-                            .frame(width: 60, height: 60)
+                        EggBoxView(height: 72)
+                            .frame(width: 64, height: 72)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { eggFrame = $0 }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(lang.t("game.blindBox")).font(palette.pixel(17, weight: .semibold)).foregroundStyle(palette.ink)
