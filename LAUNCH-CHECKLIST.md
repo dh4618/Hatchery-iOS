@@ -39,7 +39,7 @@ launch. Tick a box once you've decided on a value.
 
 | ✓ | Setting | Now | Planned | Where |
 |---|---|---|---|---|
-| [ ] | Mystery egg price | **1 ⚠ testing** | 10 | `Game.eggPrice` |
+| [ ] | Egg blind box price | **1 ⚠ testing** | 10 | `Game.eggPrice` |
 | [ ] | Cost of one meal | 1 | – | `Game.feedCost` |
 | [ ] | Eggs you can hold at once | 3 | – | `Game.maxEggs` |
 | [ ] | Cushion price | **3 ⚠ testing** | not decided | `Items.swift`, the catalogue |

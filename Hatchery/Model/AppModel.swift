@@ -1001,7 +1001,7 @@ final class AppModel {
         }
     }
 
-    /// Buys an egg, and throws it from `origin` (the store's egg) down to the Pet tab, where it
+    /// Buys an egg, in its blind box, and throws it from `origin` (the store's box) down to the Pet tab, where it
     /// goes.
     func buyEgg(from origin: CGRect? = nil) {
         guard let before = try? world().game.eggsLeft else { return }
@@ -1034,7 +1034,26 @@ final class AppModel {
     }
 
     var bought: Bought?
-    func open(_ eggId: String) { play { game, _ in game.openingEgg(eggId, pick: Int.random(in: 0..<100_000)) } }
+
+    /// A blind box being opened, and the egg found inside: the Pet tab plays it (UnboxView).
+    struct Unboxed: Equatable {
+        let id: String
+        let species: String
+        let at: Date
+    }
+
+    var unboxed: Unboxed?
+
+    /// Opens a blind box. The egg goes on show, in the nest, with the page brought up to it
+    /// behind the opening.
+    func open(_ eggId: String, pick: Int = Int.random(in: 0..<100_000)) {
+        play { game, _ in game.openingEgg(eggId, pick: pick) }
+        guard let species = (try? world().game.eggs.first { $0.id == eggId })?.species else { return }
+        select(eggId)
+        unboxed = Unboxed(id: eggId, species: species, at: Date())
+        roomCalls += 1
+    }
+
     /// Putting a pet on show takes the room to where it lives.
     func select(_ id: String) {
         play { game, _ in game.selecting(id) }
@@ -1060,26 +1079,32 @@ final class AppModel {
         lastShown[scene] = pick
     }
 
-    /// Feed the pet on show. A meal that hatches an egg first asks where it will live, when
-    /// there is more than one room to choose from, or none with space.
+    /// Feed the pet on show. A meal that hatches an egg puts it in a room with space, any of
+    /// them, and goes there: the new pet is on show already, so you meet it where it lives.
+    /// With no space anywhere it can't hatch, and says so.
     func feed() {
-        if let game = try? world().game, game.hatchesWhenFed(), game.scenes.count > 1 || game.scenesWithSpace.isEmpty {
-            hatching = game.activeId
+        guard let game = try? world().game else { return }
+        guard game.hatchesWhenFed(), let id = game.activeId else {
+            play { game, total in game.feeding(total: total) }
             return
         }
-        play { game, total in game.feeding(total: total) }
+        guard let room = game.scenesWithSpace.randomElement()?.id else {
+            noRoomToHatch = true
+            return
+        }
+        play { game, total in game.feeding(total: total, id: id, home: room) }
+        guard (try? world().game.creatures.contains { $0.id == id }) == true else { return }
+        viewingScene = room
+        lastShown[room] = id
+        roomCalls += 1
     }
 
-    /// The egg about to hatch, while the room it will live in is asked for.
-    var hatching: String?
+    /// An egg was about to hatch, with every room full.
+    var noRoomToHatch = false
 
-    /// Hatch it into a room with space, and show that room.
-    func hatch(into scene: String) {
-        guard let id = hatching else { return }
-        hatching = nil
-        play { game, total in game.feeding(total: total, id: id, home: scene) }
-        viewingScene = scene
-    }
+    /// Goes up each time the Pet tab should bring the room into view: something just happened
+    /// there, and the page may be scrolled down to the collection.
+    private(set) var roomCalls = 0
 
     /// The room on screen on the Pet tab.
     var viewingScene = Scenes.livingRoom

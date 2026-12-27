@@ -21,6 +21,8 @@ import HatcheryStore
 ///     -categoryForm 1         the new-category form open, over the Plans tab
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
+///     -unbox 1                a blind box just opened, over the Pet tab
+///     -noRoom 1               with -rooms: an egg that can't hatch, every room full
 ///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
 ///                             (live: deleted two seconds after the Day tab opens)
 ///     -fresh 1                a brand-new account: nothing seeded, as a first launch sees it
@@ -59,8 +61,8 @@ enum Demo {
             try? model.local.ledger.save(game)
             model.refresh()
             model.viewingScene = "garden"
-            // The egg in the nest, about to hatch: where will it live?
-            if defaults.bool(forKey: "hatchRoom") { model.hatching = "e-inky" }
+            // The egg in the nest about to hatch, with nowhere to live.
+            if defaults.bool(forKey: "noRoom") { model.noRoomToHatch = true }
             // Just bought, and the Pet tab not yet opened: it opens on the Garden, showing it off.
             switch defaults.string(forKey: "unseen") {
             case "item": model.unseen = AppModel.Unseen(id: "planter-tulips", scene: "garden", isRoom: false)
@@ -71,6 +73,11 @@ enum Demo {
                 model.viewingScene = Scenes.livingRoom
                 model.holdArrived = true
             }
+        }
+        // The unopened blind box, opened: held at the egg it had inside.
+        if defaults.bool(forKey: "unbox") {
+            model.holdArrived = true
+            model.open("e-new", pick: 7)
         }
         // Five in the living room, which fits four, and a Garden with space: opening the Pet
         // tab moves the last to arrive there, and says so.

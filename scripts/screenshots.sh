@@ -103,7 +103,8 @@ shot pet -tab pet
 shot pet-dark -tab pet -theme dark
 shot pet-garden -tab pet -rooms 1
 shot pet-garden-night -tab pet -rooms 1 -theme dark
-shot hatch-room -tab pet -rooms 1 -hatchRoom 1
+shot unbox -tab pet -unbox 1
+shot hatch-no-room -tab pet -rooms 1 -noRoom 1
 shot pet-new-item -tab pet -rooms 1 -unseen item
 shot pet-new-room -tab pet -rooms 1 -unseen room
 shot store-new -tab store -rooms 1 -unseen item

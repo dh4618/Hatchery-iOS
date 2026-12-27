@@ -10,6 +10,7 @@ struct PetPage: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @State private var tada: Tada?
+    private static let room = "room"
 
     struct Tada: Equatable {
         var species: String
@@ -20,29 +21,38 @@ struct PetPage: View {
     var body: some View {
         let stages = Dictionary(world.game.collection.map { ($0.id, $0.stage) }, uniquingKeysWith: { a, _ in a })
         TabScaffold {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    RoomView()
-                    RoomStatus()
-                    // Clear of the room, whether or not the line under it is there.
-                    Color.clear.frame(height: 16)
-                    MovedNote().padding(.horizontal, 20).padding(.bottom, 16)
-                    PetNote().padding(.horizontal, 20).padding(.bottom, 16)
+            ScrollViewReader { page in
+                ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
-                        FeedingCard()
-                        FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6)
-                        CollectionGrid()
-                        FieldLabel(text: lang.t("game.album")).padding(.top, 20).padding(.bottom, 6)
-                        AlbumList()
+                        RoomView().id(Self.room)
+                        RoomStatus()
+                        // Clear of the room, whether or not the line under it is there.
+                        Color.clear.frame(height: 16)
+                        MovedNote().padding(.horizontal, 20).padding(.bottom, 16)
+                        PetNote().padding(.horizontal, 20).padding(.bottom, 16)
+                        VStack(alignment: .leading, spacing: 0) {
+                            FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
+                            FeedingCard()
+                            FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6)
+                            CollectionGrid()
+                            FieldLabel(text: lang.t("game.album")).padding(.top, 20).padding(.bottom, 6)
+                            AlbumList()
+                        }
+                        .padding(.horizontal, 20)
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.bottom, 30)
                 }
-                .padding(.bottom, 30)
+                // At once, not gliding: a hatching or an opened box covers the page meanwhile, and
+                // is gone to show the pet in its room.
+                .onChange(of: model.roomCalls) { page.scrollTo(Self.room, anchor: .top) }
             }
         }
         .overlay {
-            if let tada {
+            if let unboxed = model.unboxed {
+                UnboxView(unboxed: unboxed) { model.unboxed = nil }
+                    .id(unboxed.id)
+                    .transition(.opacity)
+            } else if let tada {
                 TadaView(tada: tada) { self.tada = nil }
                     .transition(.opacity)
             }
@@ -55,10 +65,10 @@ struct PetPage: View {
                 model.viewingScene = game.homeOf(id)
             }
         }
-        .sheet(isPresented: Binding(get: { model.hatching != nil }, set: { if !$0 { model.hatching = nil } })) {
-            HatchSheet()
+        .sheet(isPresented: Binding(get: { model.noRoomToHatch }, set: { model.noRoomToHatch = $0 })) {
+            NoRoomSheet()
                 .ambient(model: model, world: world, palette: palette, lang: lang)
-                .presentationDetents([.medium])
+                .presentationDetents([.height(210)])
         }
         // Watches every entry's stage, not only the one on show, so it does not quietly
         // depend on feeding growing only that one.
@@ -166,51 +176,28 @@ private struct MovedNote: View {
     }
 }
 
-/// An egg about to hatch: which room it will live in, from those with space. With none, it
-/// can't hatch, and the way to a new room is the store.
-private struct HatchSheet: View {
+/// An egg about to hatch with every room full: it can't until there is space, and the way to a
+/// new room is the store.
+private struct NoRoomSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
 
     var body: some View {
-        let game = world.game
-        let none = game.scenesWithSpace.isEmpty
         VStack(alignment: .leading, spacing: 10) {
-            Text(lang.t(none ? "hatch.noRoomTitle" : "hatch.title")).font(palette.ui(18, weight: .semibold)).foregroundStyle(palette.ink)
-            Text(lang.t(none ? "hatch.noRoomBody" : "hatch.body")).font(palette.ui(14)).foregroundStyle(palette.muted)
-            ForEach(game.scenes) { scene in
-                let full = !game.hasSpace(scene.id)
-                Button { model.hatch(into: scene.id) } label: {
-                    HStack {
-                        Text(lang.t("scene.\(scene.id)")).font(palette.ui(15, weight: .medium))
-                            .foregroundStyle(full ? palette.muted : palette.ink)
-                        Spacer()
-                        Text(full ? lang.t("game.full") : lang.t("game.spaces", ["n": "\(game.livingIn(scene.id).count)", "cap": "\(Scenes.capacity)"]))
-                            .font(palette.ui(13)).foregroundStyle(palette.muted)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 11)
-                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 10))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(full)
-            }
-            HStack {
+            Text(lang.t("hatch.noRoomTitle")).font(palette.ui(18, weight: .semibold)).foregroundStyle(palette.ink)
+            Text(lang.t("hatch.noRoomBody")).font(palette.ui(14)).foregroundStyle(palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 16) {
                 Spacer()
-                Button(lang.t("common.cancel")) { model.hatching = nil }
+                Button(lang.t("common.cancel")) { model.noRoomToHatch = false }
                     .foregroundStyle(palette.muted)
-                if none {
-                    Button(lang.t("hatch.toStore")) {
-                        model.hatching = nil
-                        model.tab = .store
-                    }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(palette.accent)
-                    .padding(.leading, 16)
+                Button(lang.t("hatch.toStore")) {
+                    model.noRoomToHatch = false
+                    model.tab = .store
                 }
+                .fontWeight(.semibold)
+                .foregroundStyle(palette.accent)
             }
             .font(palette.ui(15))
             .padding(.top, 6)
@@ -397,7 +384,7 @@ private struct CollectionGrid: View {
                     // Holds the Open button, so it is a plain card: a button inside a button
                     // is not a thing.
                     VStack(spacing: 3) {
-                        PixelView(sprite: Sprites.mysteryEgg, size: 56, fit: .canvas)
+                        PixelView(sprite: Sprites.blindBox, size: 56, fit: .canvas)
                         Button { model.open(row.id) } label: {
                             Label(lang.t("game.open"), systemImage: "sparkles").frame(maxWidth: .infinity)
                         }
@@ -573,6 +560,109 @@ private struct TadaView: View {
         if p < 0.70 { return (-80, 1, 1) }
         if p < 1 { return (-98, 0.5, 1) }
         return (-110, 0.5, 0)
+    }
+}
+
+/// A blind box opened: it shakes, its lid flies off, and the egg inside rises out, with its
+/// rarity. A tap while it plays skips to the egg; one after that closes it, and so does time.
+private struct UnboxView: View {
+    let unboxed: AppModel.Unboxed
+    let close: () -> Void
+    @State private var skipped = false
+    @Environment(AppModel.self) private var model
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let tier = Tier.of(unboxed.species)
+        let line = lang.t("box.reveal", ["tier": lang.t("tier.\(tier.rawValue)")])
+        // Six points to a pixel: whole on every screen.
+        let u: CGFloat = 6
+        let side = u * 24
+        TimelineView(.periodic(from: unboxed.at, by: 1.0 / 20)) { context in
+            let e = reduceMotion || skipped ? 10 : context.date.timeIntervalSince(unboxed.at)
+            let lid = Unboxing.lid(e)
+            let shake = Unboxing.shake(e)
+            VStack(spacing: 0) {
+                ZStack {
+                    ForEach(0..<8, id: \.self) { i in
+                        let spark = TadaView.spark(e - Unboxing.opens)
+                        Rectangle()
+                            .fill(palette.accent)
+                            .frame(width: u, height: u)
+                            .scaleEffect(spark.scale)
+                            .offset(y: spark.y * 1.2)
+                            .rotationEffect(.degrees(Double(i) * 45 + 22.5))
+                            .opacity(spark.opacity)
+                    }
+                    Group {
+                        PixelView(sprite: Sprites.boxBack, size: side, fit: .canvas)
+                        // In the box until it opens: its top would show over the lid.
+                        PixelView(sprite: Sprites.sprite(unboxed.species, .egg), size: side, fit: .canvas)
+                            .offset(y: Unboxing.rise(e) * u)
+                            .opacity(e < Unboxing.opens ? 0 : 1)
+                        PixelView(sprite: Sprites.boxFront, size: side, fit: .canvas)
+                        PixelView(sprite: Sprites.boxLid, size: side, fit: .canvas)
+                            .offset(x: lid.x * u, y: lid.y * u)
+                            .opacity(lid.opacity)
+                    }
+                    .offset(x: shake * u)
+                }
+                .frame(width: side, height: side)
+                .padding(.top, u * 12)
+                VStack(spacing: 6) {
+                    Text(line).font(palette.pixel(28, weight: .bold)).foregroundStyle(palette.accent)
+                    TierBadge(tier: tier, size: 14)
+                    Text(lang.t("box.nest")).font(palette.ui(15)).foregroundStyle(palette.ink).padding(.top, 2)
+                }
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .opacity(e < Unboxing.told ? 0 : 1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(palette.bg.opacity(0.9))
+            .contentShape(Rectangle())
+            .onTapGesture { if e < Unboxing.told { skipped = true } else { close() } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(line) \(lang.t("box.nest"))")
+            .accessibilityAddTraits(.isButton)
+        }
+        .task {
+            guard !model.holdArrived else { return }
+            try? await Task.sleep(for: .seconds(Unboxing.lasts))
+            if !Task.isCancelled { close() }
+        }
+    }
+}
+
+/// The opening, in held steps like everything pixel: where each part is, in sprite pixels.
+private enum Unboxing {
+    /// When the lid goes, when the words come, and when it closes by itself.
+    static let opens: TimeInterval = 1.0
+    static let told: TimeInterval = 1.7
+    static let lasts: TimeInterval = 4.6
+
+    /// The box rattles, harder as it goes.
+    static func shake(_ e: TimeInterval) -> CGFloat {
+        let steps: [CGFloat] = [0, -1, 1, 0, 0, -1, 1, -2, 2, -1]
+        let i = Int(e / 0.1)
+        return e >= 0 && i < steps.count ? steps[i] : 0
+    }
+
+    static func lid(_ e: TimeInterval) -> (x: CGFloat, y: CGFloat, opacity: Double) {
+        if e < opens { return (0, 0, 1) }
+        let steps: [(CGFloat, CGFloat, Double)] = [(1, -5, 1), (4, -11, 1), (8, -14, 1), (13, -14, 1), (18, -11, 0.6)]
+        let i = Int((e - opens) / 0.08)
+        return i < steps.count ? steps[i] : (18, -11, 0)
+    }
+
+    /// The egg, up out of the box until only its foot is behind the edge.
+    static func rise(_ e: TimeInterval) -> CGFloat {
+        if e < opens { return 0 }
+        let steps: [CGFloat] = [0, -2, -5, -8, -11, -13, -12]
+        return steps[min(steps.count - 1, Int((e - opens) / 0.09))]
     }
 }
 
