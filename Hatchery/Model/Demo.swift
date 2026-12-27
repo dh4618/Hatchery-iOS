@@ -21,6 +21,7 @@ import HatcheryStore
 ///     -categoryForm 1         the new-category form open, over the Plans tab
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
+///     -collection 1           the Pet tab scrolled down to the collection
 ///     -unbox 1                a blind box just opened, over the Pet tab
 ///     -noRoom 1               with -rooms: an egg that can't hatch, every room full
 ///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
@@ -74,6 +75,7 @@ enum Demo {
                 model.holdArrived = true
             }
         }
+        model.showCollection = defaults.bool(forKey: "collection")
         // The unopened blind box, opened: its egg hovers until a tap.
         if defaults.bool(forKey: "unbox") { model.open("e-new", pick: 7) }
         // Five in the living room, which fits four, and a Garden with space: opening the Pet

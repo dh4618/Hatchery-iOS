@@ -51,7 +51,7 @@ The prototype's every screen, natively:
   their schedule with a dot per due day, on-demand tasks counted.
 - **Store** — your stars, the egg blind box, rooms and furniture.
 - **Pet** — the room with everyone you have opened in it, eggs in the nest and creatures
-  wandering, blinking and bobbing; tap one to pet it. Below it: feeding the one on show,
+  wandering, blinking and bobbing; tap one to pet it. It stays put while the rest scrolls under it: feeding the one on show,
   the collection, and the album, where you pin a picture as the app's face. A ta-da when
   something grows.
 

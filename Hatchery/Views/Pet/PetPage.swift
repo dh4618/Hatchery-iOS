@@ -10,7 +10,8 @@ struct PetPage: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @State private var tada: Tada?
-    private static let room = "room"
+    private static let top = "top"
+    private static let collection = "collection"
 
     struct Tada: Equatable {
         var species: String
@@ -21,19 +22,20 @@ struct PetPage: View {
     var body: some View {
         let stages = Dictionary(world.game.collection.map { ($0.id, $0.stage) }, uniquingKeysWith: { a, _ in a })
         TabScaffold {
+            // Stays put while the rest scrolls under it: whoever you tap below, you see up here.
+            RoomView()
             ScrollViewReader { page in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        RoomView().id(Self.room)
                         RoomStatus()
-                        // Clear of the room, whether or not the line under it is there.
+                        // Clear of the room, whether or not the line above is there.
                         Color.clear.frame(height: 16)
                         MovedNote().padding(.horizontal, 20).padding(.bottom, 16)
                         PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                         VStack(alignment: .leading, spacing: 0) {
                             FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
                             FeedingCard()
-                            FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6)
+                            FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6).id(Self.collection)
                             CollectionGrid()
                             FieldLabel(text: lang.t("game.album")).padding(.top, 20).padding(.bottom, 6)
                             AlbumList()
@@ -41,10 +43,12 @@ struct PetPage: View {
                         .padding(.horizontal, 20)
                     }
                     .padding(.bottom, 30)
+                    .id(Self.top)
                 }
-                // At once, not gliding: a hatching or an opened box covers the page meanwhile, and
-                // is gone to show the pet in its room.
-                .onChange(of: model.roomCalls) { page.scrollTo(Self.room, anchor: .top) }
+                // Up to the Feeding card, at once rather than gliding: a hatching or an opened box
+                // covers the page meanwhile, and is gone to show the pet on show there and in its room.
+                .onChange(of: model.roomCalls) { page.scrollTo(Self.top, anchor: .top) }
+                .onAppear { if model.showCollection { page.scrollTo(Self.collection, anchor: .top) } }
             }
         }
         .overlay {
