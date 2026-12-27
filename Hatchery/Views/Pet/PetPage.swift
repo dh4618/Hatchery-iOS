@@ -567,13 +567,12 @@ private struct TadaView: View {
     }
 }
 
-/// A blind box opened: it shakes, a foil bag slides out and tears, and the egg inside jumps
-/// clear, with its rarity. A tap while it plays skips to the egg, which then hovers until
-/// another closes it.
+/// A blind box opened: it shakes, and a foil bag slides out and waits. A tap or a swipe tears
+/// it, and the egg inside jumps clear, with its rarity, and hovers until another tap closes it.
 private struct UnboxView: View {
     let unboxed: AppModel.Unboxed
     let close: () -> Void
-    @State private var skipped = false
+    @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -584,10 +583,12 @@ private struct UnboxView: View {
         // Six points to a pixel: whole on every screen.
         let u: CGFloat = 6
         TimelineView(.animation) { context in
+            // With less motion there is nothing to play: the egg, at once and still.
+            let torn = reduceMotion ? Unboxing.tearing : unboxed.tornAt.map { context.date.timeIntervalSince($0) }
             let played = context.date.timeIntervalSince(unboxed.at)
-            let e = reduceMotion ? Unboxing.intro : skipped ? max(played, Unboxing.intro) : played
-            let told = e >= Unboxing.intro
-            let frame = Unboxing.frame(e)
+            let told = (torn ?? 0) >= Unboxing.tearing
+            let sealed = torn == nil && played >= Unboxing.sealed
+            let frame = Unboxing.frame(played: played, torn: torn)
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
                     ArtFrame(name: "unbox_back", w: 48, h: 58, frames: 13, frame: frame, scale: u)
@@ -597,44 +598,68 @@ private struct UnboxView: View {
                     }
                     ArtFrame(name: "unbox_front", w: 48, h: 58, frames: 13, frame: frame, scale: u)
                 }
-                VStack(spacing: 6) {
-                    Text(line).font(palette.pixel(28, weight: .bold)).foregroundStyle(palette.accent)
-                    TierBadge(tier: tier, size: 14)
-                    Text(lang.t("box.nest")).font(palette.ui(15)).foregroundStyle(palette.ink).padding(.top, 2)
+                ZStack(alignment: .top) {
+                    Text(lang.t("box.tear")).font(palette.pixel(20, weight: .semibold)).foregroundStyle(palette.ink)
+                        .opacity(sealed ? 1 : 0)
+                    VStack(spacing: 6) {
+                        Text(line).font(palette.pixel(28, weight: .bold)).foregroundStyle(palette.accent)
+                        TierBadge(tier: tier, size: 14)
+                        Text(lang.t("box.nest")).font(palette.ui(15)).foregroundStyle(palette.ink).padding(.top, 2)
+                    }
+                    .opacity(told ? 1 : 0)
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
                 .padding(.top, 8)
-                .opacity(told ? 1 : 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(palette.bg.opacity(0.96))
             .contentShape(Rectangle())
-            .onTapGesture { if told { close() } else { skipped = true } }
+            .onTapGesture {
+                if told { close() } else if sealed { tear() } else if torn == nil {
+                    // Still in the box: on to the bag.
+                    model.unboxed?.at = Date().addingTimeInterval(-Unboxing.sealed)
+                }
+            }
+            .gesture(DragGesture(minimumDistance: 16).onChanged { _ in if sealed { tear() } })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(line) \(lang.t("box.nest"))")
+            .accessibilityLabel(told ? "\(line) \(lang.t("box.nest"))" : lang.t("box.tear"))
             .accessibilityAddTraits(.isButton)
         }
+        // Felt as it tears.
+        .sensoryFeedback(.impact(weight: .medium), trigger: unboxed.tornAt)
+    }
+
+    private func tear() {
+        if model.unboxed?.tornAt == nil { model.unboxed?.tornAt = Date() }
     }
 }
 
 /// The opening's frames (art/box): how long each is held, and where the egg is in it, in
 /// pixels of the art, once it shows.
 private enum Unboxing {
-    /// Frames 0 to 10, once; 11 and 12 then take turns.
-    static let holds: [TimeInterval] = [0.2, 0.07, 0.07, 0.11, 0.14, 0.2, 0.09, 0.09, 0.1, 0.09, 0.14]
+    /// Frames 0 to 4, once: the box, until the bag is out of it. 5 is the bag, sealed.
+    static let box: [TimeInterval] = [0.2, 0.07, 0.07, 0.11, 0.14]
+    /// Frames 6 to 10, once: the tear, and the egg jumping clear. 11 and 12 then take turns.
+    static let tear: [TimeInterval] = [0.09, 0.09, 0.1, 0.09, 0.14]
     static let hover: TimeInterval = 0.45
-    static let intro: TimeInterval = holds.reduce(0, +)
+    static let sealed = box.reduce(0, +)
+    static let tearing = tear.reduce(0, +)
     static let egg: [Int: (x: CGFloat, y: CGFloat)] = [8: (12, 15), 9: (12, 11), 10: (12, 3), 11: (12, 7), 12: (12, 6)]
 
-    static func frame(_ e: TimeInterval) -> Int {
-        if e >= intro { return holds.count + Int((e - intro) / hover) % 2 }
+    static func frame(played: TimeInterval, torn: TimeInterval?) -> Int {
+        guard let torn else { return at(played, in: box) ?? 5 }
+        return at(torn, in: tear).map { 6 + $0 } ?? 11 + Int((torn - tearing) / hover) % 2
+    }
+
+    /// Which of these it is `e` seconds in; nil once they have all played.
+    private static func at(_ e: TimeInterval, in holds: [TimeInterval]) -> Int? {
         var end = 0.0
         for (i, held) in holds.enumerated() {
             end += held
             if e < end { return i }
         }
-        return holds.count
+        return nil
     }
 }
 
