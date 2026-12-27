@@ -142,8 +142,9 @@ struct RoomView: View {
                 resident(who, s: s, now: now)
                     .offset(x: CGFloat(place.centre) * width - half + place.dx * s, y: CGFloat(place.top) * s)
                     .zIndex(place.depth)
-                // Which one is on show, when there is a choice: a pointer that goes with it.
-                if who.id == game.activeId, residents.count > 1, petted?.id != who.id {
+                // Which one is on show, when there is a choice, alone in this room or not: a
+                // pointer that goes with it.
+                if who.id == game.activeId, game.residents.count > 1, petted?.id != who.id {
                     pointer(over: who, at: place, width: width, s: s, now: now)
                 }
             }
