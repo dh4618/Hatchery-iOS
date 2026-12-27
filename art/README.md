@@ -47,8 +47,9 @@ One box for every pet, so no egg is drawn into it:
   48×58 side by side. The back is the glow and the inside of the foil bag; the front is the box,
   the bag, the strip torn off it and the sparkles. The app draws the pet's own egg between them.
 
-Frames 0–10 play once: shut, two shakes, the flap, the bag coming out, the bag alone, the tear,
-and the egg jumping clear. 11 and 12 then take turns until a tap. How long each is held, and
+Frames 0–4 play once: shut, two shakes, the flap, the bag coming out. 5, the bag alone, waits for
+a tap or a swipe. 6–10 then play once: the tear, and the egg jumping clear. 11 and 12 take turns
+until a tap. How long each is held, and
 where the egg is in it, are in `Unboxing` (`PetPage.swift`, `Pet.kt`).
 
 ## Rarity

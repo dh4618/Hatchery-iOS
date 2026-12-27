@@ -22,7 +22,7 @@ import HatcheryStore
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
 ///     -collection 1           the Pet tab scrolled down to the collection
-///     -unbox 1                a blind box just opened, over the Pet tab
+///     -unbox 1                a blind box just opened, over the Pet tab (bag: its bag not torn yet)
 ///     -noRoom 1               with -rooms: an egg that can't hatch, every room full
 ///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
 ///                             (live: deleted two seconds after the Day tab opens)
@@ -76,8 +76,11 @@ enum Demo {
             }
         }
         model.showCollection = defaults.bool(forKey: "collection")
-        // The unopened blind box, opened: its egg hovers until a tap.
-        if defaults.bool(forKey: "unbox") { model.open("e-new", pick: 7) }
+        // The unopened blind box, opened: its egg hovers until a tap, or the bag waits for one.
+        if let unbox = defaults.string(forKey: "unbox") {
+            model.open("e-new", pick: 7)
+            if unbox != "bag" { model.unboxed?.tornAt = Date() }
+        }
         // Five in the living room, which fits four, and a Garden with space: opening the Pet
         // tab moves the last to arrive there, and says so.
         if defaults.bool(forKey: "crowded"), var game = try? model.world().game {

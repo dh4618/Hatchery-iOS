@@ -1039,7 +1039,9 @@ final class AppModel {
     struct Unboxed: Equatable {
         let id: String
         let species: String
-        let at: Date
+        var at: Date
+        /// When the bag inside was torn open: until then it waits, sealed.
+        var tornAt: Date?
     }
 
     var unboxed: Unboxed?
