@@ -407,6 +407,8 @@ written into a scratch copy of it (the web prototype itself is no longer updated
 
 ```bash
 git -C ../MyLedger archive 31939ee | tar -x -C /tmp/web
+# The apps' project achievement takes at least 5 ticked tasks, where the prototype's took more.
+sed -i 's/facts.project > a.at/facts.project >= a.at/' /tmp/web/src/game.js
 python3 scripts/make-sprites.py --web /tmp/web
 HATCHERY_WEB=/tmp/web node scripts/make-fixtures.mjs
 ```
