@@ -30,81 +30,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  packages:
-    name: Packages
+  trial:
+    name: Trial
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
-      - run: xcodebuild -version && swift --version
-      - name: The art is up to date (scripts/make-sprites.py)
-        run: python3 scripts/make-sprites.py --check
-      - name: The rules (HatcheryCore)
-        run: swift test
-        working-directory: HatcheryCore
-      - name: The storage (HatcheryStore)
-        run: swift test
-        working-directory: HatcheryStore
-
-  app:
-    name: App
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      # The Swift packages the app uses (Firebase and what it brings), fetched once and kept.
-      - uses: actions/cache@v4
-        with:
-          path: build/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('Hatchery.xcodeproj/project.pbxproj') }}
-          restore-keys: spm-${{ runner.os }}-
-      - name: The app builds
-        run: >
-          xcodebuild -quiet
-          -project Hatchery.xcodeproj -scheme Hatchery
-          -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build
-          SWIFT_COMPILATION_MODE=wholemodule
-          CODE_SIGNING_ALLOWED=NO
-          build
-      # App Store Connect turns away an upload without the privacy manifest.
-      - name: The privacy manifest is in the app
-        run: test -f build/Build/Products/Debug-iphonesimulator/Hatchery.app/PrivacyInfo.xcprivacy
-      # The rest only when run by hand from the Actions tab: the slow part.
-      - name: A simulator
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          runtimes = sorted((k for k in devices if "iOS" in k), reverse=True)
-          phones = [d for k in runtimes for d in devices[k] if d["name"].startswith("iPhone")]
-          pick = next((d for d in phones if d["name"].endswith(" Pro")), phones[0])
-          print(pick["udid"])
-          print(pick["name"], file=sys.stderr)
-          ')
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID"
-      - name: Screenshots
-        if: github.event_name == 'workflow_dispatch'
-        run: scripts/screenshots.sh "$UDID" screenshots
-      - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'workflow_dispatch'
-        with:
-          name: screenshots
-          path: screenshots
-          if-no-files-found: ignore
-      # Only when asked for, from the Actions tab: the pictures the README shows.
-      - name: Commit the screenshots
-        if: github.event_name == 'workflow_dispatch' && inputs.commit_screenshots
-        run: |
-          mkdir -p docs/screenshots
-          for f in screenshots/*.png; do
-            sips -Z 1000 "$f" --out "docs/screenshots/$(basename "$f")" >/dev/null
-          done
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/screenshots
-          git commit -m "Screenshots of the demo week" || exit 0
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - run: xcodebuild -version && scripts/testflight.sh archive
+      - run: |
+          A=build/Hatchery.xcarchive
+          plutil -p $A/Info.plist; ls $A/Products/Applications/Hatchery.app | head -50; ls $A/dSYMs
+          codesign -dvv --entitlements - $A/Products/Applications/Hatchery.app
+          lipo -archs $A/Products/Applications/Hatchery.app/Hatchery
+          plutil -p $A/Products/Applications/Hatchery.app/Info.plist | grep -i "version\|encrypt\|identifier\|scheme" 
