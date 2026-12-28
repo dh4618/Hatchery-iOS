@@ -60,11 +60,13 @@ struct ScheduleTests {
         #expect(Schedule.sameTaskName(nil, nil) && Schedule.sameTaskName("", nil))
         #expect(Schedule.weekdayOrder.first == 1 && Schedule.weekdayOrder.last == 0, "the week starts on Monday")
         #expect(Dates.startOfWeek("2026-11-29") == "2026-11-23", "a Sunday belongs to the week before")
-        // The week strip's arrows land on a week's Monday, or today in today's week.
+        // The week strip's arrows: on to a Monday, back to a Sunday, or today in today's week.
         #expect(Dates.weekJump("2026-12-13", by: 1, today: "2026-12-13") == "2026-12-14", "Sunday on: the next Monday")
         #expect(Dates.weekJump("2026-12-16", by: 1, today: "2026-12-13") == "2026-12-21")
         #expect(Dates.weekJump("2026-12-16", by: -1, today: "2026-12-13") == "2026-12-13", "back into today's week: today")
-        #expect(Dates.weekJump("2026-12-02", by: -1, today: "2026-12-13") == "2026-11-23")
+        #expect(Dates.weekJump("2026-12-02", by: -1, today: "2026-12-13") == "2026-11-29", "back: that week's Sunday")
+        #expect(Dates.weekJump("2026-12-28", by: -1, today: "2026-12-28") == "2026-12-27", "Monday back: the day before")
+        #expect(Dates.weekJump("2026-12-09", by: 1, today: "2026-12-28") == "2026-12-14")
     }
 
     // A pet's spot, gait and blink all come from its id. Ids a character apart, as two

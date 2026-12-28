@@ -147,7 +147,7 @@ private struct WeekStrip: View {
         }
     }
 
-    /// To the start of the week before or after, or to today in today's week.
+    /// To the end of the week before or the start of the one after, or to today in today's week.
     private func arrow(_ symbol: String, by weeks: Int) -> some View {
         Button {
             model.selectedDate = Dates.weekJump(date, by: weeks, today: world.today)
