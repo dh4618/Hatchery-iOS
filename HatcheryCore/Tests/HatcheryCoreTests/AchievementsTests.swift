@@ -78,7 +78,7 @@ import Testing
         #expect(a.combining(b).gifts == ["streak-5", "project"])
     }
 
-    @Test func theFirstTaskBringsTheStarterEggToANewHatcheryOnly() throws {
+    @Test func theFirstTaskBringsABlindBoxToANewHatcheryOnly() throws {
         let one = [T: Day(oneOff: [OneOffTask(id: "a", name: "Buy milk")])]
         let none = Achievements.facts(days: [:], recurring: [], goals: [], today: T)
         let some = Achievements.facts(days: one, recurring: [], goals: [], today: T)
@@ -86,15 +86,31 @@ import Testing
         #expect(Achievements.facts(days: [:], recurring: [], goals: [], today: T, undated: 1).tasks == 1, "a task in Someday counts")
         let fresh = Game(baseline: 0)
         #expect(fresh.giftsWaiting(none, from: from).isEmpty, "nothing before the first task")
-        #expect(fresh.giftsWaiting(some, from: from) == [Achievements.Gift(id: Game.starterGift, species: Game.starter)])
+        #expect(fresh.giftsWaiting(some, from: from) == [Achievements.Gift(id: Game.starterGift, species: nil)])
         let given = try #require(fresh.acceptingGift(Game.starterGift, eggId: "e1", facts: some, from: from))
-        #expect(given.eggs == [Entry(id: "e1", species: Game.starter, progress: 0)])
-        #expect(given.starterEgg == Entry(id: "e1", species: Game.starter, progress: 0))
-        #expect(given.activeId == "e1", "on show, so the hatch button waits for it")
+        #expect(given.eggs == [Entry(id: "e1")], "still in its box")
+        #expect(given.starterEgg == Entry(id: "e1"))
+        #expect(given.activeId == nil)
         #expect(given.giftsWaiting(some, from: from).isEmpty, "given once")
         // A hatchery that already has a pet, or an egg, never gets it.
         #expect(Game(baseline: 0, creatures: [Entry(id: "c", species: "puddi", progress: 3)]).giftsWaiting(some, from: from).isEmpty)
         #expect(Game(baseline: 0, eggs: [Entry(id: "e")]).giftsWaiting(some, from: from).isEmpty)
+    }
+
+    @Test func theFirstBoxAlwaysHoldsACommonEggOneStarFromHatching() throws {
+        let shut = Game(baseline: 0, eggs: [Entry(id: "e1")], gifts: [Game.starterGift])
+        var found = Set<String>()
+        for pick in 0..<500 {
+            let g = try #require(shut.openingEgg("e1", pick: pick)?.selecting("e1"))
+            let egg = try #require(g.starterEgg)
+            #expect(Tier.of(egg.species) == .common)
+            #expect(Game.stage(egg.progress, tier: .common, species: egg.species) == .egg)
+            #expect(g.hatchesWhenFed(), "it hatches on its first star")
+            let fed = try #require(g.feeding(total: 1))
+            #expect(fed.starterEgg == nil, "the signpost goes once it hatches")
+            found.insert(egg.species ?? "")
+        }
+        #expect(found.count > 3, "any of the Common pets")
     }
 
     @Test func theStarterHatchesOnOneStarWhateverItsTier() throws {

@@ -99,10 +99,10 @@ struct AppShell: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The Pet tab's egg, with a small dot when the starter egg can be hatched or something
+    /// The Pet tab's egg, with a small dot when the starter egg can be opened or hatched, or something
     /// bought is waiting to be seen there.
     private var petIcon: Image {
-        guard world.starterReady || model.unseen != nil else { return PixelCache.tabIcon(Sprites.mysteryEgg) }
+        guard world.starterReady || model.unseen != nil || model.newBox else { return PixelCache.tabIcon(Sprites.mysteryEgg) }
         let style = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
         let egg = model.tab == .pet ? UIColor(palette.accent) : UIColor.label.resolvedColor(with: style)
         return PixelCache.tabIcon(Sprites.mysteryEgg, color: egg, dot: UIColor.systemRed.resolvedColor(with: style))

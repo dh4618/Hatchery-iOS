@@ -993,12 +993,14 @@ final class AppModel {
         if let origin { for i in 0..<Quest.bonusStars { launchStar(from: origin, delay: Double(i) * 0.14) } }
     }
 
-    /// Taking in a hidden achievement's egg.
-    func acceptGift(_ id: String) {
+    /// Taking in a hidden achievement's egg, or a new hatchery's first blind box, which goes from
+    /// `origin` to the Pet tab as every bought one does.
+    func acceptGift(_ id: String, from origin: CGRect? = nil) {
         play { [self] game, _ in
             let facts = (try? world().facts) ?? Achievements.Facts(streak: 0, project: 0, daily: 0)
             return game.acceptingGift(id, eggId: newId(), facts: facts)
         }
+        if id == Game.starterGift, let origin, let to = petTabPoint() { launch(from: origin, to: to, egg: true) }
     }
 
     /// Buys an egg, in its blind box, and throws it from `origin` (the store's box) down to the Pet tab, where it
@@ -1009,6 +1011,7 @@ final class AppModel {
         guard let after = try? world().game.eggsLeft, after < before else { return }
         eggBoughtAt = Date()
         eggsBought += 1
+        newBox = true
         if let origin, let to = petTabPoint() { launch(from: origin, to: to, egg: true) }
     }
 
@@ -1135,6 +1138,16 @@ final class AppModel {
             bought = Bought(id: id, at: Date())
             unseen = Unseen(id: id, scene: id, isRoom: true)
         }
+    }
+
+    /// A blind box bought and not yet seen on the Pet tab, which has a dot until it is.
+    private(set) var newBox = false
+
+    /// Opening the Pet tab with one bought: up to the top of the page, where its card is.
+    func showBox() {
+        guard newBox else { return }
+        newBox = false
+        roomCalls += 1
     }
 
     /// A room or decoration bought and not yet seen on the Pet tab, which has a dot until it is.

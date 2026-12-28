@@ -28,8 +28,9 @@ import HatcheryStore
 ///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
 ///                             (live: deleted two seconds after the Day tab opens)
 ///     -fresh 1                a brand-new account: nothing seeded, as a first launch sees it
-///     -firstStep gift         with -fresh: the first task added, its starter egg arriving
-///                             (egg: taken in; ready: and the first tick's star collected)
+///     -firstStep gift         with -fresh: the first task added, its blind box arriving (box:
+///                             taken in; egg: opened; ready: and the first tick's star collected)
+///     -boxes 1                a second blind box just bought
 ///     -form add               the task form open, adding
 ///     -form repeat            the same, adding a weekly repeating task
 ///     -form monthly           the same, adding a monthly one
@@ -76,6 +77,7 @@ enum Demo {
                 model.holdArrived = true
             }
         }
+        if defaults.bool(forKey: "boxes") { model.buyEgg() }
         model.showCollection = defaults.bool(forKey: "collection")
         model.holdHint = defaults.bool(forKey: "hint")
         // The unopened blind box, opened: its egg hovers until a tap, or the bag waits for one.
@@ -141,8 +143,8 @@ enum Demo {
         }
     }
 
-    /// A first launch, walked: the first task, then its starter egg taken in, then the first
-    /// tick and its star.
+    /// A first launch, walked: the first task, then its blind box taken in, then opened, then the
+    /// first tick and its star.
     @MainActor
     static func firstSteps(_ model: AppModel, upTo step: String) {
         var form = TaskForm.adding(date: model.today, today: model.today)
@@ -150,6 +152,9 @@ enum Demo {
         _ = model.save(form)
         guard step != "gift" else { return }
         if let gift = (try? model.world())?.gift { model.acceptGift(gift.id) }
+        guard step != "box", let box = (try? model.world())?.game.eggs.first else { return }
+        model.open(box.id, pick: 7)
+        model.unboxed = nil
         guard step != "egg" else { return }
         if let task = (try? model.world())?.log.tasks(on: model.today).first { model.toggle(task.id, on: model.today) }
         for reward in (try? model.world())?.pending ?? [] { model.collect(reward, from: nil) }

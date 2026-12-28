@@ -275,6 +275,7 @@ struct GiftPopup: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @State private var shown = Date()
+    @State private var boxFrame: CGRect?
 
     var body: some View {
         ZStack {
@@ -289,12 +290,15 @@ struct GiftPopup: View {
                                 .rotationEffect(.degrees(Double(i) * 45))
                                 .opacity(e < 0.7 ? 1 : 0)
                         }
-                        PixelView(sprite: Sprites.sprite(gift.species, .egg), size: 96)
+                        Group {
+                            if let species = gift.species { PixelView(sprite: Sprites.sprite(species, .egg), size: 96) } else { EggBoxView(height: 110) }
+                        }
                             .scaleEffect(e < 0.12 ? 0.4 : e < 0.25 ? 1.18 : e < 0.4 ? 0.94 : 1)
                     }
                 }
                 .frame(height: 130)
-                // The starter says what comes next, and leaves you on Day, where the ticking is.
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { boxFrame = $0 }
+                // The starter comes in its blind box, which flies to the Pet tab to be opened.
                 let starter = gift.id == Game.starterGift
                 Text(lang.t(starter ? "starter.giftTitle" : "gift.title"))
                     .font(palette.pixel(32, weight: .bold))
@@ -308,7 +312,7 @@ struct GiftPopup: View {
                 } else {
                     Text(lang.t("gift.body")).font(palette.pixel(18, weight: .semibold)).foregroundStyle(palette.ink)
                 }
-                Button { model.acceptGift(gift.id) } label: {
+                Button { model.acceptGift(gift.id, from: boxFrame) } label: {
                     Text(lang.t(starter ? "starter.gotIt" : "gift.accept"))
                         .font(palette.ui(15, weight: .semibold))
                         .foregroundStyle(palette.onAccent)

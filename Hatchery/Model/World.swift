@@ -144,8 +144,9 @@ struct World: Sendable {
         facts.tasks == 0 && game.eggs.isEmpty && game.creatures.isEmpty && !game.gifts.contains(Game.starterGift)
     }
 
-    /// The starter egg waits and there is a star to hatch it: the Pet tab's dot.
-    var starterReady: Bool { game.starterEgg != nil && balance >= Game.feedCost }
+    /// The starter egg has something to do on the Pet tab, which has a dot: its box to open, or
+    /// a star to hatch it.
+    var starterReady: Bool { game.starterEgg.map { $0.species == nil || balance >= Game.feedCost } ?? false }
 
     func dayView(_ date: DateKey, filter: GoalFilter?, holding: [String: Bool] = [:]) -> DayView {
         DayView(tasks: log.tasks(on: date), completed: log.day(date).completed, goals: goals, filter: filter, missions: true, holding: holding)

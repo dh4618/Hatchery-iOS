@@ -98,11 +98,12 @@ public enum Achievements {
         }.map(\.id)
     }
 
-    /// An earned egg not yet arrived: the achievement, and the pet it brings.
+    /// An earned egg not yet arrived: the achievement, and the pet it brings; nil for the
+    /// starter's, still in its blind box.
     public struct Gift: Hashable, Sendable {
         public var id: String
-        public var species: String
-        public init(id: String, species: String) { self.id = id; self.species = species }
+        public var species: String?
+        public init(id: String, species: String?) { self.id = id; self.species = species }
     }
 
     /// A pet not yet had, and the achievement it comes from, if any.
@@ -120,19 +121,21 @@ extension Game {
     public func giftsWaiting(_ facts: Achievements.Facts, from: [String: String] = Sprites.from) -> [Achievements.Gift] {
         let given = Set(gifts)
         let starter = facts.tasks > 0 && !given.contains(Game.starterGift) && eggs.isEmpty && creatures.isEmpty
-            ? [Achievements.Gift(id: Game.starterGift, species: Game.starter)] : []
+            ? [Achievements.Gift(id: Game.starterGift, species: nil)] : []
         return starter + Achievements.earned(facts).filter { !given.contains($0) }.compactMap { id in
             Sprites.speciesIds.first { from[$0] == id }.map { Achievements.Gift(id: id, species: $0) }
         }
     }
 
-    /// The starter egg, while it waits to hatch: given, still an egg.
+    /// The starter egg, until the hatchery's first pet hatches: still in its blind box (no
+    /// species yet), then an egg.
     public var starterEgg: Entry? {
-        gifts.contains(Game.starterGift) ? eggs.first { $0.species == Game.starter } : nil
+        guard gifts.contains(Game.starterGift), creatures.isEmpty else { return nil }
+        return eggs.first { $0.species != nil } ?? eggs.first
     }
 
-    /// Taking an earned egg in: an opened egg of its pet, from scratch, and the achievement
-    /// written down so it never pays again. Nil when it isn't waiting — and when the shelf is
+    /// Taking an earned egg in: an opened egg of its pet, from scratch — the starter's still in
+    /// its blind box — and the achievement written down so it never pays again. Nil when it isn't waiting — and when the shelf is
     /// full, which is how it waits on the doorstep until a hatch makes room.
     public func acceptingGift(_ id: String, eggId: String, facts: Achievements.Facts,
                               from: [String: String] = Sprites.from) -> Game? {
@@ -141,8 +144,6 @@ extension Game {
         var next = self
         next.eggs.append(Entry(id: eggId, species: gift.species, progress: 0))
         next.gifts.append(id)
-        // The starter goes on show at once, so the Pet tab's hatch button is waiting for it.
-        if id == Game.starterGift { next.activeId = eggId }
         return next
     }
 
