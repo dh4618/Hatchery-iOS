@@ -10,6 +10,7 @@ struct PetPage: View {
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
     @State private var tada: Tada?
+    @State private var peek = Peek()
     private static let top = "top"
     private static let collection = "collection"
 
@@ -36,7 +37,7 @@ struct PetPage: View {
                             FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
                             FeedingCard()
                             FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6).id(Self.collection)
-                            CollectionGrid()
+                            CollectionGrid(peek: $peek)
                             FieldLabel(text: lang.t("game.album")).padding(.top, 20).padding(.bottom, 6)
                             AlbumList()
                         }
@@ -45,12 +46,21 @@ struct PetPage: View {
                     .padding(.bottom, 30)
                     .id(Self.top)
                 }
+                .coordinateSpace(.named(Peek.space))
                 // Up to the Feeding card, at once rather than gliding: a hatching or an opened box
                 // covers the page meanwhile, and is gone to show the pet on show there and in its room.
                 .onChange(of: model.roomCalls) { page.scrollTo(Self.top, anchor: .top) }
                 .onAppear { if model.showCollection { page.scrollTo(Self.collection, anchor: .top) } }
             }
         }
+        // A tap anywhere closes a pet's hint, and still does whatever else it does. Judged just
+        // after, so that a tap on another greyed-out pet has moved the hint there by then.
+        .simultaneousGesture(TapGesture().onEnded {
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(50))
+                if Date().timeIntervalSince(peek.tapped) > 0.3 { peek.unmet = nil }
+            }
+        }, including: peek.unmet == nil ? .subviews : .all)
         .overlay {
             if let unboxed = model.unboxed {
                 UnboxView(unboxed: unboxed) { model.unboxed = nil }
@@ -335,8 +345,7 @@ private struct CollectionGrid: View {
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
-    /// The greyed-out pet whose card is open, if any.
-    @State private var peek: Achievements.Unmet?
+    @Binding var peek: Peek
 
     var body: some View {
         let game = world.game
@@ -403,43 +412,52 @@ private struct CollectionGrid: View {
                 }
             }
             // Every pet not yet met, greyed out: its shape and nothing else. Tapping one says
-            // only what it would take to meet it — for a pet from a hidden achievement, a hint.
+            // only what it would take to meet it, in a bubble over its card.
             ForEach(world.dex, id: \.species) { unmet in
-                Button { peek = unmet } label: {
+                Button { peek.tap(unmet) } label: {
                     PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 56, fit: .canvas, tint: palette.mutedHex)
                         .opacity(0.45)
                         .padding(6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .pixelCard()
+                        .overlay { if peek.unmet?.species == unmet.species { PixelFrame().fill(palette.muted) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .anchorPreference(key: PeekedCard.self, value: .bounds) { peek.unmet?.species == unmet.species ? $0 : nil }
                 .accessibilityLabel(lang.t("dex.unknown"))
+                .accessibilityValue(peek.unmet?.species == unmet.species ? hint(unmet) : "")
             }
         }
-        .sheet(isPresented: Binding(get: { peek != nil }, set: { if !$0 { peek = nil } })) {
-            if let unmet = peek {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 16) {
-                        PixelView(sprite: Sprites.sprite(unmet.species, .adult).silhouette, size: 72, fit: .canvas, tint: palette.mutedHex)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(lang.t("game.unknownName")).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
-                            Text(lang.t(unmet.from.map { "hint.\($0)" } ?? "dex.fromEgg"))
-                                .font(palette.ui(14)).foregroundStyle(palette.ink)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+        .overlayPreferenceValue(PeekedCard.self) { card in
+            GeometryReader { grid in
+                let y: CGFloat = grid.frame(in: .named(Peek.space)).minY
+                ZStack(alignment: .topLeading) {
+                    if let unmet = peek.unmet, let card {
+                        HintBubble(text: hint(unmet), card: grid[card], top: -y) { peek.unmet = nil }
+                            .id(unmet.species)
+                            .transition(.opacity)
+                            // Scrolling closes it.
+                            .onChange(of: y) { if !model.holdHint { peek.unmet = nil } }
                     }
-                    Button { peek = nil } label: {
-                        Text(lang.t("common.close")).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(QuietButtonStyle())
                 }
-                .padding(20)
-                .presentationDetents([.height(200)])
-                .presentationBackground(palette.surface)
+                .animation(.easeOut(duration: 0.15), value: peek.unmet?.species)
             }
         }
+        // Over what comes after the grid, when a bubble is under the last row.
+        .zIndex(1)
+        .task(id: peek) {
+            guard peek.unmet != nil, !model.holdHint else { return }
+            try? await Task.sleep(for: .seconds(Peek.shown))
+            if !Task.isCancelled { peek.unmet = nil }
+        }
+        .onAppear { if model.holdHint { peek.unmet = world.dex.first { $0.from != nil } } }
+    }
+
+    /// What it would take to meet it: a hint, for a pet from a hidden achievement.
+    private func hint(_ unmet: Achievements.Unmet) -> String {
+        lang.t(unmet.from.map { "hint.\($0)" } ?? "dex.fromEgg")
     }
 }
 

@@ -22,6 +22,7 @@ import HatcheryStore
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
 ///     -collection 1           the Pet tab scrolled down to the collection
+///     -hint 1                 with -collection: the hint of a pet not yet met, held on screen
 ///     -unbox 1                a blind box just opened, over the Pet tab (bag: its bag not torn yet)
 ///     -noRoom 1               with -rooms: an egg that can't hatch, every room full
 ///     -undo 1                "Call the plumber" just deleted, the Undo bar held on screen
@@ -76,6 +77,7 @@ enum Demo {
             }
         }
         model.showCollection = defaults.bool(forKey: "collection")
+        model.holdHint = defaults.bool(forKey: "hint")
         // The unopened blind box, opened: its egg hovers until a tap, or the bag waits for one.
         if let unbox = defaults.string(forKey: "unbox") {
             model.open("e-new", pick: 7)
