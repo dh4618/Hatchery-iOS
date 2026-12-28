@@ -17,14 +17,17 @@
 public struct Sprite: Hashable, Sendable {
     public var w: Int
     public var h: Int
+    /// The column the middle of its head is in, for a lopsided pet (Mocha's handle, say): one
+    /// whose head isn't in the middle of what it draws. Nil when it is.
+    public var headX: Int?
     /// "#RRGGBB" for creatures. The glyphs use "currentColor": the colour of whatever they
     /// are drawn in, so one star serves every theme.
     public var palette: [String]
     /// Each animation's frames, by name; a frame is one string per row.
     public var animations: [String: [[String]]]
 
-    public init(w: Int, h: Int, palette: [String], animations: [String: [[String]]]) {
-        self.w = w; self.h = h; self.palette = palette; self.animations = animations
+    public init(w: Int, h: Int, headX: Int? = nil, palette: [String], animations: [String: [[String]]]) {
+        self.w = w; self.h = h; self.headX = headX; self.palette = palette; self.animations = animations
     }
 
     /// A single drawing: a glyph.
@@ -90,10 +93,19 @@ public enum Sprites {
     /// Where a heart appears when you pet a creature: the middle of the top of what it
     /// draws, in the sprite's own pixels. Always measured on the still frame, so the heart
     /// does not twitch with a blink, and on whole pixels — a centre between two pixels is
-    /// rounded right, as the hand-measured table this replaced did.
+    /// rounded right, as the hand-measured table this replaced did. A lopsided pet's art says
+    /// where its head is (`headX`).
     public static func headAnchor(_ sprite: Sprite) -> (x: Int, y: Int) {
         let box = contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         let centre = Double(box.x) + Double(box.w - 1) / 2
-        return (Int((centre).rounded(.toNearestOrAwayFromZero)), box.y)
+        return (sprite.headX ?? Int((centre).rounded(.toNearestOrAwayFromZero)), box.y)
+    }
+
+    /// The middle of its head from the left, not rounded to a pixel: where the pointer over the
+    /// pet on show goes.
+    public static func headMiddle(_ sprite: Sprite) -> Double {
+        if let x = sprite.headX { return Double(x) + 0.5 }
+        let box = contentBox(sprite.rows, w: sprite.w, h: sprite.h)
+        return Double(box.x) + Double(box.w) / 2
     }
 }

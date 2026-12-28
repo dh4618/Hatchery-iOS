@@ -170,13 +170,15 @@ def read_manifest(problems):
         if key not in m:
             problems.add(where, f'needs "{key}"')
     # A species is its name, or { "id": name, "tier": "common" | "rare" | "legendary",
-    # "from": achievement, "floats": true, "archived": true, "nocturnal": true }; with no tier
-    # it is common, and
+    # "from": achievement, "floats": true, "archived": true, "nocturnal": true,
+    # "head": { stage: column } }; with no tier it is common, and
     # with no "from" it comes out of the store's eggs. A pet with "from" comes only from that
     # hidden achievement. One that "floats" may hover above the floor. An "archived" pet is
     # found no more — no egg holds one and it is not among the pets still to meet — but one
     # already had is kept, so its drawings stay. A "nocturnal" pet sleeps by day, not by night.
-    ids, tiers, sources, floats, archived, nocturnal = [], {}, {}, set(), [], []
+    # "head" is for a lopsided pet, at the stages where its head isn't in the middle of what it
+    # draws: the column its middle is in, counted from 0.
+    ids, tiers, sources, floats, archived, nocturnal, heads = [], {}, {}, set(), [], [], {}
     for entry in m.get('species', []):
         sid, tier = (entry, 'common') if isinstance(entry, str) else (entry.get('id', ''), entry.get('tier', 'common'))
         if tier not in TIERS:
@@ -192,6 +194,10 @@ def read_manifest(problems):
         if not isinstance(entry, str):
             if entry.get('floats') is True:
                 floats.add(sid)
+            for stage, column in entry.get('head', {}).items():
+                if stage not in m.get('stages', []) or type(column) is not int or not 0 <= column < m.get('cell', 0):
+                    problems.add(where, f'"{sid}": "head" gives a stage the column its head is in the middle of, from 0')
+                heads[(sid, stage)] = column
             if entry.get('nocturnal') is True:
                 nocturnal.append(sid)
             if entry.get('archived') is True:
@@ -201,7 +207,7 @@ def read_manifest(problems):
         ids.append(sid)
         tiers[sid] = tier
     m['species'], m['tiers'], m['from'], m['floats'], m['archived'] = ids, tiers, sources, floats, archived
-    m['nocturnal'] = nocturnal
+    m['nocturnal'], m['heads'] = nocturnal, heads
     for word in m.get('species', []) + m.get('stages', []):
         if not NAME.match(word):
             problems.add(where, f'"{word}": use lowercase letters, digits and underscores')
@@ -356,6 +362,8 @@ def fingerprint(manifest, creatures):
         model.append(manifest['archived'])
     if manifest['nocturnal']:
         model.append({'nocturnal': manifest['nocturnal']})
+    if manifest['heads']:
+        model.append({'heads': [[s, t, x] for (s, t), x in sorted(manifest['heads'].items())]})
     return hashlib.sha256(json.dumps(model, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -400,6 +408,7 @@ def swift_creatures(manifest, creatures, mark):
             c = creatures[(s, t)]
             out += ['', f'    static let {camel(s, t)} = Sprite(',
                     f'        w: {c["w"]},', f'        h: {c["h"]},',
+                    *([f'        headX: {manifest["heads"][(s, t)]},'] if (s, t) in manifest['heads'] else []),
                     f'        palette: [{", ".join(json.dumps(p) for p in c["palette"])}],',
                     '        animations: [']
             for name, frames in c['animations']:
@@ -459,6 +468,7 @@ def kotlin_creatures(manifest, creatures, mark):
             c = creatures[(s, t)]
             out += ['', f'    private fun {camel(s, t)}() = Sprite(',
                     f'        w = {c["w"]},', f'        h = {c["h"]},',
+                    *([f'        headX = {manifest["heads"][(s, t)]},'] if (s, t) in manifest['heads'] else []),
                     f'        palette = listOf({", ".join(json.dumps(p) for p in c["palette"])}),',
                     '        animations = mapOf(']
             for name, frames in c['animations']:

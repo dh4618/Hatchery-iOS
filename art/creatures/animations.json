@@ -22,6 +22,8 @@
     {"id": "lune", "tier": "legendary", "nocturnal": true},
     {"id": "eggo", "tier": "common"},
     {"id": "ringo", "tier": "legendary", "floats": true, "nocturnal": true},
+    {"id": "mocha", "tier": "rare", "nocturnal": true, "head": {"kid": 10, "young": 9, "adult": 13}},
+    {"id": "rasher", "tier": "common", "head": {"adult": 10}},
     {"id": "fox", "tier": "common", "archived": true},
     {"id": "frog", "tier": "common", "archived": true},
     {"id": "cat", "tier": "common", "archived": true}

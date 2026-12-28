@@ -113,6 +113,16 @@ In the apps a floating pet hovers instead of bobbing — 0, up one, up two, up o
 a step every 0.4 seconds — and is not hopped when petted (`PetMotion.hover`). Cloudlet, Wobbly,
 Puff, Lumi and Ringo float.
 
+### Lopsided pets
+
+The heart, the zzz and the pointer over the pet on show go over the middle of what a pet draws.
+Where that isn't its head — a mug with a handle, sparkles to one side — say which column the
+middle of its head is in, counted from 0, for each stage that needs it:
+
+```json
+{ "id": "mocha", "tier": "rare", "head": { "kid": 10, "young": 9, "adult": 13 } }
+```
+
 ### Pets that sleep by day
 
 With **Pets can sleep** on (Preferences, in each app), a pet sleeps through its sleeping hours:
