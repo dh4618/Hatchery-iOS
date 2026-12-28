@@ -1,0 +1,46 @@
+# Sends main to TestFlight. Only ever by hand: from the Actions tab, or by asking Claude.
+#
+# This repository is public, so the Apple key is kept where only this can reach it: in the
+# "testflight" environment, which lets nothing but main use its secrets. A pull request can't
+# start this, and the key is handed only to the step that uploads, after everything is built.
+# Setting it up: "Sending it to TestFlight from GitHub" in the README.
+
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: The Firebase settings
+        env:
+          GOOGLE_SERVICE_INFO: ${{ secrets.GOOGLE_SERVICE_INFO }}
+        run: |
+          printf '%s\n' "$GOOGLE_SERVICE_INFO" > Hatchery/GoogleService-Info.plist
+          test "$(plutil -extract BUNDLE_ID raw Hatchery/GoogleService-Info.plist)" = io.github.dh4618.hatchery \
+            || { echo "GOOGLE_SERVICE_INFO is missing, or isn't this app's file"; exit 1; }
+      - name: Build
+        run: scripts/testflight.sh archive
+      - name: Sign and upload
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: scripts/testflight.sh upload
