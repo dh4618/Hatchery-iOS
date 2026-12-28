@@ -301,9 +301,9 @@ private struct DayBody: View {
     var body: some View {
         if date == world.today && world.game.starterEgg != nil { StarterCard().padding(.top, 14) }
         if view.tasks.isEmpty && world.awaitingFirstTask {
-            // A new hatchery: the egg it is about to get, faded, and what brings it.
+            // A new hatchery: the blind box it is about to get, faded, and what brings it.
             VStack(spacing: 4) {
-                PixelView(sprite: Sprites.sprite(Game.starter, .egg), size: 76).opacity(0.4).padding(.bottom, 14)
+                EggBoxView(height: 96).opacity(0.4).padding(.bottom, 14)
                 Text(lang.t("starter.empty"))
                     .font(palette.ui(16, weight: .semibold))
                     .foregroundStyle(palette.ink)
@@ -402,8 +402,9 @@ private struct AddButton: View {
     }
 }
 
-/// The starter egg's signpost, on today while it waits: what earns the star to hatch it, then,
-/// once there is one, the way to the Pet tab, where the hatch button is. Gone once it hatches.
+/// The starter egg's signpost, on today while it waits: the way to its blind box on the Pet tab;
+/// once that is open, what earns the star to hatch it; and once there is one, the way back, to
+/// the hatch button. Gone once it hatches.
 private struct StarterCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.world) private var world
@@ -412,17 +413,19 @@ private struct StarterCard: View {
 
     var body: some View {
         if let egg = world.game.starterEgg {
-            let ready = world.balance >= Game.feedCost
+            let shut = egg.species == nil
+            let ready = shut || world.balance >= Game.feedCost
+            let step = shut ? "open" : ready ? "ready" : "earn"
             Button {
                 guard ready else { return }
                 model.select(egg.id)
                 model.tab = .pet
             } label: {
                 HStack(spacing: 12) {
-                    PixelView(sprite: Sprites.sprite(Game.starter, .egg), size: 36)
+                    if shut { EggBoxView(height: 36) } else { PixelView(sprite: Sprites.sprite(egg.species, .egg), size: 36) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(lang.t(ready ? "starter.ready" : "starter.earn")).font(palette.ui(14, weight: .semibold)).foregroundStyle(palette.ink)
-                        Text(lang.t(ready ? "starter.readySub" : "starter.earnSub")).font(palette.ui(12)).foregroundStyle(palette.muted)
+                        Text(lang.t("starter.\(step)")).font(palette.ui(14, weight: .semibold)).foregroundStyle(palette.ink)
+                        Text(lang.t("starter.\(step)Sub")).font(palette.ui(12)).foregroundStyle(palette.muted)
                     }
                     Spacer(minLength: 0)
                     if ready {

@@ -104,6 +104,7 @@ shot pet-dark -tab pet -theme dark
 shot pet-garden -tab pet -rooms 1
 shot pet-garden-night -tab pet -rooms 1 -theme dark
 shot pet-collection -tab pet -rooms 1 -collection 1
+shot pet-boxes -tab pet -theme dark -boxes 1
 shot pet-hint -tab pet -rooms 1 -collection 1 -hint 1
 shot pet-hint-dark -tab pet -rooms 1 -collection 1 -hint 1 -theme dark
 shot unbox-bag -tab pet -unbox bag
@@ -126,6 +127,8 @@ rm -f "$OUT/keyboard-tip.png" "$OUT/keyboard-tip.log"
 shot category-form -categoryForm 1
 shot first-day -fresh 1
 shot first-gift -fresh 1 -firstStep gift
+shot first-box -fresh 1 -firstStep box
+shot first-box-pet -fresh 1 -firstStep box -tab pet
 shot first-egg -fresh 1 -firstStep egg
 shot first-ready -fresh 1 -firstStep ready
 shot first-plans -fresh 1 -tab missions

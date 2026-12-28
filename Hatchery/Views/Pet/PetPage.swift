@@ -31,6 +31,7 @@ struct PetPage: View {
                         RoomStatus()
                         // Clear of the room, whether or not the line above is there.
                         Color.clear.frame(height: 16)
+                        BoxCard().padding(.horizontal, 20).padding(.bottom, 16)
                         MovedNote().padding(.horizontal, 20).padding(.bottom, 16)
                         PetNote().padding(.horizontal, 20).padding(.bottom, 16)
                         VStack(alignment: .leading, spacing: 0) {
@@ -78,6 +79,7 @@ struct PetPage: View {
             if !model.showUnseen(), let game = try? model.world().game, let id = game.activeId {
                 model.viewingScene = game.homeOf(id)
             }
+            model.showBox()
         }
         .sheet(isPresented: Binding(get: { model.noRoomToHatch }, set: { model.noRoomToHatch = $0 })) {
             NoRoomSheet()
@@ -97,6 +99,34 @@ struct PetPage: View {
                 }
                 return
             }
+        }
+    }
+}
+
+/// The blind boxes still shut, first on the page and nowhere else until they are opened, one at
+/// a time, the first bought first.
+private struct BoxCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let boxes = world.game.eggs.filter { $0.species == nil }
+        if let next = boxes.first {
+            HStack(spacing: 14) {
+                EggBoxView(height: 72)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(boxes.count == 1 ? lang.t("box.one") : lang.t("box.many", ["n": "\(boxes.count)"]))
+                        .font(palette.pixel(17, weight: .semibold))
+                        .foregroundStyle(palette.ink)
+                    Text(lang.t("box.inside")).font(palette.ui(12)).foregroundStyle(palette.muted)
+                }
+                Spacer(minLength: 0)
+                Button(lang.t("game.open")) { model.open(next.id) }
+                    .buttonStyle(FilledButtonStyle(size: 15, pixel: true))
+            }
+            .pixelCard(on: true, padding: 14)
         }
     }
 }
@@ -349,7 +379,8 @@ private struct CollectionGrid: View {
 
     var body: some View {
         let game = world.game
-        let rows = game.collection
+        // What is still in its blind box is not here yet: it has a card of its own (BoxCard).
+        let rows = game.collection.filter { $0.species != nil }
         if !rows.isEmpty {
             Hint(text: lang.t("game.collectionHint")).padding(.bottom, 8)
         }
@@ -365,8 +396,7 @@ private struct CollectionGrid: View {
                 .background(palette.accentSoft, in: RoundedRectangle(cornerRadius: 12))
                 .padding(.bottom, 10)
         }
-        // Every card is a square, whatever is under its picture — a tier, "Fully grown", an Open
-        // button or nothing — so the grid reads as a grid; the picture and what is under it sit
+        // Every card is a square, whatever is under its picture — a tier, a name or nothing — so the grid reads as a grid; the picture and what is under it sit
         // together in the middle.
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
             ForEach(rows) { row in
@@ -393,22 +423,6 @@ private struct CollectionGrid: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(world.creatureName(species, lang)) · \(lang.t("tier.\((row.tier ?? .common).rawValue)")) · \(lang.t("stage.\(row.stage.rawValue)"))")
                     .accessibilityAddTraits(on ? .isSelected : [])
-                } else {
-                    // Holds the Open button, so it is a plain card: a button inside a button
-                    // is not a thing.
-                    VStack(spacing: 3) {
-                        EggBoxView(height: 60)
-                        Button { model.open(row.id) } label: {
-                            Label(lang.t("game.open"), systemImage: "sparkles").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(QuietButtonStyle())
-                    }
-                    .padding(6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .aspectRatio(1, contentMode: .fit)
-                    .pixelCard()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(lang.t("game.unopened"))
                 }
             }
             // Every pet not yet met, greyed out: its shape and nothing else. Tapping one says

@@ -219,7 +219,7 @@ struct ParityTests {
             facts.tasks = 0
             #expect(GiftsFixture.FactsShape(streak: facts.streak, project: facts.project, daily: facts.daily) == c.facts, "case \(n): facts")
             #expect(Achievements.earned(facts) == c.earned, "case \(n): earned")
-            #expect(g.giftsWaiting(facts, from: c.from).map { GiftsFixture.GiftShape(id: $0.id, species: $0.species) } == c.waiting, "case \(n): waiting")
+            #expect(g.giftsWaiting(facts, from: c.from).map { GiftsFixture.GiftShape(id: $0.id, species: $0.species ?? "") } == c.waiting, "case \(n): waiting")
             for a in c.accepted {
                 let next = g.acceptingGift(a.id, eggId: "gift", facts: facts, from: c.from)
                 #expect(next.map { GameShape($0).eggs } == a.eggs, "case \(n): accepting \(a.id) — eggs")

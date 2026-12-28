@@ -42,7 +42,7 @@ pictures, used everywhere so that a name is the same in both apps and in the cod
 
 One box for every pet, so no egg is drawn into it:
 
-- `box/egg_box.png` (32×36) is the box shut, for the store and the collection.
+- `box/egg_box.png` (32×36) is the box shut, for the store and the Pet tab.
 - `box/unbox_back.png` and `box/unbox_front.png` (624×58) are its opening: thirteen frames of
   48×58 side by side. The back is the glow and the inside of the foil bag; the front is the box,
   the bag, the strip torn off it and the sparkles. The app draws the pet's own egg between them.

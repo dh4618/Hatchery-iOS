@@ -103,11 +103,14 @@ public struct Game: Codable, Hashable, Sendable {
     public static let stageAt = stageSteps.reduce(into: [0]) { $0.append($0.last! + $1) }
     /// What one meal costs. A star buys a step of growth.
     public static let feedCost = 1
-    /// The first pet of every new hatchery: its egg is given for the first task added
-    /// (Achievements.swift), and hatches on a single star whatever its tier's pacing, so the
-    /// first thing a new account learns, a task's star hatching an egg, happens at once.
+    /// The first pet of every new hatchery, from before its egg came in a blind box: still
+    /// hatches on a single star whatever its tier's pacing.
     public static let starter = "dumpling"
-    /// What the starter egg is written down as in `gifts`, so it is given only once.
+    /// The starter egg, as written down in `gifts` so it is given only once: every new
+    /// hatchery's first blind box, for the first task added (Achievements.swift). Rare pets
+    /// being locked until others are adults, it always holds a Common one; and it hatches on a
+    /// single star (`openingEgg`), so the first thing a new account learns, a box, an egg and a
+    /// task's star hatching it, happens at once.
     public static let starterGift = "starter"
 
     /// The completed-task count when the hatchery first ran. Stars are earned above it,
@@ -311,7 +314,12 @@ public struct Game: Codable, Hashable, Sendable {
     public func openingEgg(_ id: String, pick: Int, tiers: [String: String] = Sprites.tiers, from: [String: String] = Sprites.from) -> Game? {
         guard let i = eggs.firstIndex(where: { $0.id == id }), eggs[i].species == nil else { return nil }
         var next = self
-        next.eggs[i].species = rolled(pick, tiers: tiers, from: from)
+        let species = rolled(pick, tiers: tiers, from: from)
+        next.eggs[i].species = species
+        // The starter's box, a new hatchery's first, holds an egg one star from hatching.
+        if gifts.contains(Game.starterGift), creatures.isEmpty, eggs.allSatisfy({ $0.species == nil }) {
+            next.eggs[i].progress = Game.stageAt(Tier.of(species, tiers: tiers), species: species)[1] - 1
+        }
         return next
     }
 
