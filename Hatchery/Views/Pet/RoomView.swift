@@ -160,7 +160,7 @@ struct RoomView: View {
         let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
         let arrow = Sprites.pointer
         let left: CGFloat = CGFloat(place.centre) * width - CGFloat(Room.sprite) / 2 * s + place.dx * s
-        let middle: CGFloat = left + CGFloat(box.x * 2 + box.w) * s / 2
+        let middle: CGFloat = left + CGFloat(Sprites.headMiddle(sprite)) * s
         let x: CGFloat = middle - CGFloat(arrow.w) * s / 2
         let bob: CGFloat = reduceMotion ? 0 : PetMotion.hover(0, at: now.timeIntervalSinceReferenceDate)
         let y: CGFloat = (CGFloat(place.top + box.y - arrow.h - 3) + bob) * s

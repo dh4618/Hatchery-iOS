@@ -238,6 +238,8 @@ struct ParityTests {
             let sprite = Sprites.sprite(c.species, Stage(rawValue: c.stage)!)
             let box = Sprites.contentBox(sprite.rows, w: sprite.w, h: sprite.h)
             #expect(SpriteCase.Box(x: box.x, y: box.y, w: box.w, h: box.h) == c.box, "\(c.species)/\(c.stage) box")
+            // The prototype puts it in the middle of the drawing: a lopsided pet's art says better.
+            guard sprite.headX == nil else { continue }
             let head = Sprites.headAnchor(sprite)
             #expect(SpriteCase.Head(x: head.x, y: head.y) == c.head, "\(c.species)/\(c.stage) head")
         }

@@ -408,7 +408,7 @@ struct PlacementTests {
 struct ArtTests {
     // Cheap to check, and easy to get wrong when the art is regenerated from the drawings.
     @Test func everySpriteIsWhole() {
-        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo", "fox", "frog", "cat"])
+        #expect(Sprites.speciesIds == ["dumpling", "cloudlet", "pebble", "ember", "sprig", "moonmoth", "puddi", "inky", "starling", "duo", "wobbly", "cap", "lotl", "pip", "toast", "blip", "puff", "lumi", "lune", "eggo", "ringo", "mocha", "rasher", "fox", "frog", "cat"])
         #expect(Set(Sprites.creatures.keys) == Set(Sprites.speciesIds), "drawings for every species, and no more")
         for species in Sprites.speciesIds {
             for stage in Stage.allCases {
@@ -436,6 +436,16 @@ struct ArtTests {
         }
         #expect(Sprites.sprite("nope", .adult) == Sprites.mysteryEgg, "an unknown species is the mystery egg")
         #expect(!Sprites.star.hasAltFrame)
+    }
+
+    // The heart, the zzz and the pointer go over a lopsided pet's head, not over the middle of
+    // its handle or its sparkles.
+    @Test func aLopsidedPetsArtSaysWhereItsHeadIs() {
+        let mug = Sprites.sprite("mocha", .young)
+        #expect(Sprites.headAnchor(mug).x == 9 && Sprites.headMiddle(mug) == 9.5)
+        #expect(Sprites.headAnchor(Sprites.sprite("mocha", .adult)).x == 13)
+        #expect(Sprites.headAnchor(Sprites.sprite("rasher", .adult)).x == 10)
+        #expect(Sprites.headMiddle(Sprites.sprite("dumpling", .adult)) == 12, "the middle of what it draws")
     }
 
     // The sixteen pairs that were measured by hand before the anchor was derived.
