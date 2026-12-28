@@ -196,6 +196,35 @@ in the repository; Xcode keeps it on your Mac.
    yourself, with the Apple ID your iPhone uses. Then install **TestFlight** from the App
    Store on the phone and accept the invitation.
 
+#### Sending it to TestFlight from GitHub
+
+Once the app is in App Store Connect (step 5), GitHub can do step 6: the *TestFlight*
+workflow builds `main`, signs it and uploads it, with the date as its build number. It runs
+only when started by hand. Setting it up, once:
+
+1. **A place for the keys.** In this repository on GitHub: **Settings → Environments → New
+   environment**, named `testflight`. Under **Deployment branches and tags** choose
+   **Selected branches and tags** and add `main`. The repository is public, and this is what
+   keeps the keys from every other branch.
+2. **An Apple key.** In App Store Connect: **Users and Access → Integrations → App Store
+   Connect API → Team Keys → +**. Name it `GitHub`, with **Admin** access, which signing
+   without a Mac of your own needs. Download the `.p8` file: Apple offers it once.
+3. **Five secrets**, in the `testflight` environment under **Environment secrets**:
+
+   | Name | What it is |
+   |---|---|
+   | `ASC_KEY_P8` | the whole text of the `.p8` file |
+   | `ASC_KEY_ID` | the key's **Key ID**, in the list of keys |
+   | `ASC_ISSUER_ID` | the **Issuer ID**, above the list of keys |
+   | `APPLE_TEAM_ID` | the **Team ID**, at [developer.apple.com/account](https://developer.apple.com/account) under Membership details |
+   | `GOOGLE_SERVICE_INFO` | the whole text of your `GoogleService-Info.plist` |
+
+4. **Send one.** **Actions → TestFlight → Run workflow**, on `main`.
+
+An Admin key can do nearly anything in your App Store Connect account. Keep the `.p8` file
+somewhere safe or delete it, and if it is ever seen by someone else, **revoke** it on the page
+it came from.
+
 For Sign in with Apple to also be revoked when an account is deleted, set up its Services
 ID and key as in step 5 of *Turning on accounts and sync*. Without them, signing in with
 Apple still works.
