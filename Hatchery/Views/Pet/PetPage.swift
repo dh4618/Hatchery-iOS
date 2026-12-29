@@ -2,7 +2,7 @@ import SwiftUI
 import HatcheryStore
 
 /// Where completed tasks turn into something: the room, the one you are feeding, what you
-/// own, and every picture collected. It only ever reads the task log; nothing in here can
+/// own. It only ever reads the task log; nothing in here can
 /// tick a task, which keeps the report and the streak honest while this sits on top.
 struct PetPage: View {
     @Environment(AppModel.self) private var model
@@ -37,10 +37,22 @@ struct PetPage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             FieldLabel(text: lang.t("game.raising")).padding(.top, 2).padding(.bottom, 6)
                             FeedingCard()
-                            FieldLabel(text: lang.t("game.collection")).padding(.top, 20).padding(.bottom, 6).id(Self.collection)
+                            HStack(alignment: .firstTextBaseline) {
+                                FieldLabel(text: lang.t("game.collection"))
+                                Button { model.showAlbum = true } label: {
+                                    Text(lang.t("game.album") + " ›")
+                                        .font(palette.ui(13, weight: .semibold))
+                                        .foregroundStyle(palette.accent)
+                                        // Room for a finger, without moving anything.
+                                        .padding(10)
+                                        .contentShape(Rectangle())
+                                        .padding(-10)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(lang.t("game.album"))
+                            }
+                            .padding(.top, 20).padding(.bottom, 6).id(Self.collection)
                             CollectionGrid(peek: $peek)
-                            FieldLabel(text: lang.t("game.album")).padding(.top, 20).padding(.bottom, 6)
-                            AlbumList()
                         }
                         .padding(.horizontal, 20)
                     }
@@ -472,52 +484,6 @@ private struct CollectionGrid: View {
     /// What it would take to meet it: a hint, for a pet from a hidden achievement.
     private func hint(_ unmet: Achievements.Unmet) -> String {
         lang.t(unmet.from.map { "hint.\($0)" } ?? "dex.fromEgg")
-    }
-}
-
-private struct AlbumList: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.world) private var world
-    @Environment(\.palette) private var palette
-    @Environment(\.lang) private var lang
-
-    var body: some View {
-        let game = world.game
-        let album = game.album
-        if album.isEmpty {
-            EmptyNote(text: lang.t("game.albumEmpty"))
-        } else {
-            // Says which of the two modes the icon is in, so "nothing is ringed" reads as
-            // "the plain egg" rather than as nothing having been set.
-            Hint(text: lang.t(game.icon != nil ? "game.pinHint" : "game.following"))
-            ForEach(album, id: \.species) { row in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text(world.creatureName(row.species, lang)).font(palette.pixel(13, weight: .semibold)).foregroundStyle(palette.muted)
-                        TierBadge(tier: row.tier, size: 14)
-                    }
-                    HStack(spacing: 10) {
-                        ForEach(row.stages, id: \.self) { stage in
-                            let pinned = game.isPinned(row.species, stage)
-                            // Tapping the pinned picture again clears it, or the plain egg
-                            // would be unreachable once anything was pinned.
-                            Button {
-                                if pinned { model.unpin() } else { model.pin(row.species, stage) }
-                            } label: {
-                                PixelView(sprite: Sprites.sprite(row.species, stage), size: 48, fit: .canvas)
-                                    .pixelCard(on: pinned, padding: 8)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(world.creatureName(row.species, lang)) · \(lang.t("stage.\(stage.rawValue)"))")
-                            .accessibilityAddTraits(pinned ? .isSelected : [])
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 10)
-                .hairline()
-            }
-        }
     }
 }
 

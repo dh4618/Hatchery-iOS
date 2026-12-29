@@ -107,6 +107,8 @@ shot pet-collection -tab pet -rooms 1 -collection 1
 shot pet-boxes -tab pet -theme dark -boxes 1
 shot pet-hint -tab pet -rooms 1 -collection 1 -hint 1
 shot pet-hint-dark -tab pet -rooms 1 -collection 1 -hint 1 -theme dark
+shot album -tab pet -album 1
+shot album-dark -tab pet -album 1 -theme dark
 shot unbox-bag -tab pet -unbox bag
 shot unbox -tab pet -unbox 1
 shot hatch-no-room -tab pet -rooms 1 -noRoom 1
