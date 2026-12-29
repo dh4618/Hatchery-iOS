@@ -21,6 +21,7 @@ import HatcheryStore
 ///     -categoryForm 1         the new-category form open, over the Plans tab
 ///     -unseen item           with -rooms: the tulip planter just bought, not yet seen on the
 ///                             Pet tab (room: the Garden just bought)
+///     -album 1                the album open
 ///     -collection 1           the Pet tab scrolled down to the collection
 ///     -hint 1                 with -collection: the hint of a pet not yet met, held on screen
 ///     -unbox 1                a blind box just opened, over the Pet tab (bag: its bag not torn yet)
@@ -78,6 +79,7 @@ enum Demo {
             }
         }
         if defaults.bool(forKey: "boxes") { model.buyEgg() }
+        model.showAlbum = defaults.bool(forKey: "album")
         model.showCollection = defaults.bool(forKey: "collection")
         model.holdHint = defaults.bool(forKey: "hint")
         // The unopened blind box, opened: its egg hovers until a tap, or the bag waits for one.

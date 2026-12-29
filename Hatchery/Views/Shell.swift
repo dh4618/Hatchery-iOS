@@ -89,6 +89,10 @@ struct AppShell: View {
             CategoryFormSheet(draft: draft)
                 .ambient(model: model, world: world, palette: palette, lang: lang)
         }
+        .sheet(isPresented: $model.showAlbum) {
+            AlbumView()
+                .ambient(model: model, world: world, palette: palette, lang: lang)
+        }
         .sheet(isPresented: $model.showSettings) {
             SettingsView()
                 .presenters(inSettings: true)
@@ -120,10 +124,15 @@ struct HeaderBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Cheering(on: cheer) {
-                PixelView(sprite: world.faceSprite, size: 38)
+            // The way to change it: the album, where it is chosen.
+            Button { model.showAlbum = true } label: {
+                Cheering(on: cheer) {
+                    PixelView(sprite: world.faceSprite, size: 38)
+                }
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
             }
-            .frame(width: 40, height: 40)
+            .buttonStyle(.plain)
             .accessibilityLabel(lang.t("game.faceAria"))
             VStack(alignment: .leading, spacing: 0) {
                 Text(lang.t("app.name"))

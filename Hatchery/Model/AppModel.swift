@@ -130,6 +130,8 @@ final class AppModel {
     var showCalendar = false
     /// The daily quest, opened from the star counter.
     var showQuest = false
+    /// The album (AlbumView), over whichever tab is open.
+    var showAlbum = false
     /// Whether the account has fully arrived: until it has, a reward that looks waiting may
     /// only be one whose claim hasn't been read yet.
     var isStoreComplete: Bool { store.isComplete }
