@@ -461,7 +461,7 @@ In the app:
   system's serif, sans and monospaced faces.
 - **Native controls** for the task menu, the date and time pickers and the sheets.
 - **Whole-number pixel scales** everywhere: the pet being fed is 96 points (the prototype's
-  104 is 4⅓ times the art), the collection 72 and the album 48.
+  104 is 4⅓ times the art), the collection 72 and the album 56.
 - **Midnight moves you on.** If you were looking at today when the date changes, you are
   looking at the new today.
 

@@ -58,6 +58,7 @@ private struct AlbumPet: View {
     @Environment(\.world) private var world
     @Environment(\.palette) private var palette
     @Environment(\.lang) private var lang
+    private let size: CGFloat = 56
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -65,6 +66,7 @@ private struct AlbumPet: View {
                 Text(world.creatureName(row.species, lang)).font(palette.pixel(13, weight: .semibold)).foregroundStyle(palette.muted)
                 TierBadge(tier: row.tier, size: 14)
             }
+            // Four squares, sharing the width.
             HStack(spacing: 10) {
                 ForEach(Stage.allCases, id: \.self) { stage in
                     if row.stages.contains(stage) { picture(stage) } else { toCome(stage) }
@@ -83,8 +85,8 @@ private struct AlbumPet: View {
         return Button {
             if pinned { model.unpin() } else { model.pin(row.species, stage) }
         } label: {
-            PixelView(sprite: Sprites.sprite(row.species, stage), size: 48, fit: .canvas)
-                .pixelCard(on: pinned, padding: 8)
+            square(PixelView(sprite: Sprites.sprite(row.species, stage), size: size, fit: .canvas))
+                .pixelCard(on: pinned)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -95,15 +97,21 @@ private struct AlbumPet: View {
     /// A stage not reached yet: its shape, greyed out. Not for an egg, whose pet is a secret
     /// until it hatches.
     private func toCome(_ stage: Stage) -> some View {
-        Group {
+        square(Group {
             if row.stages.count > 1 {
-                PixelView(sprite: Sprites.sprite(row.species, stage).silhouette, size: 48, fit: .canvas, tint: palette.mutedHex)
+                PixelView(sprite: Sprites.sprite(row.species, stage).silhouette, size: size, fit: .canvas, tint: palette.mutedHex)
             } else {
-                Text("?").font(palette.pixel(20, weight: .semibold)).foregroundStyle(palette.muted).frame(width: 48, height: 48)
+                Text("?").font(palette.pixel(22, weight: .semibold)).foregroundStyle(palette.muted)
             }
         }
-        .opacity(0.45)
-        .pixelCard(padding: 8)
+        .opacity(0.45))
+        .pixelCard()
         .accessibilityHidden(true)
+    }
+
+    private func square(_ picture: some View) -> some View {
+        picture
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .aspectRatio(1, contentMode: .fit)
     }
 }
