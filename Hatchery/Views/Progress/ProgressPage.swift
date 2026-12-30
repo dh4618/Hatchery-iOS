@@ -2,9 +2,9 @@ import SwiftUI
 import HatcheryStore
 
 /// How a week or a month went. The day page answers "how is today going"; this answers "have I
-/// actually been doing this". A pet says the good news first (ReportCard); under it, a week
-/// shows every task day by day (WeekGrid), and a month, where that would be too much to read,
-/// how much of each category was done (MonthBars).
+/// actually been doing this". A pet and its ring say the good news first (ReportHero); under
+/// it, a week shows every task day by day (WeekGrid), and a month, where that would be too much
+/// to read, how much of each was done (MonthList).
 ///
 /// Repeats and on-demand tasks are shown differently on purpose. A repeat has a schedule,
 /// so it can be scored. Laundry has none: "3 times this month" is the whole truth about
@@ -42,13 +42,13 @@ struct ProgressPage: View {
                             .opacity(offset == 0 ? 0.35 : 1)
                     }
                     .padding(.vertical, 10)
-                    ReportCard(recap: recap)
+                    ReportHero(recap: recap)
                     if recap.report.all.isEmpty && recap.missions.isEmpty {
                         EmptyNote(text: lang.t("report.empty"), padding: 24)
                     } else if kind == .week {
                         WeekGrid(recap: recap)
                     } else {
-                        MonthBars(recap: recap)
+                        MonthList(recap: recap)
                     }
                 }
                 .padding(.horizontal, 20)
@@ -89,14 +89,65 @@ struct ReportGroup<Content: View>: View {
     }
 }
 
-/// Filled like a pixel block: lit along the top and shaded along the bottom.
-struct Bevelled: View {
+/// A group's name beside its icon, in a ring filled as far as its repeats were done. One with no
+/// repeats has nothing to be a share of: its icon stands on a plain tint.
+struct GroupHeading<Mark: View>: View {
+    let name: String
     let color: Color
-    var edge: CGFloat = 2
+    let done: Int
+    let due: Int
+    /// At the end instead of a share: a mission's "Done".
+    let note: String
+    @ViewBuilder let mark: Mark
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
 
     var body: some View {
-        color
-            .overlay(alignment: .top) { Color.white.opacity(0.22).frame(height: edge) }
-            .overlay(alignment: .bottom) { Color.black.opacity(0.16).frame(height: edge) }
+        HStack(spacing: 11) {
+            Group {
+                if due > 0 {
+                    Ring(done: done, total: due, color: color, width: 4.5) { mark }
+                } else {
+                    ZStack {
+                        Circle().fill(color.opacity(0.12))
+                        mark
+                    }
+                }
+            }
+            .frame(width: 38, height: 38)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(palette.ui(16, weight: .semibold)).foregroundStyle(palette.ink)
+                if due > 0 {
+                    Text(lang.t("report.ofRepeats", ["done": "\(done)", "due": "\(due)"])).font(palette.ui(12)).foregroundStyle(palette.muted)
+                }
+            }
+            Spacer(minLength: 6)
+            if due > 0 { Text("\(Report.percent(done: done, due: due))%").font(palette.ui(17, weight: .semibold)).foregroundStyle(palette.ink) }
+            if !note.isEmpty { Text(note).font(palette.ui(13, weight: .semibold)).foregroundStyle(palette.accent) }
+        }
+        .padding(.bottom, 5)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The heading of a goal's group, or of the tasks with none.
+struct SectionHeading: View {
+    let section: Report.Section
+    @Environment(\.world) private var world
+    @Environment(\.palette) private var palette
+    @Environment(\.lang) private var lang
+
+    var body: some View {
+        let goal = section.goal
+        let mission = goal?.isMission == true
+        let color = world.reportColor(goal, palette)
+        GroupHeading(name: goal?.name ?? lang.t("common.others"), color: color, done: section.done, due: section.due,
+                     note: mission && goal?.isAchieved == true ? lang.t("report.missionDone") : "") {
+            if mission {
+                Image(systemName: "flag").font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
+            } else {
+                GoalMark(icon: goal?.icon, color: color, size: 14)
+            }
+        }
     }
 }

@@ -8,8 +8,8 @@ private let cellSize: CGFloat = 20
 private let cellGap: CGFloat = 4
 private let scoreWidth: CGFloat = 52
 
-/// Every task of the week, a square for each day. Filled against hollow, not two colours: the
-/// difference has to survive being read at a glance.
+/// Every task of the week, with the Day tab's circles, one for each day. Ticked against hollow,
+/// not two colours: the difference has to survive being read at a glance.
 struct WeekGrid: View {
     let recap: Recap
     @Environment(\.world) private var world
@@ -44,26 +44,7 @@ struct WeekGrid: View {
     @ViewBuilder
     private func group(_ section: Report.Section, week: [DateKey]) -> some View {
         let color = world.reportColor(section.goal, palette)
-        HStack(spacing: 8) {
-            Rectangle().fill(color).frame(width: 10, height: 10)
-            Text(section.goal?.name ?? lang.t("common.others"))
-                .font(palette.display(16))
-                .foregroundStyle(palette.ink)
-            Spacer(minLength: 6)
-            if section.due > 0 {
-                Text(lang.t("report.consistency", ["done": "\(section.done)", "due": "\(section.due)",
-                                                   "pct": "\(Report.percent(done: section.done, due: section.due))"]))
-                    .font(palette.mono(12))
-                    .foregroundStyle(palette.muted)
-                    .lineLimit(1)
-            } else if let goal = section.goal, goal.isMission, goal.isAchieved {
-                HStack(spacing: 6) {
-                    PixelView(sprite: Sprites.chestOpen, size: 16, tint: palette.accentHex)
-                    Text(lang.t("report.missionDone")).font(palette.ui(12, weight: .medium)).foregroundStyle(palette.accent)
-                }
-            }
-        }
-        .padding(.bottom, 4)
+        SectionHeading(section: section)
         ForEach(section.repeats, id: \.id) { row in
             line(row.name, marks: week.map { mark(row, $0) }, color: color, muted: false,
                  aria: lang.t("report.dotsAria", ["done": "\(row.done)", "due": "\(row.due)"])) {
@@ -119,16 +100,20 @@ private struct DayCell: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let edge: CGFloat = size > 16 ? 2 : 1.5
+        let line: CGFloat = size > 16 ? 2 : 1.5
         Group {
             switch mark {
-            case .done: Bevelled(color: color, edge: edge)
-            case .missed: Rectangle().strokeBorder(color.opacity(0.55), lineWidth: edge)
+            case .done:
+                ZStack {
+                    Circle().fill(color)
+                    Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .heavy)).foregroundStyle(palette.bg)
+                }
+            case .missed: Circle().strokeBorder(color.opacity(0.45), lineWidth: line)
             case .open:
-                // Each side the same: a dash at both corners and gaps between.
-                let dash = (size - edge) / 5
-                Rectangle().strokeBorder(color.opacity(0.85), style: StrokeStyle(lineWidth: edge, dash: [dash, dash], dashPhase: dash / 2))
-            case .notDue: Rectangle().fill(palette.muted.opacity(0.3)).frame(width: 4, height: 4)
+                // Eight dashes, however small.
+                let dash: CGFloat = .pi * (size - line) / 16
+                Circle().strokeBorder(color, style: StrokeStyle(lineWidth: line, dash: [dash, dash]))
+            case .notDue: Circle().fill(palette.muted.opacity(0.3)).frame(width: 4, height: 4)
             case .blank: Color.clear
             }
         }

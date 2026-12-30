@@ -97,7 +97,7 @@ struct RecapTests {
         #expect(recap(log(ticked(day(-2), 1), ticked(day(-1), 1), ticked(day(0), 1))).record == nil)
     }
 
-    @Test func aRepeatDoneEveryTime() {
+    @Test func aDayFillsWithWhatWasDoneOnIt() {
         let all = Schedule.allDays
         let run = RepeatingTask(id: "run", name: "Run", freq: "weekly", days: [1, 3], createdDate: day(-20))
         let water = RepeatingTask(id: "water", name: "Water", freq: "weekly", days: all, createdDate: day(-20))
@@ -105,7 +105,13 @@ struct RecapTests {
         let days = [day(-3): Day(completed: ["run": true, "water": true]), day(-2): Day(completed: ["water": true]),
                     day(-1): Day(completed: ["run": true, "water": true]), day(0): Day(completed: ["read": true])]
         let r = recap(days, recurring: [run, water, read])
-        #expect(r.everyTime?.id == "run", "water has today to go; once is not every time")
+        #expect(r.days == [Recap.DayFill(date: day(-3), done: 2, total: 2), Recap.DayFill(date: day(-2), done: 1, total: 1),
+                           Recap.DayFill(date: day(-1), done: 2, total: 2), Recap.DayFill(date: day(0), done: 1, total: 2)],
+                "today has water to go; days to come have not come")
+        #expect(r.days.map(\.isFull) == [true, true, true, false])
+        let oneOffs = recap(log(ticked(day(-2), 3)), recurring: [water]).days
+        #expect(oneOffs[1] == Recap.DayFill(date: day(-2), done: 3, total: 4), "a one-off adds, and a missed repeat is still missed")
+        #expect(recap([:]).days.map(\.isFull) == [false, false, false, false], "nothing to do is not everything done")
         #expect(r.percent == 86, "6 of 7")
         #expect(r.ticked == 6)
         #expect(r.report.others?.repeats.first { $0.id == "run" }?.dates == [day(-3), day(-1)])

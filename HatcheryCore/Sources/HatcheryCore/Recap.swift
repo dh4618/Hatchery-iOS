@@ -62,6 +62,15 @@ public struct Recap: Sendable {
         public var was: Int
     }
 
+    /// A day of the period: what was done on it, out of that and the repeats missed. A one-off
+    /// has no schedule to miss, so it only ever adds.
+    public struct DayFill: Hashable, Sendable {
+        public var date: DateKey
+        public var done: Int
+        public var total: Int
+        public var isFull: Bool { total > 0 && done == total }
+    }
+
     public struct Busiest: Hashable, Sendable {
         public var date: DateKey
         public var count: Int
@@ -80,13 +89,13 @@ public struct Recap: Sendable {
     public let ticked: Int
     /// How many more than the period before; nil when not more, or when there was nothing then.
     public let more: Int?
+    /// The period's days so far, in order.
+    public let days: [DayFill]
     /// The one day with the most done; nil when days tie for it.
     public let busiest: Busiest?
     /// Missions achieved in the period, in the order they were.
     public let finished: [Mission]
     public let record: Record?
-    /// The repeat done every time it was due, twice or more: the one due most.
-    public let everyTime: Report.Repeat?
     /// Stars collected from the daily quest, its all-done bonus and mission chests. Days from
     /// before the quest began have none.
     public let stars: Int
@@ -108,13 +117,19 @@ public struct Recap: Sendable {
         more = earlier > 0 && report.ticked > earlier ? report.ticked - earlier : nil
 
         var perDay: [DateKey: Int] = [:]
+        var missed: [DateKey: Int] = [:]
         for s in report.all {
-            for r in s.repeats { for (date, hit) in zip(r.dates, r.dots) where hit { perDay[date, default: 0] += 1 } }
+            for r in s.repeats {
+                for (date, hit) in zip(r.dates, r.dots) {
+                    if hit { perDay[date, default: 0] += 1 } else { missed[date, default: 0] += 1 }
+                }
+            }
             for o in s.oneOffs { for date in o.dates { perDay[date, default: 0] += 1 } }
         }
         let most = perDay.values.max() ?? 0
-        let days = perDay.filter { $0.value == most }.keys
-        busiest = most >= Recap.busiestFrom && days.count == 1 ? Busiest(date: days.first!, count: most) : nil
+        let busy = perDay.filter { $0.value == most }.keys
+        busiest = most >= Recap.busiestFrom && busy.count == 1 ? Busiest(date: busy.first!, count: most) : nil
+        days = period.dates.map { DayFill(date: $0, done: perDay[$0] ?? 0, total: (perDay[$0] ?? 0) + (missed[$0] ?? 0)) }
 
         let within = { (d: DateKey) in d >= period.start && d <= period.last }
         let all = goals.filter(\.isMission).compactMap { g -> (mission: Mission, touched: Bool)? in
@@ -136,10 +151,6 @@ public struct Recap: Sendable {
         finished = all.map(\.mission).filter { $0.finished.map(within) == true }.stableSorted { $0.finished! < $1.finished! }
 
         record = Recap.record(log.days, period: period)
-
-        var best: Report.Repeat?
-        for r in report.all.flatMap(\.repeats) where r.done == r.due && r.due >= 2 && r.due > (best?.due ?? 0) { best = r }
-        everyTime = best
 
         let paid = { (at: Int) in Quest.milestones.first { $0.at == at }?.stars ?? 0 }
         stars = game.claims.filter { within($0.key) }.values.joined().reduce(0) { $0 + paid($1) }
