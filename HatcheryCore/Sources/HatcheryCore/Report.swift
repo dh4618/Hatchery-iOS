@@ -13,6 +13,8 @@ public struct Report: Sendable {
         public var time: String?
         /// One per day it was due, in date order: done or not.
         public var dots: [Bool]
+        /// The day of each dot.
+        public var dates: [DateKey] = []
         public var done: Int
         public var due: Int
     }
@@ -22,6 +24,8 @@ public struct Report: Sendable {
         public var key: String
         public var name: String
         public var count: Int
+        /// The days it was done, in date order.
+        public var dates: [DateKey] = []
     }
 
     public struct Section: Hashable, Sendable {
@@ -37,6 +41,14 @@ public struct Report: Sendable {
     public var sections: [Section]
     /// Tasks with no goal we can find, if there were any.
     public var others: Section?
+
+    /// Every section, "Others" last.
+    public var all: [Section] { sections + (others.map { [$0] } ?? []) }
+    /// Everything ticked: each time a repeat was done, and every one-off.
+    public var ticked: Int { all.reduce(0) { n, s in n + s.done + s.oneOffs.reduce(0) { $0 + $1.count } } }
+    /// Every repeat, scored together.
+    public var done: Int { all.reduce(0) { $0 + $1.done } }
+    public var due: Int { all.reduce(0) { $0 + $1.due } }
 
     private struct Bucket {
         var repeats: [Repeat] = []
@@ -64,11 +76,12 @@ public struct Report: Sendable {
                 if task.isRecurring {
                     if let i = b.repeatIndex[task.id] {
                         b.repeats[i].dots.append(done)
+                        b.repeats[i].dates.append(ds)
                         b.repeats[i].due += 1
                         if done { b.repeats[i].done += 1 }
                     } else {
                         b.repeatIndex[task.id] = b.repeats.count
-                        b.repeats.append(Repeat(id: task.id, name: task.name, time: task.time, dots: [done], done: done ? 1 : 0, due: 1))
+                        b.repeats.append(Repeat(id: task.id, name: task.name, time: task.time, dots: [done], dates: [ds], done: done ? 1 : 0, due: 1))
                     }
                     buckets[key] = b
                     continue
@@ -81,9 +94,10 @@ public struct Report: Sendable {
                 if let i = b.oneOffIndex[name] {
                     b.oneOffs[i].name = task.name
                     b.oneOffs[i].count += 1
+                    b.oneOffs[i].dates.append(ds)
                 } else {
                     b.oneOffIndex[name] = b.oneOffs.count
-                    b.oneOffs.append(OneOff(key: name, name: task.name, count: 1))
+                    b.oneOffs.append(OneOff(key: name, name: task.name, count: 1, dates: [ds]))
                 }
                 buckets[key] = b
             }

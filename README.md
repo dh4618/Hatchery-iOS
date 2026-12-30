@@ -47,8 +47,10 @@ The prototype's every screen, natively:
   your email, or have a reset link emailed if you've forgotten the password — sign out, or
   delete the account. Last, **Your data** — backup: export as text or a file, restore from
   either.
-- **Progress** — the streak, then a week or a month per goal: repeats scored against
-  their schedule with a dot per due day, on-demand tasks counted.
+- **Progress** — a pet's report on the week or the month: how much you finished, a mission done
+  or a longest streak in a band of its own, and the smaller wins. Under it the week is a grid, a
+  square per task per day: done, missed, still open today, or not due. The month is a bar per
+  category, with thin ones for its tasks and its missions.
 - **Store** — your stars, the egg blind box, rooms and furniture.
 - **Pet** — the room with everyone you have opened in it, eggs in the nest and creatures
   wandering, blinking and bobbing; tap one to pet it. It stays put while the rest scrolls under it: feeding the one on show, and
@@ -378,6 +380,7 @@ Mac, in CI, and on Linux — without the app.
 | `Goals.swift` | `src/goals.js` — colour slots, kinds, achieving |
 | `DayView.swift` | `src/dayView.js` — the day page's sections and counts |
 | `Report.swift` | `src/report.js` — the Progress tab |
+| `Recap.swift` | new: what the pet on the Progress tab reports |
 | `Items.swift` | `src/items.js` — the room's catalogue and placement |
 | `Game.swift` | `src/game.js` — eggs, feeding, the album, the room |
 | `Sprites.swift`, `Sprites+Glyphs.swift`, `Sprites+Creatures.swift` | `src/pixels.js` — the art; the creatures are now drawn in `art/` and generated (see *The art*) |
