@@ -119,7 +119,11 @@ shot undo -undo 1
 shot undo-live -undo live
 shot pet-moved -tab pet -crowded 1
 shot store -tab store
-shot progress -tab progress
+shot progress -tab progress -chestOpened 1
+shot progress-dark -tab progress -chestOpened 1 -theme dark
+shot progress-month -tab progress -chestOpened 1 -progress month
+shot progress-month-dark -tab progress -chestOpened 1 -progress month -theme dark
+shot progress-month-zh -tab progress -chestOpened 1 -progress month -language zh-CN
 shot settings -settings 1
 shot category -goal g-home
 # The keyboard shows a one-time "slide to type" tip over the first screen that opens it;

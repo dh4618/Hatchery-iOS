@@ -13,6 +13,8 @@ import HatcheryStore
 ///     -plan u-paint           the plan sheet open on a waiting task
 ///     -planDay 1              Plan today open
 ///     -chest 1                a mission just achieved, its chest waiting
+///     -chestOpened 1          the same, its chest collected, for the Progress tab
+///     -progress month         with -tab progress: the month rather than the week
 ///     -theme dark             light · dark
 ///     -petsSleep 1            pets sleep through their hours (by the simulator's clock)
 ///     -language zh-CN         en · zh-CN
@@ -47,6 +49,9 @@ enum Demo {
         #endif
     }
 
+    /// Read by the Progress tab as it opens.
+    static var progressMonth: Bool { isOn && UserDefaults.standard.string(forKey: "progress") == "month" }
+
     @MainActor
     static func prepare(_ model: AppModel) {
         guard isOn else { return }
@@ -54,9 +59,14 @@ enum Demo {
         let fresh = defaults.bool(forKey: "fresh")
         do {
             if !fresh { try seed(model.local.ledger, today: model.today) }
-            if defaults.bool(forKey: "chest") { try seedChest(model.local.ledger, today: model.today) }
+            if defaults.bool(forKey: "chest") || defaults.bool(forKey: "chestOpened") { try seedChest(model.local.ledger, today: model.today) }
         } catch { print("Demo: could not seed: \(error)") }
         model.refresh()
+        if defaults.bool(forKey: "chestOpened"), var game = try? model.world().game {
+            game.missionChests["m-bulbs"] = 1
+            try? model.local.ledger.save(game)
+            model.refresh()
+        }
         if fresh, let step = defaults.string(forKey: "firstStep") { firstSteps(model, upTo: step) }
         // Rooms: a garden bought, with the tulip planter, and two pets moved into it.
         if defaults.bool(forKey: "rooms"), var game = try? model.world().game {
